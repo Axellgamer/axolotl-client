@@ -2,14 +2,51 @@
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "brand")
 PINK = (255, 132, 218, 255)
-PINK_D = (206, 84, 176, 255)
-INK = (14, 16, 30, 255)
+PINK_D = (168, 52, 140, 255)
+INK = (12, 14, 26, 255)
 WHITE = (245, 252, 255, 255)
+
+FONT = {
+    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "C": ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
+    "D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "I": ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+    "L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+    "M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+    "N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+    "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+    "X": ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
+    "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+    " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
+}
+
+
+def text_width(text, scale, spacing=1):
+    if not text:
+        return 0
+    return (len(text) * (5 + spacing) - spacing) * scale
+
+
+def draw_text(draw, text, x, y, scale, color, shadow=None, spacing=1):
+    if shadow:
+        draw_text(draw, text, x + scale * 2, y + scale * 2, scale, shadow, None, spacing)
+    cx = x
+    for ch in text.upper():
+        glyph = FONT.get(ch, FONT[" "])
+        for row, bits in enumerate(glyph):
+            for col, bit in enumerate(bits):
+                if bit == "1":
+                    draw.rectangle([cx + col * scale, y + row * scale,
+                                    cx + (col + 1) * scale - 1, y + (row + 1) * scale - 1], fill=color)
+        cx += (5 + spacing) * scale
 
 
 def starfield(size, seed=7, stars=1400):
@@ -32,25 +69,16 @@ def starfield(size, seed=7, stars=1400):
     return img
 
 
-def font(size):
-    for name in ("DejaVuSans-Bold.ttf", "Arial Bold.ttf", "arialbd.ttf"):
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            continue
-    return ImageFont.load_default()
-
-
 def make_wordmark(path):
     img = Image.new("RGBA", (1024, 288), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     name, byline = "AXOLOTL CLIENT", "BY AXOLOCHI"
-    big, small = font(104), font(40)
-    w = d.textlength(name, font=big)
-    d.text(((1024 - w) / 2 + 5, 100), name, font=big, fill=PINK_D)
-    d.text(((1024 - w) / 2, 105), name, font=big, fill=PINK)
-    w = d.textlength(byline, font=small)
-    d.text(((1024 - w) / 2, 210), byline, font=small, fill=WHITE)
+    name_scale, by_scale = 11, 5
+    nw = text_width(name, name_scale)
+    bw = text_width(byline, by_scale)
+    top = 96
+    draw_text(d, name, (1024 - nw) // 2, top, name_scale, PINK, shadow=PINK_D)
+    draw_text(d, byline, (1024 - bw) // 2, top + 7 * name_scale + 24, by_scale, WHITE)
     img.save(path)
 
 
@@ -58,16 +86,17 @@ def make_icon(size=1024):
     img = starfield(size, seed=11, stars=900)
     d = ImageDraw.Draw(img)
     cx = cy = size // 2
-    head = int(size * 0.36)
-    d.ellipse([cx - head, cy - head, cx + head, cy + head], fill=PINK)
+    head = int(size * 0.34)
     for dx in (-1, 1):
-        for angle in (-40, 0, 40):
+        for dy in (-0.55, 0.0, 0.55):
             gx = cx + dx * int(head * 0.95)
-            gy = cy + int(head * 0.55 * angle / 40)
+            gy = cy + int(head * dy)
             d.ellipse([gx - head // 4, gy - head // 5, gx + head // 4, gy + head // 5], fill=PINK_D)
+    d.ellipse([cx - head, cy - head, cx + head, cy + head], fill=PINK)
     eye = head // 5
     for dx in (-1, 1):
-        d.ellipse([cx + dx * head // 2 - eye, cy - eye // 2 - eye, cx + dx * head // 2 + eye, cy - eye // 2 + eye], fill=INK)
+        d.ellipse([cx + dx * head // 2 - eye, cy - eye // 2 - eye,
+                   cx + dx * head // 2 + eye, cy - eye // 2 + eye], fill=INK)
     d.arc([cx - head // 2, cy, cx + head // 2, cy + head // 2], 20, 160, fill=INK, width=max(4, head // 14))
     return img
 
