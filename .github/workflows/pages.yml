@@ -74,6 +74,9 @@ jobs:
       - name: Decompile and patch the game sources
         run: python build.py sources --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 2
 
+      - name: Apply the Axolotl title screen layout
+        run: python tools/brand/patch_title_screen.py
+
       - name: Compile the patched game jar
         run: python build.py jar --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
@@ -108,10 +111,16 @@ jobs:
             --out build/mod-engine --no-wasm-opt
           PATH="$JDK25_HOME/bin:$PATH" node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-classes.zip
 
+      - name: Build the brand images
+        run: python scripts/apply_brand.py
+
       - name: Stage the playable site with the mod engine
         env:
           PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
         run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
+      - name: Apply the page branding
+        run: python scripts/apply_stage_brand.py --web site
 
       - uses: actions/configure-pages@v5
         with:
