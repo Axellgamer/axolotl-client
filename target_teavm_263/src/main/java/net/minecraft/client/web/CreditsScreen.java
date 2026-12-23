@@ -15,7 +15,9 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 public class CreditsScreen extends Screen {
-	private static final String DISPLAY_NAME = "webcraft";
+	private static final String DISPLAY_NAME = "Axolotl Client";
+	private static final String AUTHOR_NAME = "AXOLOCHI";
+	private static final String SITE = "github.com/Axellgamer";
 	private static final Component TITLE = Component.literal(Credits.BUTTON);
 	private static final String PREFIX = DISPLAY_NAME + " by ";
 	private static final int GREY = -6250336;
@@ -34,12 +36,9 @@ public class CreditsScreen extends Screen {
 			.build();
 	}
 
-	/**
-	 * Hover-underlined clickable author link ({@code chiikabu}) positioned
-	 * directly after {@code webcraft by } in the bottom-left of the Title Screen.
-	 */
+	/** Clickable author link in the bottom-left corner of the title screen. */
 	public static PlainTextButton authorButton(final Screen parent, final Font font, final int height) {
-		Component label = Component.literal(Credits.AUTHOR);
+		Component label = Component.literal(AUTHOR_NAME);
 		int x = 2 + font.width(PREFIX);
 		int width = font.width(label);
 		return new PlainTextButton(
@@ -55,10 +54,10 @@ public class CreditsScreen extends Screen {
 
 	static String formatVersionLabel(final @Nullable String rawVersion) {
 		String trimmed = rawVersion == null ? "" : rawVersion.trim();
-		if (trimmed.isEmpty() || trimmed.toLowerCase(Locale.ROOT).startsWith("webcraft")) {
+		if (trimmed.isEmpty() || trimmed.toLowerCase(Locale.ROOT).startsWith("axolotl")) {
 			return trimmed;
 		}
-		return "webcraft-" + trimmed;
+		return "Axolotl Client " + trimmed;
 	}
 
 	public static void line(final GuiGraphicsExtractor graphics, final Font font, final int height, final int color) {
@@ -85,7 +84,7 @@ public class CreditsScreen extends Screen {
 		for (GuiEventListener child : screen.children()) {
 			if (child instanceof Button button) {
 				String text = button.getMessage().getString();
-				if (Credits.AUTHOR.equals(text) || Credits.BUTTON.equals(text)) {
+				if (AUTHOR_NAME.equals(text) || Credits.BUTTON.equals(text)) {
 					return true;
 				}
 			}
@@ -97,7 +96,7 @@ public class CreditsScreen extends Screen {
 	protected void init() {
 		int y = this.height / 2 + 44;
 		this.addRenderableWidget(
-			Button.builder(Component.literal("GitHub"), button -> com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create(Credits.URL)))
+			Button.builder(Component.literal("GitHub"), button -> com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create("https://" + SITE)))
 				.bounds(this.width / 2 - 100, y, 98, 20)
 				.build()
 		);
@@ -119,8 +118,9 @@ public class CreditsScreen extends Screen {
 		graphics.centeredText(this.font, this.title, x, 15, -1);
 		graphics.centeredText(this.font, Component.literal(DISPLAY_NAME), x, y, -1);
 		graphics.centeredText(this.font, Component.literal("Minecraft: Java Edition in the browser"), x, y + 14, GREY);
-		graphics.centeredText(this.font, Component.literal("Made by " + Credits.AUTHOR), x, y + 38, -1);
-		graphics.centeredText(this.font, Component.literal(Credits.GITHUB), x, y + 52, GREY);
-		graphics.centeredText(this.font, Component.literal("Contributors: JMLambo"), x, y + 72, GREY);
+		graphics.centeredText(this.font, Component.literal("Made by " + AUTHOR_NAME), x, y + 38, -1);
+		graphics.centeredText(this.font, Component.literal(SITE), x, y + 52, GREY);
+		graphics.centeredText(this.font, Component.literal("Based on webcraft by chiikabu"), x, y + 72, GREY);
+		graphics.centeredText(this.font, Component.literal(Credits.GITHUB), x, y + 86, GREY);
 	}
 }
