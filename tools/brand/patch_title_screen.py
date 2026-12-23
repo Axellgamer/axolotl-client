@@ -84,12 +84,33 @@ BUTTONS = '''      int columnX = this.width / 2 - 100;
       }
 '''
 
-LOGO = '''      this.logoRenderer.extractRenderState(graphics, this.width, this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);
+LOGO = '''      this.drawBrandLogo(graphics, this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);
+'''
+
+BRAND = '''
+   private void drawBrandLogo(final GuiGraphicsExtractor graphics, final float alpha) {
+      Component name = Component.literal("AXOLOTL CLIENT");
+      float base = this.font.width(name);
+      float scale = Math.min(3.0F, (this.width - 24) / base);
+      int colour = net.minecraft.util.ARGB.white(alpha);
+      float x = (this.width - base * scale) / 2.0F;
+      graphics.pose().pushMatrix();
+      graphics.pose().translate(x + 2, 24);
+      graphics.pose().scale(scale, scale);
+      graphics.text(this.font, name, 0, 0, 0xFF3A0A2A);
+      graphics.pose().popMatrix();
+      graphics.pose().pushMatrix();
+      graphics.pose().translate(x, 22);
+      graphics.pose().scale(scale, scale);
+      graphics.text(this.font, name, 0, 0, colour);
+      graphics.pose().popMatrix();
       Component byline = Component.literal("by AXOLOCHI");
       graphics.text(
-         this.font, byline, (this.width - this.font.width(byline)) / 2, 82,
-         net.minecraft.util.ARGB.white(widgetFade)
+         this.font, byline, (this.width - this.font.width(byline)) / 2, 26 + (int) (9 * scale),
+         colour
       );
+   }
+
 '''
 
 NESTED = '''
@@ -141,7 +162,7 @@ def patch(text):
     text = text.replace(old_logo, LOGO)
     marker = "\n   private int getHorizontalPosition("
     assert marker in text
-    return text.replace(marker, NESTED + marker, 1)
+    return text.replace(marker, BRAND + NESTED + marker, 1)
 
 
 def main():
