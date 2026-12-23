@@ -27,7 +27,6 @@ html, body { background: #0a1428; }
 }
 #logo { width: min(72vw, 440px); height: auto; aspect-ratio: auto; mix-blend-mode: normal; filter: drop-shadow(0 0 18px rgba(80, 200, 240, 0.35)); }
 #boot-byline { margin-top: 10px; color: #9fd9ee; font: 600 13px/1.2 system-ui, sans-serif; letter-spacing: 2px; text-transform: uppercase; opacity: .9; }
-#boot-credit { margin-top: 6px; color: #7d93ab; font: 400 11px/1.2 system-ui, sans-serif; letter-spacing: 1px; }
 """
 
 # The game rewrites the document title while it boots, so keep the tab name.
@@ -42,18 +41,30 @@ TITLE_SCRIPT = """<script>
 })();
 </script>"""
 
+# Old upstream branding strings that may still be present in staged files.
+SCRUB = (
+    ("// minecraft-web by chiikabu (https://github.com/chiikabu)", "// Axolotl Client"),
+    ("<!-- minecraft-web by chiikabu (https://github.com/chiikabu) -->", "<!-- Axolotl Client -->"),
+    ("/* minecraft-web by chiikabu (https://github.com/chiikabu) */", "/* Axolotl Client */"),
+    ("chiikabu/minecraft-web", "AxolotlClient"),
+    ("https://github.com/chiikabu/webcraft", "https://github.com/Axellgamer/axolotl-client"),
+    ("https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json", FEED),
+    ("https://chiikabu.moe/minecraft/download-silent", OFFLINE),
+    ("https://chiikabu.moe/minecraft/download", OFFLINE),
+    ("https://chiikabu.moe/dl/ota/manifest.json", "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json"),
+    ("webcraft by chiikabu", "by AXOLOCHI"),
+    ("Webcraft by chiikabu", "Axolotl Client by AXOLOCHI"),
+    ("[webcraft-experiment]", "[axolotl-experiment]"),
+    ("[minecraft-web]", "[axolotl]"),
+    ("minecraft-web by chiikabu", "Axolotl Client"),
+)
+
 
 def patch_html(text):
     pairs = [
         ("<title>webcraft</title>", "<title>Axolotl Client</title>"),
-        ('<meta name="theme-color" content="#ef323d" />', '<meta name="theme-color" content="#0a1428" />'),
         ('aria-label="Loading webcraft"', 'aria-label="Loading Axolotl Client"'),
         ('alt="Mojang Studios"', 'alt="Axolotl Client by AXOLOCHI"'),
-        ('<img id="logo" src="boot-logo.png" alt="Axolotl Client by AXOLOCHI" />',
-         '<img id="logo" src="boot-logo.png" alt="Axolotl Client by AXOLOCHI" />'
-         '<div id="boot-byline">by AXOLOCHI</div>'
-         '<div id="boot-credit">webcraft by chiikabu</div>'),
-        ("background:#ef323d;", "background:#0a1428;"),
         ('<meta name="webcraft-update-feed" content="https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json" />',
          '<meta name="webcraft-update-feed" content="%s" />' % FEED),
         ('<meta name="webcraft-download-url" content="https://chiikabu.moe/minecraft/download" />',
@@ -64,16 +75,71 @@ def patch_html(text):
          '<meta name="webcraft-offline-silent-url" content="%s" />' % OFFLINE),
         ('<meta name="webcraft-github-url" content="https://github.com/chiikabu/webcraft" />',
          '<meta name="webcraft-github-url" content="https://github.com/Axellgamer/axolotl-client" />'),
+        ('<div id="boot-credit">webcraft by chiikabu</div>', ""),
+        ('<div id="boot-credit">by chiikabu</div>', ""),
     ]
     for old, new in pairs:
         text = text.replace(old, new)
     if "want = 'Axolotl Client'" not in text:
         text = text.replace("</body>", TITLE_SCRIPT + "</body>", 1)
+    # Keep the byline under the boot logo without repeating the old credit.
+    marker = '<img id="logo" src="boot-logo.png" alt="Axolotl Client by AXOLOCHI" />'
+    if marker in text and 'id="boot-byline"' not in text:
+        if "</head>" in text:
+            text = text.replace("</head>", "<style>#boot-byline{margin-top:10px;color:#9fd9ee;font:600 13px/1.2 system-ui,sans-serif;letter-spacing:2px;text-transform:uppercase;opacity:.9}#logo{width:min(72vw,440px);height:auto}</style>\n</head>", 1)
+        text = text.replace(marker, marker + '<div id="boot-byline">by AXOLOCHI</div>', 1)
     return text
 
 
 def rename(text):
-    return re.sub(r"Webcraft(?![A-Za-z])", "Axolotl Client", text)
+    text = re.sub(r"Webcraft(?![A-Za-z])", "Axolotl Client", text)
+    for old, new in SCRUB:
+        text = text.replace(old, new)
+    return text
+
+
+LAUNCHER_JS = REPO / "target_teavm_263" / "wasm-gc" / "minecraft-web-launcher.js"
+LAUNCHER_CSS = REPO / "target_teavm_263" / "wasm-gc" / "minecraft-web-launcher.css"
+LAUNCH_GATE = "if(window.__axolotlLauncherMode){return;}"
+
+
+def _gate_script(html, needle, pattern):
+    """Add the launcher early return to the inline game script that contains needle."""
+    def fix(m):
+        body = m.group(2)
+        if LAUNCH_GATE in body:
+            return m.group(0)
+        new_body = re.sub(pattern, lambda n: n.group(1) + LAUNCH_GATE + n.group(2), body, count=1)
+        return m.group(1) + new_body + m.group(3)
+    return re.sub(r"(<script[^>]*>)(.*?)(</script>)",
+                  lambda m: fix(m) if needle in m.group(2) else m.group(0), html, flags=re.S)
+
+
+def inject_launcher(html):
+    """Embed the launcher UI in the staged index.html. The same page boots the game in a ?game=1 iframe."""
+    if not LAUNCHER_JS.is_file() or not LAUNCHER_CSS.is_file():
+        return html
+    if 'id="ax-launcher"' in html:
+        return html
+    js = LAUNCHER_JS.read_text(encoding="utf-8")
+    css = LAUNCHER_CSS.read_text(encoding="utf-8")
+    if "</script" in js.lower() or "<!--" in js or "]] >".replace(" ", "") in js:
+        raise SystemExit("launcher script contains a forbidden sequence")
+    if "</style" in css.lower():
+        raise SystemExit("launcher stylesheet contains </style")
+    flag = ('<script>window.__axolotlLauncherMode = '
+            '!/[?&]game=1(?:[&#]|$)/.test(location.search || "");</script>')
+    html = re.sub(r"(<head(?:\s[^>]*)?>)", lambda m: m.group(1) + flag, html, count=1)
+    # The early GPU/WASM bootstrap and the game boot only run inside the ?game=1 iframe.
+    html = _gate_script(html, "__minecraftStartEarlyWebGpu", r"(\(function\s*\(\s*\)\s*\{)()")
+    html = _gate_script(html, "shell.bootStage",
+                        r"(\(function\s*\(\s*\)\s*\{)(\s*var shell\s*=\s*window\.MinecraftWeb;)")
+    html = re.sub(r"(<body(?:\s[^>]*)?>)", lambda m: m.group(1) + '<div id="ax-launcher"></div>', html, count=1)
+    if "</head>" in html:
+        html = html.replace("</head>", "<style id=\"ax-launcher-style\">\n" + css + "\n</style>\n</head>", 1)
+    if "</body>" in html:
+        html = html.replace("</body>", "<script id=\"ax-launcher-script\">\n" + js + "\n</script>\n</body>", 1)
+    return html
 
 
 def main():
@@ -92,22 +158,23 @@ def main():
         shutil.copyfile(BRAND / "apple-touch-icon.png", site / "apple-touch-icon.png")
 
     index = site / "index.html"
-    index.write_text(patch_html(index.read_text(encoding="utf-8")), encoding="utf-8")
+    index.write_text(rename(inject_launcher(patch_html(index.read_text(encoding="utf-8")))), encoding="utf-8")
 
     css = site / "minecraft-web.css"
     if css.is_file():
         body = css.read_text(encoding="utf-8")
         if "Axolotl Client theme" not in body:
-            css.write_text(body + CSS, encoding="utf-8")
+            css.write_text(rename(body + CSS), encoding="utf-8")
 
     changed = 0
-    for path in list(site.glob("*.js")) + list((site / "wasm-gc").glob("minecraft-web-*.js")):
+    paths = list(site.glob("*.js")) + list(site.glob("*.css")) + list((site / "wasm-gc").glob("minecraft-web-*.js"))
+    for path in paths:
         raw = path.read_text(encoding="utf-8")
         new = rename(raw)
         if new != raw:
             path.write_text(new, encoding="utf-8")
             changed += 1
-    print("brand applied to %s (%d scripts renamed)" % (site, changed))
+    print("brand applied to %s (%d files renamed)" % (site, changed))
 
 
 if __name__ == "__main__":
