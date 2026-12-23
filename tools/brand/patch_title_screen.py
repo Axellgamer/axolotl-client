@@ -13,6 +13,16 @@ CLASS = "net/minecraft/client/gui/screens/TitleScreen"
 sys.path.insert(0, str(REPO / "scripts"))
 from source_edits import apply_edits, make_edits  # noqa: E402
 
+PROFILE = '''      if (profileScreen != null) {
+         topPos += spacing;
+         this.addRenderableWidget(
+            Button.builder(Component.literal("Edit Profile"), var1x -> this.minecraft.gui.setScreen(profileScreen.apply(this)))
+               .bounds(this.width / 2 - 100, topPos, 200, 20)
+               .build()
+         );
+      }
+'''
+
 BUTTONS = '''      int columnX = this.width / 2 - 100;
       topPos += 24;
       this.addRenderableWidget(
@@ -79,15 +89,13 @@ LOGO = '''      this.drawBrandLogo(graphics, this.logoRenderer.keepLogoThroughFa
 
 LOGO_METHOD = '''
    private void drawBrandLogo(final GuiGraphicsExtractor graphics, final float alpha) {
-      net.minecraft.resources.Identifier logo = net.minecraft.resources.Identifier.withDefaultNamespace(
-         "textures/gui/title/minecraft.png"
-      );
       int logoWidth = Math.min(272, this.width - 32);
       int logoHeight = Math.max(48, Math.round(logoWidth * 288.0F / 1024.0F));
       int logoX = (this.width - logoWidth) / 2;
-      graphics.blit(
-         net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, logo, logoX, 18, 0.0F, 0.0F,
-         logoWidth, logoHeight, 1024, 288
+      graphics.blitSprite(
+         net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+         net.minecraft.resources.Identifier.withDefaultNamespace("axolotl/logo"),
+         logoX, 18, logoWidth, logoHeight
       );
       Component byline = Component.literal("by AXOLOCHI");
       graphics.text(
@@ -135,9 +143,9 @@ LOGO_METHOD = '''
 def patch(text):
     if "CustomizeScreen" in text:
         return text
-    start = text.index("      Builder var10001 = Button.builder(")
+    start = text.index("      if (profileScreen != null && modsScreen != null) {")
     end = text.index("      this.addRenderableWidget(\n         new PlainTextButton(")
-    text = text[:start] + BUTTONS + text[end:]
+    text = text[:start] + PROFILE + BUTTONS + text[end:]
     old_logo = ("      this.logoRenderer.extractRenderState(graphics, this.width, "
                 "this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);\n")
     assert old_logo in text, "logo draw line not found"
