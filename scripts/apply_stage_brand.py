@@ -104,8 +104,8 @@ LAUNCH_GATE = "if(window.__axolotlLauncherMode){return;}"
 
 
 def launcher_js():
-    """The launcher script, split under launcher/part*.js and joined in name order."""
-    return "".join(path.read_text(encoding="utf-8") for path in sorted(LAUNCHER_DIR.glob("part*.js")))
+    """The launcher script, split under launcher/part*.js.part and joined in name order."""
+    return "".join(path.read_text(encoding="utf-8") for path in sorted(LAUNCHER_DIR.glob("part*.js.part")))
 
 
 def _gate_script(html, needle, pattern):

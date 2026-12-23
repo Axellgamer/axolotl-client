@@ -94,10 +94,10 @@ class ProfileEpkAndVersionTests(unittest.TestCase):
         self.assertNotRegex(script, r"\b(?:let|const)\b|=>|Object\.assign")
         credits = source("CreditsScreen")
         self.assert_ordered(credits, "static String formatVersionLabel(", "rawVersion == null", "rawVersion.trim()",
-                            "trimmed.isEmpty()", 'toLowerCase(Locale.ROOT).startsWith("webcraft")',
-                            "return trimmed;", 'return "webcraft-" + trimmed;')
+                            "trimmed.isEmpty()", 'toLowerCase(Locale.ROOT).startsWith("axolotl")',
+                            "return trimmed;", 'return "Axolotl Client " + trimmed;')
         self.assert_ordered(credits, "static void line(", "graphics.text(font, PREFIX, 2, height - 20, color);",
-                            "lineFrames++;", "formatVersionLabel(WebUpdater.currentVersion())",
+                            "lineFrames++", "formatVersionLabel(WebUpdater.currentVersion())",
                             "if (!version.isEmpty())", "graphics.text(font, version, 2, height - 30, color);")
 
     def test_java_archive_in_python_reader(self):
