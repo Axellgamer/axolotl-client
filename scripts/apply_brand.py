@@ -31,7 +31,8 @@ def square_crop(image, size):
 
 def main():
     BRAND.mkdir(exist_ok=True)
-    run("make_brand.py")
+    if "--force" in sys.argv or not (BRAND / "panorama_5.png").is_file():
+        run("make_brand.py")
     run("make_icons.py")
 
     logo = BRAND / "title-logo.png"
@@ -63,6 +64,7 @@ def main():
     shutil.copyfile(BRAND / "panorama_overlay.png", TITLE / "background" / "panorama_overlay.png")
     for name in ICONS:
         shutil.copyfile(BRAND / "icons" / (name + ".png"), SPRITES / (name + ".png"))
+    shutil.copyfile(logo, SPRITES / "logo.png")
     print("brand images applied")
 
 
