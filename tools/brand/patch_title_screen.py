@@ -84,26 +84,15 @@ BUTTONS = '''      int columnX = this.width / 2 - 100;
       }
 '''
 
-LOGO = '''      this.drawBrandLogo(graphics, this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);
-'''
-
-LOGO_METHOD = '''
-   private void drawBrandLogo(final GuiGraphicsExtractor graphics, final float alpha) {
-      int logoWidth = Math.min(272, this.width - 32);
-      int logoHeight = Math.max(48, Math.round(logoWidth * 288.0F / 1024.0F));
-      int logoX = (this.width - logoWidth) / 2;
-      graphics.blitSprite(
-         net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-         net.minecraft.resources.Identifier.withDefaultNamespace("axolotl/logo"),
-         logoX, 18, logoWidth, logoHeight
-      );
+LOGO = '''      this.logoRenderer.extractRenderState(graphics, this.width, this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);
       Component byline = Component.literal("by AXOLOCHI");
       graphics.text(
-         this.font, byline, (this.width - this.font.width(byline)) / 2, 22 + logoHeight,
-         net.minecraft.util.ARGB.white(alpha)
+         this.font, byline, (this.width - this.font.width(byline)) / 2, 82,
+         net.minecraft.util.ARGB.white(widgetFade)
       );
-   }
+'''
 
+NESTED = '''
    /** Placeholder for the layout editor that comes later. */
    public static final class CustomizeScreen extends Screen {
       private static final Component TITLE = Component.literal("Customize");
@@ -152,7 +141,7 @@ def patch(text):
     text = text.replace(old_logo, LOGO)
     marker = "\n   private int getHorizontalPosition("
     assert marker in text
-    return text.replace(marker, LOGO_METHOD + marker, 1)
+    return text.replace(marker, NESTED + marker, 1)
 
 
 def main():
