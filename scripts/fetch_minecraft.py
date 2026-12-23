@@ -21,6 +21,10 @@ REPO = Path(__file__).resolve().parents[1]
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 ASSETS = "https://resources.download.minecraft.net/%s/%s"
 MAVEN = "https://repo1.maven.org/maven2/%s"
+# Public builds of the official launcher also keep these next to the game libs.
+EXTRA = [
+    "https://repo1.maven.org/maven2/org/lwjgl/lwjgl-freetype/3.4.3/lwjgl-freetype-3.4.3.jar",
+]
 MIXIN_LIBS = [
     "https://repo1.maven.org/maven2/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar",
     "https://repo1.maven.org/maven2/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar",
@@ -41,6 +45,7 @@ def sha1(path):
 
 
 def get(url, path, want_sha1=None, size=None):
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_file() and (not size or path.stat().st_size == size) \
             and (not want_sha1 or sha1(path) == want_sha1):
@@ -64,6 +69,15 @@ def get(url, path, want_sha1=None, size=None):
             if attempt == 3:
                 raise SystemExit("failed to download %s: %s" % (url, error))
     return "failed"
+
+
+def maven_jar(rel):
+    """Build a Maven Central URL and local path from a launcher library path."""
+    parts = rel.split("/")
+    name, version, artifact = parts[-1], parts[-2], parts[-3]
+    group = ".".join(parts[:-3])
+    url = MAVEN % "/".join([group.replace(".", "/"), artifact, version, name])
+    return url, Path("libraries") / Path(rel)
 
 
 def main():
@@ -120,19 +134,28 @@ def main():
             if i % 1000 == 0:
                 print("  %d/%d" % (i, len(jobs)), flush=True)
 
-    pinned = json.loads((REPO / "patches" / "manifest.json").read_text())["libraries"]
-    for rel in pinned:
+    for rel in json.loads((REPO / "patches" / "manifest.json").read_text())["libraries"]:
         path = root / "libraries" / rel
         if path.is_file():
             continue
-        parts = rel.split("/")
-        group, artifact, lib_version, name = parts[0], parts[1], parts[2], parts[3]
-        url = MAVEN % "/".join([group.replace(".", "/"), artifact, lib_version, name])
+        url, _ = maven_jar(rel)
         print("extra library:", rel, flush=True)
         try:
             get(url, path)
         except SystemExit as error:
             failures.append(str(error))
+
+    for url in EXTRA:
+        name = url.rsplit("/", 1)[-1]
+        version = name.split("-")[-1].replace(".jar", "")
+        rel = "org/lwjgl/lwjgl-freetype/%s/%s" % (version, name)
+        path = root / "libraries" / rel
+        if not path.is_file():
+            print("extra library:", rel, flush=True)
+            try:
+                get(url, path)
+            except SystemExit as error:
+                failures.append(str(error))
 
     if args.mixin_libs:
         for url in MIXIN_LIBS:
