@@ -98,9 +98,14 @@ def rename(text):
     return text
 
 
-LAUNCHER_JS = REPO / "target_teavm_263" / "wasm-gc" / "minecraft-web-launcher.js"
+LAUNCHER_DIR = REPO / "target_teavm_263" / "wasm-gc" / "launcher"
 LAUNCHER_CSS = REPO / "target_teavm_263" / "wasm-gc" / "minecraft-web-launcher.css"
 LAUNCH_GATE = "if(window.__axolotlLauncherMode){return;}"
+
+
+def launcher_js():
+    """The launcher script, split under launcher/part*.js and joined in name order."""
+    return "".join(path.read_text(encoding="utf-8") for path in sorted(LAUNCHER_DIR.glob("part*.js")))
 
 
 def _gate_script(html, needle, pattern):
@@ -117,11 +122,13 @@ def _gate_script(html, needle, pattern):
 
 def inject_launcher(html):
     """Embed the launcher UI in the staged index.html. The same page boots the game in a ?game=1 iframe."""
-    if not LAUNCHER_JS.is_file() or not LAUNCHER_CSS.is_file():
+    if not LAUNCHER_DIR.is_dir() or not LAUNCHER_CSS.is_file():
         return html
     if 'id="ax-launcher"' in html:
         return html
-    js = LAUNCHER_JS.read_text(encoding="utf-8")
+    js = launcher_js()
+    if not js:
+        return html
     css = LAUNCHER_CSS.read_text(encoding="utf-8")
     if "</script" in js.lower() or "<!--" in js or "]] >".replace(" ", "") in js:
         raise SystemExit("launcher script contains a forbidden sequence")
