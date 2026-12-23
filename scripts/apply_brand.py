@@ -57,14 +57,18 @@ def main():
 
     (TITLE / "background").mkdir(parents=True, exist_ok=True)
     SPRITES.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(logo, TITLE / "minecraft.png")
+    mark = Image.open(logo).convert("RGBA")
+    scale = min(256 / mark.width, 44 / mark.height)
+    mark = mark.resize((max(1, round(mark.width * scale)), max(1, round(mark.height * scale))), Image.LANCZOS)
+    canvas = Image.new("RGBA", (256, 64), (0, 0, 0, 0))
+    canvas.alpha_composite(mark, ((256 - mark.width) // 2, (44 - mark.height) // 2))
+    canvas.save(TITLE / "minecraft.png")
     Image.new("RGBA", (128, 16), (0, 0, 0, 0)).save(TITLE / "edition.png")
     for i in range(6):
         shutil.copyfile(BRAND / ("panorama_%d.png" % i), TITLE / "background" / ("panorama_%d.png" % i))
     shutil.copyfile(BRAND / "panorama_overlay.png", TITLE / "background" / "panorama_overlay.png")
     for name in ICONS:
         shutil.copyfile(BRAND / "icons" / (name + ".png"), SPRITES / (name + ".png"))
-    shutil.copyfile(logo, SPRITES / "logo.png")
     print("brand images applied")
 
 
