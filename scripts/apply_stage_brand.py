@@ -30,6 +30,18 @@ html, body { background: #0a1428; }
 #boot-credit { margin-top: 6px; color: #7d93ab; font: 400 11px/1.2 system-ui, sans-serif; letter-spacing: 1px; }
 """
 
+# The game rewrites the document title while it boots, so keep the tab name.
+TITLE_SCRIPT = """<script>
+(() => {
+  const want = 'Axolotl Client';
+  const fix = () => { if (document.title !== want) document.title = want; };
+  fix();
+  const title = document.querySelector('title');
+  if (title) new MutationObserver(fix).observe(title, { childList: true, characterData: true, subtree: true });
+  setInterval(fix, 1000);
+})();
+</script>"""
+
 
 def patch_html(text):
     pairs = [
@@ -55,6 +67,8 @@ def patch_html(text):
     ]
     for old, new in pairs:
         text = text.replace(old, new)
+    if "want = 'Axolotl Client'" not in text:
+        text = text.replace("</body>", TITLE_SCRIPT + "</body>", 1)
     return text
 
 
