@@ -11,6 +11,9 @@
 	}
 	var root = doc.getElementById("ax-launcher");
 	if (!root) { return; }
+	// The account vault blocks iframes by default. Allow only this page to create the game frame;
+	// the game frame is a new window without this flag, so its protection stays on.
+	window.__axolotlAllowFrame = true;
 
 	var MC_VERSION = "26.3";
 	var FABRIC_VERSION = "0.19.5";
