@@ -100,22 +100,31 @@ def rename(text):
 
 LAUNCHER_DIR = REPO / "target_teavm_263" / "wasm-gc" / "launcher"
 LAUNCHER_CSS = REPO / "target_teavm_263" / "wasm-gc" / "minecraft-web-launcher.css"
-LAUNCH_GATE = "if(window.__axolotlLauncherMode){return;}"
+
+# These scripts are hash-linked in the mod engine descriptor; renaming them would
+# make the offline packager reject the site as a stale engine.
+KEEP_UNRENAMED = {"minecraft-web-jvm-translator.js", "minecraft-web-jvm-bridge.js"}
 
 
 def launcher_js():
-    """The launcher script, split under launcher/part*.js and joined in name order."""
-    return "".join(path.read_text(encoding="utf-8") for path in sorted(LAUNCHER_DIR.glob("part*.js")))
+    """The launcher script, split under launcher/part*.js.part and joined in name order."""
+    return "".join(path.read_text(encoding="utf-8") for path in sorted(LAUNCHER_DIR.glob("part*.js.part")))
 
 
-def _gate_script(html, needle, pattern):
-    """Add the launcher early return to the inline game script that contains needle."""
+def _gate_script(html, needle):
+    """Wrap the inline game script that contains needle so it runs only in the game frame (?game=1)."""
     def fix(m):
-        body = m.group(2)
-        if LAUNCH_GATE in body:
+        attrs, body, close = m.group(1), m.group(2), m.group(3)
+        if needle not in body or "__axolotlLauncherMode" in body:
             return m.group(0)
-        new_body = re.sub(pattern, lambda n: n.group(1) + LAUNCH_GATE + n.group(2), body, count=1)
-        return m.group(1) + new_body + m.group(3)
+        stripped = body.lstrip()
+        lead = body[:len(body) - len(stripped)]
+        directive = ""
+        dm = re.match(r"([\"'])use strict\1;", stripped)
+        if dm:
+            directive = dm.group(0)
+            stripped = stripped[dm.end():]
+        return attrs + lead + directive + "\nif (!window.__axolotlLauncherMode) {\n" + stripped + "\n}\n" + close
     return re.sub(r"(<script[^>]*>)(.*?)(</script>)",
                   lambda m: fix(m) if needle in m.group(2) else m.group(0), html, flags=re.S)
 
@@ -138,9 +147,8 @@ def inject_launcher(html):
             '!/[?&]game=1(?:[&#]|$)/.test(location.search || "");</script>')
     html = re.sub(r"(<head(?:\s[^>]*)?>)", lambda m: m.group(1) + flag, html, count=1)
     # The early GPU/WASM bootstrap and the game boot only run inside the ?game=1 iframe.
-    html = _gate_script(html, "__minecraftStartEarlyWebGpu", r"(\(function\s*\(\s*\)\s*\{)()")
-    html = _gate_script(html, "shell.bootStage",
-                        r"(\(function\s*\(\s*\)\s*\{)(\s*var shell\s*=\s*window\.MinecraftWeb;)")
+    html = _gate_script(html, "__minecraftStartEarlyWebGpu")
+    html = _gate_script(html, "bootStage")
     html = re.sub(r"(<body(?:\s[^>]*)?>)", lambda m: m.group(1) + '<div id="ax-launcher"></div>', html, count=1)
     if "</head>" in html:
         html = html.replace("</head>", "<style id=\"ax-launcher-style\">\n" + css + "\n</style>\n</head>", 1)
@@ -176,6 +184,8 @@ def main():
     changed = 0
     paths = list(site.glob("*.js")) + list(site.glob("*.css")) + list((site / "wasm-gc").glob("minecraft-web-*.js"))
     for path in paths:
+        if path.name in KEEP_UNRENAMED:
+            continue
         raw = path.read_text(encoding="utf-8")
         new = rename(raw)
         if new != raw:

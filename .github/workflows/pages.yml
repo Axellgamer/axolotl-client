@@ -131,13 +131,14 @@ jobs:
           path: site
 
       - name: Pack the single-file download
+        id: pack
         continue-on-error: true
         run: |
-          python scripts/make_offline.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html
+          python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html
           ls -lh dist/
 
       - name: Publish the single-file download
-        if: success()
+        if: steps.pack.outcome == 'success'
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:

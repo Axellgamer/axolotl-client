@@ -2,8 +2,13 @@
 // The launcher is the page itself; the game runs in an iframe of this same HTML with ?game=1.
 (function () {
 	"use strict";
-	if (!window.__axolotlLauncherMode) { return; }
 	var doc = document;
+	if (!window.__axolotlLauncherMode) {
+		// Inside the game frame (?game=1): remove the launcher overlay so the game has the page.
+		var gameRoot = doc.getElementById("ax-launcher");
+		if (gameRoot && gameRoot.parentNode) { gameRoot.parentNode.removeChild(gameRoot); }
+		return;
+	}
 	var root = doc.getElementById("ax-launcher");
 	if (!root) { return; }
 
