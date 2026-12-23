@@ -98,6 +98,23 @@ def rename(text):
     return text
 
 
+def patch_auth_vault(text):
+    """Let the launcher page create its game frame. The vault blocks all frames; the launcher sets
+    window.__axolotlAllowFrame before it creates the ?game=1 iframe, so the game frame stays allowed."""
+    if "__axolotlAllowFrame" in text:
+        return text
+    count = 0
+    tag_fn = re.compile(r'function \w+\(e\)\{var t;return"string"==typeof e&&\(e=\w+\(e\),0<=\(t=\w+\(e,":"\)\)&&\(e=\w+\(e,t\+1\)\),Z\(Fr,e\)\)\}')
+    text, n = tag_fn.subn(lambda m: m.group(0).replace("{var t;return", "{if(self.__axolotlAllowFrame)return!1;var t;return", 1), text, count=1)
+    count += n
+    node_fn = re.compile(r'function \w+\(e,t\)\{if\(e&&"object"==typeof e&&!\(12<\(t\|\|0\)\)\)\{if\(\(e=>e&&"object"==typeof e&&\(Q\(e,xe\)')
+    text, n = node_fn.subn(lambda m: m.group(0).replace("{if(e&&", "{if(self.__axolotlAllowFrame)return!1;if(e&&", 1), text, count=1)
+    count += n
+    if count != 2:
+        raise SystemExit("auth vault frame guard not found; update patch_auth_vault")
+    return text
+
+
 LAUNCHER_DIR = REPO / "target_teavm_263" / "wasm-gc" / "launcher"
 LAUNCHER_CSS = REPO / "target_teavm_263" / "wasm-gc" / "minecraft-web-launcher.css"
 
@@ -188,6 +205,8 @@ def main():
             continue
         raw = path.read_text(encoding="utf-8")
         new = rename(raw)
+        if path.name == "minecraft-web-auth-vault.js":
+            new = patch_auth_vault(new)
         if new != raw:
             path.write_text(new, encoding="utf-8")
             changed += 1
