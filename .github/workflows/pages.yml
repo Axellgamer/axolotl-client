@@ -80,6 +80,9 @@ jobs:
       - name: Add the AXOLOCHI-SMP server
         run: python tools/brand/patch_axolotl_game.py
 
+      - name: Add the AXOLOTCHISMP packs switch to the pack screen
+        run: python tools/brand/patch_pack_switch.py
+
       - name: Compile the patched game jar
         run: python build.py jar --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 

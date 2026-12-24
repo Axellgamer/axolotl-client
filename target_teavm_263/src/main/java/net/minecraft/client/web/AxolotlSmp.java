@@ -43,6 +43,20 @@ public final class AxolotlSmp {
 		return "2d".equals(mode) || "3d".equals(mode) || "off".equals(mode) ? mode : "3d";
 	}
 
+	public static net.minecraft.network.chat.Component screenLabel() {
+		String mode = mode();
+		return net.minecraft.network.chat.Component.literal(
+			"AXOLOTCHISMP packs: " + ("2d".equals(mode) ? "2D" : "3d".equals(mode) ? "3D" : "Off"));
+	}
+
+	/** Moves the switch to the next mode: 2D to 3D, 3D to Off, Off to 2D. */
+	public static void cycleScreenMode() {
+		String mode = mode();
+		String next = "2d".equals(mode) ? "3d" : "3d".equals(mode) ? "off" : "2d";
+		setMode(next);
+		apply(Minecraft.getInstance(), next);
+	}
+
 	/** Called when the player joins AXOLOCHI-SMP from the multiplayer screen. */
 	public static void onJoin(final Minecraft minecraft) {
 		String mode = lsGet(MODE_KEY);
