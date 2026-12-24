@@ -14,12 +14,15 @@ jobs:
       - name: Download packs
         run: |
           mkdir -p branding/packs
-          curl -fL -o branding/packs/AxolochiSMP-ResourcePack-v13-Fixed.zip https://tmpfiles.org/dl/wTAcmap6MhUK/axolochismp-resourcepack-v13-fixed2.zip
-          curl -fL -o branding/packs/AxolochiSMP-ResourcePack-v15-3D-Weapons.zip https://tmpfiles.org/dl/wSAkmOpMMUo8/axolochismp-resourcepack-v15-3d-weapons2.zip
+          curl -fL -A "Mozilla/5.0" -o branding/packs/AxolochiSMP-ResourcePack-v13-Fixed.zip "https://tmpfiles.org/dl/1798128948.78931f3d9641dfdd/wTAcmap6MhUK/axolochismp-resourcepack-v13-fixed2.zip"
+          curl -fL -A "Mozilla/5.0" -o branding/packs/AxolochiSMP-ResourcePack-v15-3D-Weapons.zip "https://tmpfiles.org/dl/1798128965.bf3ccbc1adde39cb/wSAkmOpMMUo8/axolochismp-resourcepack-v15-3d-weapons2.zip"
           ls -l branding/packs
+          file branding/packs/*.zip
           sha256sum branding/packs/*.zip
-          unzip -l branding/packs/AxolochiSMP-ResourcePack-v13-Fixed.zip | head -5
-          unzip -l branding/packs/AxolochiSMP-ResourcePack-v15-3D-Weapons.zip | head -5
+          test $(stat -c%s branding/packs/AxolochiSMP-ResourcePack-v13-Fixed.zip) -gt 100000
+          test $(stat -c%s branding/packs/AxolochiSMP-ResourcePack-v15-3D-Weapons.zip) -gt 100000
+          unzip -t branding/packs/AxolochiSMP-ResourcePack-v13-Fixed.zip | tail -1
+          unzip -t branding/packs/AxolochiSMP-ResourcePack-v15-3D-Weapons.zip | tail -1
       - name: Commit packs
         run: |
           git config user.name agaluma
