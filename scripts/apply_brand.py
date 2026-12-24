@@ -13,8 +13,15 @@ FILES = REPO / "files"
 RES = REPO / "target_teavm_263" / "src" / "main" / "resources" / "assets" / "minecraft"
 TITLE = RES / "textures" / "gui" / "title"
 SPRITES = RES / "textures" / "gui" / "sprites" / "axolotl"
-LOGO_SRC = FILES / "minecraft_title.png"
-PFP_SRC = FILES / "discord-pfp-axolochi0743 (3).png"
+BRANDING = REPO / "branding"
+LOGO_SRC = BRANDING / "minecraft_title.png"
+PFP_SRC = BRANDING / "axolotl_pfp.png"
+ART = {
+    "launcher_bg.jpg": "launcher-bg.jpg",
+    "launcher_screenshots_card.jpg": "shots-card.jpg",
+    "server_bucket_banner.png": "server-banner.png",
+    "axolothrinth_logo.png": "axolothrinth-logo.png",
+}
 ICONS = ("mods", "shaders", "customize")
 
 
@@ -47,6 +54,9 @@ def main():
         canvas.alpha_composite(wordmark, ((1024 - wordmark.width) // 2, (288 - wordmark.height) // 2))
         canvas.save(logo)
     shutil.copyfile(logo, BRAND / "boot-logo.png")
+    for src, dst in ART.items():
+        if (BRANDING / src).is_file():
+            shutil.copyfile(BRANDING / src, BRAND / dst)
 
     if PFP_SRC.is_file():
         pfp = Image.open(PFP_SRC).convert("RGBA")
