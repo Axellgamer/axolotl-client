@@ -3576,6 +3576,53 @@ const DIRECT_PARAM_LISTS=[
 "rt,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16",
 "rt,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17"];
 const entryLeader=new Set([0]);
+// The VFX scans union sprites by identity. expandVariants already unwraps weighted
+// choices in VfxMaterials. A SingleVariant always returns the same baked part.
+// Find the loop by its collectParts receiver and back edge, not byte offsets or
+// the literal 512 (also the size of the grass shader's sprite table).
+function markSpriteRolls(cls,method,insns,cp){
+const vfx="com/shinyflvres/immersivevfx/client/";
+const grass=cls.name===vfx+"VfxGrass"&&method.name==="collect";
+if(!grass&&!(cls.name===vfx+"VfxMaterials"&&method.name==="build"))return;
+const limit=grass?4096:512;
+if(!insns.some(i=>i.op===0x11&&i.v===limit))return;
+for(let i=6;i<insns.length;i++){
+const call=insns[i],ref=call.op===0xB9&&cp[call.idx];
+if(!ref||ref.name!=="collectParts"||ref.owner!=="net/minecraft/client/renderer/block/dispatch/BlockStateModel")continue;
+const model=insns[i-3];
+if(model.op!==0x19)continue;
+for(let j=i-4;j>=2;j--){
+const test=insns[j],bound=insns[j-1],counter=insns[j-2];
+if(test.op!==0xA2||test.target<=call.pc||counter.op!==0x15)continue;
+if(grass?bound.op!==0x11||bound.v!==limit:bound.op!==0x15)continue;
+if(!insns.some((edge,k)=>edge.op===0xA7&&edge.target===counter.pc&&edge.nextPc===test.target&&
+insns[k-1].op===0x84&&insns[k-1].idx===counter.idx))continue;
+bound.spriteModel=model.idx;
+return;}}}
+function spriteRolls(model,requested){
+// Modded multipart models can still draw random parts. Keep multiple seeded
+// samples for them without replaying thousands of full quad traversals.
+return model&&model.__cls==="net/minecraft/client/renderer/block/dispatch/SingleVariant"?1:Math.min(requested,32);}
+
+const SOUND_PHYSICS="com/sonicether/soundphysics/";
+// Adapt only the values consumed by the evaluator. Config files, GUI values,
+// attenuation, absorption, and all four reverb sends remain the mod's own.
+function soundPhysicsBudget(rt,field,value){
+if(field==="soundUpdateInterval")return Math.max(value,10);
+if(field==="maxOcclusionRays")return Math.min(value,8);
+if(field==="environmentEvaluationRayBounces")return Math.max(2,Math.min(value,rt._acousticRays>=8?3:2));
+// One budget per animation frame, including moving sounds. Never drop a sound:
+// subsequent sources still get direct occlusion and a coarser reflection pass.
+if(!rt._acousticBatch){
+rt._acousticBatch=true;
+rt._acousticRemaining=16;
+const reset=function(){rt._acousticBatch=false;};
+if(typeof requestAnimationFrame==="function")requestAnimationFrame(reset);
+else setTimeout(reset,16);}
+const rays=Math.max(2,Math.min(value,rt._acousticRemaining>=8?8:2));
+rt._acousticRemaining-=rays;
+rt._acousticRays=rays;
+return rays;}
 function compileJvmMethod(rt,cls,method){
 if(method._unsplit)return rt._engine.compileSplit(cls,method);
 const isStatic=(method.accessFlags&ACC_STATIC)!==0;
@@ -3768,6 +3815,7 @@ const weavePlan=(method._weaves&&method._weaves.length>0)
 :null;
 const hasInlineWeaves=!!(weavePlan&&weavePlan.hasInline);
 if(!hasInlineWeaves)rewriteStringNews(insns,cp);
+if(cls.name.startsWith("com/shinyflvres/immersivevfx/"))markSpriteRolls(cls,method,insns,cp);
 const maxStack=Math.max(code.maxStack||0,4)+4;
 const maxLocals=maxLocalRef+1;
 const useScalarLocals=!hasInlineWeaves&&maxLocals<=128;
@@ -4300,6 +4348,10 @@ if(preWeaves){
 const pwid=addConst(preWeaves);
 const retPeek=(op>=0xAC&&op<=0xB0)?"S[sp - 1]":"undefined";
 _bp("H.runPreWeaves(_mCtx, "+cSlot(pwid)+", "+pc+", "+retPeek+"); "+emitCancelCheck());}
+if(insn.spriteModel!==undefined){
+const bound=op===0x11?String(insn.v):loc(insn.idx);
+emitPush1(cSlot(addConst(spriteRolls))+"("+loc(insn.spriteModel)+","+bound+")");
+return;}
 switch(op){
 case 0x00:break;
 case 0x01:pushAtomic1("null",-1);break;
@@ -5022,7 +5074,14 @@ break;}
 const unbox=(!hasInlineWeaves&&op===0xB6)?matchUnboxIntrinsic(rt,canonOwner,ref.name,ref.descriptor):null;
 if(unbox){
 const o=ia.recv;
-const expr="("+o+" != null && "+o+".__cls === '"+unbox.cls+"') ? "+unbox.expr(o)+" : H.icVirt0(rt, "+cSlot(cid)+", "+o+")";
+let expr="("+o+" != null && "+o+".__cls === '"+unbox.cls+"') ? "+unbox.expr(o)+" : H.icVirt0(rt, "+cSlot(cid)+", "+o+")";
+if(ref.name==="intValue"&&idx>=3&&insns[idx-1].op===0xC0&&insns[idx-2].op===0xB9&&insns[idx-3].op===0xB4){
+const field=cp[insns[idx-3].idx];
+if(field.owner===SOUND_PHYSICS+"config/SoundPhysicsConfig"&&cp[insns[idx-2].idx].name==="get"&&
+((field.name==="soundUpdateInterval"&&method.name.includes("tickNonPaused"))||
+(cls.name===SOUND_PHYSICS+"SoundPhysics"&&
+(field.name==="maxOcclusionRays"||field.name==="environmentEvaluationRayCount"||field.name==="environmentEvaluationRayBounces")))){
+expr=cSlot(addConst(soundPhysicsBudget))+"(rt,'"+field.name+"',("+expr+"))";}}
 _bp(ia.setup?("{ "+ia.setup+" "+emitStoreRetExpr(pd.ret,expr)+" }"):emitStoreRetExpr(pd.ret,expr));
 break;}
 const virtIntr=(!hasInlineWeaves&&op===0xB6)?matchVirtualIntrinsic(rt,canonOwner,ref.name,ref.descriptor,ia.recv,ia.args,cSlot(cid)):null;
@@ -20935,7 +20994,17 @@ regNew("java/net/JarURLConnection",{superName:"java/net/URLConnection",methods:{
 "getEntryName()Ljava/lang/String;"(){return this._entry;},
 "getJarFile()Ljava/util/jar/JarFile;"(){return connectionFile(this);},
 "getJarEntry()Ljava/util/jar/JarEntry;"(){return jarEntry(this);},
-"getManifest()Ljava/util/jar/Manifest;"(){return _iv(connectionFile(this),"getManifest","()Ljava/util/jar/Manifest;",_EA);},
+"getManifest()Ljava/util/jar/Manifest;"(){
+// The standalone loader keeps slices, not open JarFiles. Use the
+// resource's own archive, never the first manifest on the class path.
+if(!this._owner&&this._entry&&this._url._raw.startsWith("jar:memory:///")){
+const data=rt._resolveResourceRaw(this._entry,true);
+if(!data)throw _mEx(_JI+"FileNotFoundException",this._entry);
+if(!data.manifestBytes)return null;
+const cls="java/util/jar/Manifest",man=rt.newInstance(cls);
+rt.invokeSpecial(man,cls,"<init>","(Ljava/io/InputStream;)V",[rt._resourceStream(data.manifestBytes)]);
+return man;}
+return _iv(connectionFile(this),"getManifest","()Ljava/util/jar/Manifest;",_EA);},
 "getMainAttributes()Ljava/util/jar/Attributes;"(){
 const man=_iv(this,"getManifest","()Ljava/util/jar/Manifest;",_EA);
 return man?_iv(man,"getMainAttributes","()Ljava/util/jar/Attributes;",_EA):null;},
@@ -42613,7 +42682,9 @@ mf.pattern=seg[0];};
 const mfNew=function(p,loc){const o=rt.newInstance(MFC);const mf={pattern:"",formats:[],offsets:[],args:[],max:-1,loc:loc};o._mf=mf;mfApply(mf,p);return o;};
 const mfIsNum=function(o){return typeof o==="number"||typeof o==="bigint"||(o!=null&&typeof o==="object"&&_iio(o,_JL+"Number"));};
 const mfFmtWith=function(f,o){return _js(_iv(f,"format","(Ljava/lang/Object;)Ljava/lang/String;",[o]));};
-const mfSubformat=function(mf,args,fp,base){
+// Record UTF-16 ranges only for attributed output. Component renderers pass
+// null placeholders, then replace each ARGUMENT run with the original value.
+const mfSubformat=function(mf,args,fp,base,runs){
 let out="",lastOffset=0;
 for(let i=0;i<=mf.max;++i){
 out+=mf.pattern.slice(lastOffset,mf.offsets[i]);
@@ -42632,6 +42703,10 @@ else{arg=_jts(obj);if(arg==null)arg="null";}
 if(sub!==null)arg=mfFmtWith(sub,obj);
 const at=base+out.length;
 out+=arg;
+if(runs&&out.length>at){
+const prev=runs[runs.length-1];
+if(prev&&prev.end===at&&prev.arg===an)prev.end=out.length;
+else runs.push({start:at,end:out.length,arg:an});}
 if(i===0&&fp!=null){let fa=null;try{fa=_iv(fp,"getFieldAttribute","()Ljava/text/Format$Field;",_EA);}catch(_e){}
 if(fa===mfArgField||(fa!=null&&fa.__cls===MFF&&fa._name===mfArgField._name)){_iv(fp,"setBeginIndex","(I)V",[at]);_iv(fp,"setEndIndex","(I)V",[base+out.length]);}}}
 out+=mf.pattern.slice(lastOffset);
@@ -42731,6 +42806,57 @@ const mfFormatInto=function(self,args,sb,fp){
 if(sb==null)throw _mEx(_NPE,null);
 const s=mfSubformat(mfSt(self),args,fp,nfSbLen(sb));
 nfSbApp(sb,s);return sb;};
+const mfIterator="java/text/MessageFormat$ArgumentIterator";
+_reg("java/text/CharacterIterator",{isInterface:true,interfaces:[_JL+"Cloneable"],staticFields:{DONE:65535}});
+_reg("java/text/AttributedCharacterIterator",{isInterface:true,interfaces:["java/text/CharacterIterator"]});
+// The cursor points to the first argument ending after index, or past
+// the last argument. Gaps between arguments are un-attributed literal text.
+function mfSeek(it,index){
+if(index<0||index>it._text.length)throw nfIAE("Invalid index");
+const runs=it._runs;
+while(it._run>0&&runs[it._run-1].end>index)--it._run;
+while(it._run<runs.length&&runs[it._run].end<=index)++it._run;
+it._index=index;
+return index===it._text.length?65535:it._text.charCodeAt(index);}
+function mfAttribute(it){
+const r=it._runs[it._run];
+return r&&r.start<=it._index?rt._boxInt(r.arg):null;}
+function mfRunStart(field){
+if(this._index===this._text.length)return this._index;
+if(field!==undefined&&field!==mfArgField)return 0;
+const r=this._runs[this._run];
+return r&&r.start<=this._index?r.start:(this._run?this._runs[this._run-1].end:0);}
+function mfRunLimit(field){
+const r=this._runs[this._run];
+if(!r||(field!==undefined&&field!==mfArgField))return this._text.length;
+return r.start<=this._index?r.end:r.start;}
+function mfRunField(set){
+return _iv(set,"contains","(Ljava/lang/Object;)Z",[mfArgField])?mfArgField:null;}
+_reg(mfIterator,{interfaces:["java/text/AttributedCharacterIterator"],methods:{
+"getBeginIndex()I"(){return 0;},
+"getEndIndex()I"(){return this._text.length;},
+"getIndex()I"(){return this._index;},
+"setIndex(I)C"(i){return mfSeek(this,i);},
+"first()C"(){return mfSeek(this,0);},
+"last()C"(){return mfSeek(this,Math.max(0,this._text.length-1));},
+"current()C"(){return mfSeek(this,this._index);},
+"next()C"(){return this._index===this._text.length?65535:mfSeek(this,this._index+1);},
+"previous()C"(){return this._index===0?65535:mfSeek(this,this._index-1);},
+"getRunStart()I":mfRunStart,
+"getRunLimit()I":mfRunLimit,
+"getRunStart(Ljava/text/AttributedCharacterIterator$Attribute;)I":mfRunStart,
+"getRunLimit(Ljava/text/AttributedCharacterIterator$Attribute;)I":mfRunLimit,
+"getRunStart(Ljava/util/Set;)I"(set){return mfRunStart.call(this,mfRunField(set));},
+"getRunLimit(Ljava/util/Set;)I"(set){return mfRunLimit.call(this,mfRunField(set));},
+"getAttribute(Ljava/text/AttributedCharacterIterator$Attribute;)Ljava/lang/Object;"(key){return key===mfArgField?mfAttribute(this):null;},
+"getAttributes()Ljava/util/Map;"(){
+const value=mfAttribute(this);
+return value===null?_is(_JU+"Collections","emptyMap","()Ljava/util/Map;",_EA):
+_is(_JU+"Collections","singletonMap","(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/Map;",[mfArgField,value]);},
+"getAllAttributeKeys()Ljava/util/Set;"(){
+return this._runs.length?_is(_JU+"Collections","singleton","(Ljava/lang/Object;)Ljava/util/Set;",[mfArgField]):
+_is(_JU+"Collections","emptySet","()Ljava/util/Set;",_EA);},
+"clone()Ljava/lang/Object;"(){return{__cls:mfIterator,_text:this._text,_runs:this._runs,_run:this._run,_index:this._index};}}});
 const mfStatFormat=function(p,args){if(p==null)throw _mEx(_NPE,"Cannot invoke \"String.length()\" because \"pattern\" is null");return mfSubformat(mfSt(mfNew(_js(p),nfDefLoc())),args,null,0);};
 _reg(MFC,{superName:"java/text/Format",methods:{
 "<init>(Ljava/lang/String;)V"(p){if(p==null)throw _mEx(_NPE,"Cannot invoke \"String.length()\" because \"pattern\" is null");this._mf={pattern:"",formats:[],offsets:[],args:[],max:-1,loc:nfDefLoc()};mfApply(this._mf,_js(p));},
@@ -42748,6 +42874,10 @@ _reg(MFC,{superName:"java/text/Format",methods:{
 "format([Ljava/lang/Object;Ljava/lang/StringBuffer;Ljava/text/FieldPosition;)Ljava/lang/StringBuffer;"(a,sb,fp){return mfFormatInto(this,a,sb,fp);},
 "format(Ljava/lang/Object;Ljava/lang/StringBuffer;Ljava/text/FieldPosition;)Ljava/lang/StringBuffer;"(a,sb,fp){return mfFormatInto(this,mfArr(a),sb,fp);},
 "format(Ljava/lang/Object;)Ljava/lang/String;"(a){return mfSubformat(mfSt(this),mfArr(a),null,0);},
+"formatToCharacterIterator(Ljava/lang/Object;)Ljava/text/AttributedCharacterIterator;"(a){
+if(a==null)throw _mEx(_NPE,null);
+const runs=[],text=mfSubformat(mfSt(this),mfArr(a),null,0,runs);
+return{__cls:mfIterator,_text:text,_runs:runs,_run:0,_index:0};},
 "parse(Ljava/lang/String;Ljava/text/ParsePosition;)[Ljava/lang/Object;"(s,pp){return mfParse(mfSt(this),s==null?null:_js(s),pp);},
 "parse(Ljava/lang/String;)[Ljava/lang/Object;"(s){
 const pp=nfNewPP(0);
@@ -43589,10 +43719,11 @@ _reg(_JI+"FileDescriptor",{
 staticFields:{in:{__cls:_JI+"FileDescriptor",_fd:0},out:{__cls:_JI+"FileDescriptor",_fd:1},err:{__cls:_JI+"FileDescriptor",_fd:2}},
 methods:withBare({"<init>()V"(){this._fd=-1;},"valid()Z"(){return(this._fd!==undefined&&(this._fd|0)>=0)?1:0;},"sync()V":_NOOP})});
 const _r7I2oEntCls=_FU+"ints/Int2ObjectMap$Entry";
+const intEntryKey=e=>(e._key&&e._key._numValue!==undefined?e._key._numValue:e._key)|0;
 _reg(_r7I2oEntCls,{isInterface:true,interfaces:[_JU+"Map$Entry"],methods:withBare({
-"getIntKey()I"(){return this._key|0;},
-"getKey()Ljava/lang/Integer;"(){return _CH.boxInt(this._key|0);},
-"getKey()Ljava/lang/Object;"(){return _CH.boxInt(this._key|0);},
+"getIntKey()I"(){return intEntryKey(this);},
+"getKey()Ljava/lang/Integer;"(){return _CH.boxInt(intEntryKey(this));},
+"getKey()Ljava/lang/Object;"(){return _CH.boxInt(intEntryKey(this));},
 "getValue()Ljava/lang/Object;"(){return this._val===undefined?null:this._val;},
 "setValue(Ljava/lang/Object;)Ljava/lang/Object;"(v){const old=this._val;this._val=v;return old===undefined?null:old;}})});
 const _r7I2oSt={
@@ -43601,7 +43732,7 @@ return{__cls:_r7I2oEntCls,__interfaces:[_r7I2oEntCls,_JU+"Map$Entry"],_key:k|0,_
 "ofEntries([Lit/unimi/dsi/fastutil/ints/Int2ObjectMap$Entry;)Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;"(ents){
 const m=_ni(_FU+"ints/Int2ObjectOpenHashMap",_EA);
 if(ents){for(let i=0;i<ents.length;i++){const e=ents[i];if(!e)throw _mEx(_NPE,"null entry");
-const k=(e._key!==undefined)?(e._key|0):(_ii(e,_r7I2oEntCls,"getIntKey","()I",_EA)|0);
+const k=(e._key!==undefined)?intEntryKey(e):(_ii(e,_r7I2oEntCls,"getIntKey","()I",_EA)|0);
 const v=(e._val!==undefined)?e._val:_ii(e,_JU+"Map$Entry","getValue",_DO,_EA);
 _iv(m,"put","(ILjava/lang/Object;)Ljava/lang/Object;",[k,v]);}}
 return m;}};
@@ -51367,8 +51498,8 @@ if(!raw)return null;
 return materializeLazyBuffer(raw);},
 _openResourceStream(path,includeLazy){
 const raw=this._resolveResourceRaw(path,!!includeLazy);
-if(!raw)return null;
-const data=materializeLazyBuffer(raw);
+return this._resourceStream(materializeLazyBuffer(raw));},
+_resourceStream(data){
 if(!data)return null;
 const signed=new Int8Array(data.length);
 for(let i=0;i<data.length;i++)signed[i]=(data[i]<<24)>>24;
@@ -51497,8 +51628,9 @@ const annCls=this._resolveClassNoInit(annInternal);
 const rawValues=annData.values||Object.create(null);
 const samMap=Object.create(null);
 const resolvedValues=Object.create(null);
+const elemMeta=Object.create(null);
 const self=this;
-function bindElem(mName,mDesc,rawVal){
+function bindElem(mName,mDesc,rawVal,guessed){
 const retDesc=parseMethodDescriptor(mDesc).ret;
 let computed=false;
 let cachedVal;
@@ -51510,15 +51642,17 @@ return cachedVal;};
 samMap[mName+mDesc]=getter;
 samMap[mName+self.canonicalizeDescriptor(mDesc)]=getter;
 samMap[mName]=getter;
-resolvedValues[mName]=getter;}
+resolvedValues[mName]=getter;
+elemMeta[mName]={desc:mDesc,ret:retDesc,guessed:!!guessed};}
 const boundNames=new Set();
 if(annCls&&annCls.parsed&&annCls.parsed.methods){
 for(let i=0;i<annCls.parsed.methods.length;i++){
 const m=annCls.parsed.methods[i];
 if(m.name==="<init>"||m.name==="<clinit>")continue;
+if((m.accessFlags&ACC_STATIC)!==0||parseMethodDescriptor(m.descriptor).params.length!==0)continue;
 const hasExplicit=_HOP.call(rawValues,m.name);
 const rawVal=hasExplicit?rawValues[m.name]:m.annotationDefault;
-bindElem(m.name,m.descriptor,rawVal);
+bindElem(m.name,m.descriptor,rawVal,false);
 boundNames.add(m.name);}}
 const extraKeys=_OK(rawValues);
 for(let i=0;i<extraKeys.length;i++){
@@ -51530,13 +51664,73 @@ if(typeof rv==="string")guessRet=_LS;
 else if(typeof rv==="boolean")guessRet="Z";
 else if(typeof rv==="number")guessRet="I";
 else if(typeof rv==="bigint")guessRet="J";
-bindElem(k,"()"+guessRet,rv);}
+else if(_IA(rv))guessRet="[Ljava/lang/Object;";
+bindElem(k,"()"+guessRet,rv,true);}
+function getElemMeta(k){
+const meta=elemMeta[k];
+if(meta&&meta.guessed){
+const clsNow=self._resolveClassNoInit(annInternal);
+if(clsNow&&clsNow.parsed&&clsNow.parsed.methods){
+for(let i=0;i<clsNow.parsed.methods.length;i++){
+const m=clsNow.parsed.methods[i];
+if(m.name===k&&(m.accessFlags&ACC_STATIC)===0&&parseMethodDescriptor(m.descriptor).params.length===0){
+meta.desc=m.descriptor;
+meta.ret=parseMethodDescriptor(m.descriptor).ret;
+meta.guessed=false;
+break;}}}}
+return meta;}
+function annArrElemDesc(arr,retDesc){
+if(retDesc&&retDesc.charCodeAt(0)===91)return retDesc.slice(1);
+if(arr&&typeof arr.__cls==="string"&&arr.__cls.charCodeAt(0)===91)return arr.__cls.slice(1);
+if(arr instanceof Float32Array)return"F";
+if(arr instanceof Float64Array)return"D";
+if(typeof BigInt64Array!=="undefined"&&arr instanceof BigInt64Array)return"J";
+if(arr instanceof Int8Array&&arr.__elemType==="Z")return"Z";
+if(arr instanceof Uint8Array)return"Z";
+return _LO;}
+function annValEquals(va,vb,retDesc){
+if(retDesc==="Z")return Boolean(va)===Boolean(vb);
+if(retDesc==="B"||retDesc==="S"||retDesc==="C"||retDesc==="I")return(va|0)===(vb|0);
+if(retDesc==="J")return _toJ(va)===_toJ(vb);
+if(retDesc==="F")return Object.is(Math.fround(Number(va)),Math.fround(Number(vb)));
+if(retDesc==="D")return Object.is(Number(va),Number(vb));
+if(retDesc.charCodeAt(0)===91||((_IA(va)||ArrayBuffer.isView(va))&&(_IA(vb)||ArrayBuffer.isView(vb)))){
+if(va===vb)return true;
+if(va==null||vb==null||va.length!==vb.length)return false;
+const ed=annArrElemDesc(va,retDesc);
+for(let i=0;i<va.length;i++){
+if(!annValEquals(va[i],vb[i],ed))return false;}
+return true;}
+if(va===vb)return true;
+if(va==null||vb==null)return false;
+return!!self.invokeStatic(_JU+"Objects","equals",_DOOZ,[va,vb]);}
+function annValHashCode(v,retDesc){
+if(retDesc==="Z")return v?1231:1237;
+if(retDesc==="B"||retDesc==="S"||retDesc==="C"||retDesc==="I")return v|0;
+if(retDesc==="J"){const l=_toJ(v);return Number(BigInt.asIntN(32,l^(BigInt.asUintN(64,l)>>32n)));}
+if(retDesc==="F")return javaFloatHashCode(Number(v));
+if(retDesc==="D")return javaDoubleHashCode(Number(v));
+if(retDesc.charCodeAt(0)===91||_IA(v)||ArrayBuffer.isView(v)){
+if(v==null)return 0;
+const ed=annArrElemDesc(v,retDesc);
+let h=1;
+for(let i=0;i<v.length;i++)h=(Math.imul(31,h)+annValHashCode(v[i],ed))|0;
+return h;}
+return v==null?0:(self.invokeStatic(_JU+"Objects","hashCode","(Ljava/lang/Object;)I",[v])|0);}
 const annTypeFn=function(){return self.getClassObject(annInternal);};
 const toStringFn=function(){
 const parts=[];
 const ks=_OK(resolvedValues);
 for(let i=0;i<ks.length;i++){
-parts.push(ks[i]+"="+self.jvmToString(resolvedValues[ks[i]](),_LO));}
+const k=ks[i];
+const meta=getElemMeta(k);
+const retDesc=meta?meta.ret:_LO;
+const v=resolvedValues[k]();
+const isArr=retDesc.charCodeAt(0)===91||_IA(v)||ArrayBuffer.isView(v);
+const s=(isArr&&self._arraysToString)
+?self._arraysToString(v,retDesc.charCodeAt(0)===91?retDesc:null)
+:self.jvmToString(v,retDesc);
+parts.push(k+"="+s);}
 return"@"+annInternal.replace(/\//g,".")+"("+parts.join(", ")+")";};
 const equalsFn=function(other){
 if(this===other)return 1;
@@ -51544,17 +51738,22 @@ if(!other||!self.isInstanceOf(other,annInternal))return 0;
 const ks=_OK(resolvedValues);
 for(let i=0;i<ks.length;i++){
 const k=ks[i];
+const meta=getElemMeta(k);
+const mDesc=meta?meta.desc:_DO;
+const retDesc=meta?meta.ret:_LO;
 const va=resolvedValues[k]();
-const vb=other.__samMethodMap&&other.__samMethodMap[k]?other.__samMethodMap[k]():self.invokeVirtual(other,k,_DO,_EA);
-if(!self.invokeStatic(_JU+"Objects","equals",_DOOZ,[va,vb]))return 0;}
+const fastFn=other.__samMethodMap&&(other.__samMethodMap[k+mDesc]||other.__samMethodMap[k]);
+const vb=typeof fastFn==="function"?fastFn.call(other):self.invokeInterface(other,annInternal,k,mDesc,_EA);
+if(!annValEquals(va,vb,retDesc))return 0;}
 return 1;};
 const hashCodeFn=function(){
 let h=0;
 const ks=_OK(resolvedValues);
 for(let i=0;i<ks.length;i++){
 const k=ks[i];
+const meta=getElemMeta(k);
 const v=resolvedValues[k]();
-const vh=self.invokeStatic(_JU+"Objects","hashCode","(Ljava/lang/Object;)I",[v])|0;
+const vh=annValHashCode(v,meta?meta.ret:_LO)|0;
 h=(h+((Math.imul(127,javaStringHashCode(k))^vh)|0))|0;}
 return h;};
 samMap["annotationType()Ljava/lang/Class;"]=annTypeFn;
@@ -52497,10 +52696,15 @@ const jex=this.wrapException(err);
 if(this.isInstanceOf(jex,_JL+"Error")){
 cls.initError=jex;
 throw jex;}
-const eiieMsg=cls.name.replace(/\//g,".")+(jex.detailMessage?": "+jex.detailMessage:"");
+// A failed mod initializer is often caught after unwinding into the loader.
+// Keep the original throwing frame and identify message-less Java exceptions.
+const detail=jex.detailMessage||(jex.__cls||"").replace(/\//g,".");
+const eiieMsg=cls.name.replace(/\//g,".")+(detail?": "+detail:"");
 const eiie=this.makeException(_JL+"ExceptionInInitializerError",eiieMsg);
 eiie.cause=jex;
 eiie.exception=jex;
+const origin=extractJvmStackInfo(jex);
+if(origin.frames.length)eiie._jvmFrames=origin.frames;
 cls.initError=eiie;
 throw eiie;}},
 loadClass(internalName){
@@ -55488,7 +55692,7 @@ function parseManifestAttrs(dir){
 const mfMeta=dir&&dir.entries&&dir.entries.get("META-INF/MANIFEST.MF");
 if(!mfMeta)return null;
 try{
-const raw=extractZipEntry(dir,mfMeta);
+const raw=dir.manifestBytes||(dir.manifestBytes=extractZipEntry(dir,mfMeta,true));
 if(!raw||!raw.length)return Object.create(null);
 // Byte-level RFC JAR manifest continuation unfolding (\r\n[ \t], \n[ \t], \r[ \t]) before UTF-8 decode
 const unf=new Uint8Array(raw.length);let uLen=0;
@@ -56048,6 +56252,7 @@ method:meta.method,
 uncompSize:meta.uncompSize,
 modId,
 pkgAttrs:jarPackageAttrs(dir),
+manifestBytes:dir.manifestBytes,
 sourceJar:jarBase||outerJarBase};
 if(isClass&&!ENGINE_FABRIC_API_RE.test(modId)){
 s.remap263=true;
@@ -75754,6 +75959,28 @@ else if((ms[i+3]&5)===1&&(access&(ACC_STATIC|ACC_PRIVATE))===0&&(CL[ci][2]&0x200
 // inEventLoop()): the engine's objects answer it themselves; a mod's class keeps the default it was made with.
 c.methodDefs[k]={name:ST[ms[i]],descriptor:ST[ms[i+1]],accessFlags:access,code:null};
 (c._engAsked||(c._engAsked=new Set())).add(k);}}
+// The engine owns SDL's mouse and surface classes. Keep their real input,
+// memory and window methods, and route image cursors to the browser encoder.
+if(c.name==="org/lwjgl/sdl/SDLMouse"&&rt.__bridgeCtx){
+const api=rt.__bridgeCtx.nativeDefs[c.name].staticMethods;
+// A method used only by mods may have no entry in the linked engine table.
+const cursorMethod=function(name,descriptor,body){
+const key=name+descriptor;
+if(!c.methodDefs[key])c.methodDefs[key]={name,descriptor,accessFlags:ACC_PUBLIC|ACC_STATIC,code:null};
+answer(c.name,key,body);};
+cursorMethod("SDL_CreateColorCursor","(Lorg/lwjgl/sdl/SDL_Surface;II)J",function(r,s,x,y){return api.SDL_CreateColorCursor(s,x,y);});
+cursorMethod("SDL_DestroyCursor","(J)V",function(r,h){api.SDL_DestroyCursor(h);});
+const buf="(Lorg/lwjgl/sdl/SDL_CursorFrameInfo$Buffer;";
+cursorMethod("SDL_CreateAnimatedCursor",buf+"II)J",function(r,b,x,y){return api.SDL_CreateAnimatedCursor(b,x,y);});
+cursorMethod("SDL_CreateAnimatedCursor",buf+"III)J",function(r,b,n,x,y){return api.SDL_CreateAnimatedCursor(b,n,x,y);});}
+if(c.name==="org/lwjgl/sdl/SDL_Surface"){
+const descriptor="(Ljava/nio/ByteBuffer;)Lorg/lwjgl/sdl/SDL_Surface;",key="pixels"+descriptor;
+if(!c.methodDefs[key])c.methodDefs[key]={name:"pixels",descriptor,accessFlags:ACC_PUBLIC,code:null};
+answer(c.name,key,function(r,self,src){
+const dst=r.invokeVirtual(self,"pixels","()Ljava/nio/ByteBuffer;",_EA);
+if(!dst||!src||src._limit-src._pos<dst._cap)return null;
+r._buffers.copy(dst,0,src,src._pos,dst._cap);
+return self;});}
 if(c.name==="net/minecraft/world/level/block/state/BlockBehaviour$Properties"){
 const oldDesc="(Lnet/minecraft/world/level/block/state/BlockBehaviour$StatePredicate;)Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;";
 const oldKey="isViewBlocking"+oldDesc;
@@ -81150,6 +81377,64 @@ if(_IA(ann.values.targets))for(const t of ann.values.targets)addT(t);}}
 }catch(_eMt){}}}
 return _mxByTarget.get(normT)||[];}
 return{arm,transform,generate,classBytes,targets,dropped,prunedCompat,mixinsTargeting,early,times,get applied(){return applied;},get launcher(){return launcher;},get packages(){return owned;}};}
+// Sound Physics normally snapshots chunks for a separate OpenAL thread.
+// Here the mixer hooks run synchronously on the client thread. Cache the mod's
+// direct view per level, including the unconditional initial load cache request.
+function engineSoundPhysics(rt,engine){
+const access=SOUND_PHYSICS+"utils/LevelAccessUtils",unsafe=SOUND_PHYSICS+"world/UnsafeClientLevel";
+if(!rt._classExists(access)||!rt._classExists(unsafe))return;
+const level="Lnet/minecraft/client/multiplayer/ClientLevel;",pos="Lnet/minecraft/core/BlockPos;";
+const views=new WeakMap();
+function direct(r,world){
+if(!world)return null;
+let view=views.get(world);
+if(!view){view=r.newInstance(unsafe,"("+level+")V",[world]);views.set(world,view);}
+return view;}
+function refresh(r,world){direct(r,world);}
+engine.answer(access,"updateLevelCache("+level+pos+"J)V",refresh);
+engine.answer(access,"tickLevelCache("+level+")V",refresh);
+engine.answer(access,"getClientLevelProxy(Lnet/minecraft/client/Minecraft;)L"+SOUND_PHYSICS+"world/ClientLevelProxy;",
+function(r,mc){return direct(r,r.getField(mc,"net/minecraft/client/Minecraft","level",level));});
+
+// BlockGetter.clip does the same collider/empty collision context + nearest
+// fluid test as RaycastUtils, entirely inside the engine instead of invoking
+// two translated lambdas and fetching several objects for every voxel.
+const owner=SOUND_PHYSICS+"utils/RaycastUtils",getter="net/minecraft/world/level/BlockGetter";
+const vec="net/minecraft/world/phys/Vec3",v="L"+vec+";",hit="Lnet/minecraft/world/phys/BlockHitResult;";
+const context="net/minecraft/world/level/ClipContext",collision="net/minecraft/world/phys/shapes/CollisionContext";
+const key="rayCast(L"+getter+";"+v+v+pos+")"+hit;
+let original,collider,fluid,empty;
+function clip(r,world,from,to){
+if(!empty){
+collider=r.getStatic(context+"$Block","COLLIDER","L"+context+"$Block;");
+fluid=r.getStatic(context+"$Fluid","ANY","L"+context+"$Fluid;");
+empty=r.invokeStatic(collision,"empty","()L"+collision+";",_EA);}
+const ctx=r.newInstance(context,"("+v+v+"L"+context+"$Block;L"+context+"$Fluid;L"+collision+";)V",[from,to,collider,fluid,empty]);
+return r.invokeVirtual(world,"clip","(L"+context+";)"+hit,[ctx],getter);}
+engine.answer(owner,key,function(r,view,from,to,ignore){
+if(!view||view.__cls!==unsafe){
+if(!original){
+const cls=r.loadClass(owner);
+original=compileJvmMethod(r,cls,cls.methodDefs[key]);}
+return original(r,[view,from,to,ignore]);}
+const world=r.getField(view,unsafe,"clientLevel",level);
+const result=clip(r,world,from,to);
+if(!ignore)return result;
+const block=r.invokeVirtual(result,"getBlockPos","()"+pos,_EA);
+if(!r.invokeVirtual(block,"equals","(Ljava/lang/Object;)Z",[ignore]))return result;
+// Only retry if the first hit is the excluded voxel. Advance to its far
+// face in ray order, including negative coordinates and axis-aligned rays.
+const start=[],delta=[];
+let exit=Infinity;
+for(const axis of ["x","y","z"]){
+const x=r.getField(from,vec,axis,"D"),d=r.getField(to,vec,axis,"D")-x;
+start.push(x);delta.push(d);
+if(d!==0){
+const lo=r.invokeVirtual(ignore,"get"+axis.toUpperCase(),"()I",_EA);
+exit=Math.min(exit,(lo+(d>0?1:0)-x)/d);}}
+const t=Math.min(1,Math.max(0,exit)+2e-7);
+const next=t<1?r.newInstance(vec,"(DDD)V",start.map((x,i)=>x+t*delta[i])):to;
+return clip(r,world,next,to);});}
 /*engine-fabric-v1*/
 // Fabric API writes the classes that call an event's listeners with the JDK's class-file generator. Here the same
 // classes are put together directly; everything else of its event code runs as it is.
@@ -82088,6 +82373,20 @@ return archive?[...new Set(result.concat(listFiles(archive,path,deep)))]:result;
 const m=byId.get(id);
 return m===undefined?undefined:listFiles(m,path,deep);}};
 // ---- Entrypoints.
+// If a mod entrypoint throws mid-registration after constructing intrusive
+// holders (e.g. Blocks), discard those orphaned holders before BuiltInRegistries
+// freezes so one failing mod cannot brick startup for the client or other mods.
+function discardOrphanIntrusiveHolders(r){
+try{
+const regCls=_MC+"core/MappedRegistry";
+const root=r.getStatic(_MC+"core/registries/BuiltInRegistries","REGISTRY","L"+_MC+"core/Registry;");
+if(!root)return;
+const count=r.invokeVirtual(root,"size","()I",_EA,regCls);
+for(let id=-1;id<count;id++){
+const reg=id<0?root:r.invokeVirtual(root,"byId","(I)Ljava/lang/Object;",[id],regCls);
+if(reg&&r.isInstanceOf(reg,regCls)&&!r.invokeVirtual(reg,"webIsFrozen","()Z",_EA,regCls)){
+r.invokeSpecial(reg,regCls,"webDiscardOrphanIntrusiveHolders","()V",_EA);}}
+}catch(cleanupErr){console.warn("[mods] orphan intrusive holder cleanup skipped:",cleanupErr&&cleanupErr.message||cleanupErr);}}
 /** Runs one kind of entrypoint of every mod, in order: (stage, interface, method). */
 function invoke(key,type,method){
 const list=entries(key).slice();
@@ -82100,7 +82399,8 @@ rt.invokeInterface(o,type,method,"()V",_EA);
 n++;
 if(m)m.ran.push(key+":"+e.spec);});
 }catch(x){
-failed(e.modId,"Entrypoint "+key+":"+e.spec,x);}}
+failed(e.modId,"Entrypoint "+key+":"+e.spec,x);
+discardOrphanIntrusiveHolders(rt);}}
 return n;}
 /** The object of an entrypoint; asking again for the same one gives the same object. */
 function instance(e,type){
@@ -82398,6 +82698,7 @@ rt._deferInvalidate=defer;
 rt._invalidateCaches();}
 installApi();
 engineFabric(rt,rt._engine);
+engineSoundPhysics(rt,rt._engine);
 rt._engine.options.tweak=tweakClass;
 setUpAdapters();
 if(opts.mixins!==false){
