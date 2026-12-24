@@ -1,0 +1,29 @@
+name: add-packs-assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download packs
+        run: |
+          mkdir -p branding/packs
+          curl -fL -o branding/packs/AxolochiSMP-ResourcePack-v13-Fixed.zip https://tmpfiles.org/dl/wTAcmap6MhUK/axolochismp-resourcepack-v13-fixed2.zip
+          curl -fL -o branding/packs/AxolochiSMP-ResourcePack-v15-3D-Weapons.zip https://tmpfiles.org/dl/wSAkmOpMMUo8/axolochismp-resourcepack-v15-3d-weapons2.zip
+          ls -l branding/packs
+          sha256sum branding/packs/*.zip
+          unzip -l branding/packs/AxolochiSMP-ResourcePack-v13-Fixed.zip | head -5
+          unzip -l branding/packs/AxolochiSMP-ResourcePack-v15-3D-Weapons.zip | head -5
+      - name: Commit packs
+        run: |
+          git config user.name agaluma
+          git config user.email axellhuitron82@gmail.com
+          git add branding/packs
+          git commit -m "Add AXOLOCHI-SMP resource packs (2D v13, 3D weapons v15) to branding"
+          git push
