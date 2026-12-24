@@ -34,6 +34,10 @@ public final class AxolotlSmp {
 	@JSBody(params = { "k", "v" }, script = "try { window.localStorage.setItem(k, v); } catch (e) {}")
 	static native void lsSet(String k, String v);
 
+	public static void setMode(final String mode) {
+		lsSet(MODE_KEY, mode);
+	}
+
 	public static String mode() {
 		String mode = lsGet(MODE_KEY);
 		return "2d".equals(mode) || "3d".equals(mode) || "off".equals(mode) ? mode : "3d";

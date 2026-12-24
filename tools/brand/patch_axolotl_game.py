@@ -205,6 +205,58 @@ def patch_list(text):
     return text
 
 
+PACK_SCREEN = (
+    REPO / "port263" / "java" / "net" / "minecraft" / "client" / "gui" / "screens" / "packs" / "PackSelectionScreen.java"
+)
+
+SWITCH_HELPERS = '''   /** AXOLOTL_PACK_SWITCH: one switch for the bundled AXOLOTCHISMP packs. */
+   private @Nullable Button axolotlPacksButton;
+
+   private static Component axolotlPacksLabel() {
+      String mode = net.minecraft.client.web.AxolotlSmp.mode();
+      return Component.literal("AXOLOTCHISMP packs: " + ("2d".equals(mode) ? "2D" : "3d".equals(mode) ? "3D" : "Off"));
+   }
+
+   private void cycleAxolotlPacks() {
+      String mode = net.minecraft.client.web.AxolotlSmp.mode();
+      String next = "2d".equals(mode) ? "3d" : "3d".equals(mode) ? "off" : "2d";
+      net.minecraft.client.web.AxolotlSmp.setMode(next);
+      net.minecraft.client.web.AxolotlSmp.apply(this.minecraft, next);
+      if (this.axolotlPacksButton != null) {
+         this.axolotlPacksButton.setMessage(axolotlPacksLabel());
+      }
+      this.reload();
+   }
+
+'''
+
+
+def patch_pack_screen():
+    """Add the AXOLOTCHISMP packs switch to the resource pack screen footer."""
+    if not PACK_SCREEN.is_file():
+        return
+    text = PACK_SCREEN.read_text(encoding="utf-8")
+    if "AXOLOTL_PACK_SWITCH" in text:
+        return
+    old = "   @Override\n   protected void init() {"
+    assert old in text, "PackSelectionScreen.init shape changed"
+    text = text.replace(old, SWITCH_HELPERS + old, 1)
+    old = "      this.doneButton = footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose()).build());"
+    assert old in text, "PackSelectionScreen footer shape changed"
+    text = text.replace(
+        old,
+        "      this.axolotlPacksButton = footer.addChild(\n"
+        "         Button.builder(axolotlPacksLabel(), button -> this.cycleAxolotlPacks())\n"
+        "            .tooltip(Tooltip.create(Component.literal(\"2D, 3D or Off for the AXOLOTCHISMP packs\")))\n"
+        "            .build()\n"
+        "      );\n"
+        + old,
+        1,
+    )
+    PACK_SCREEN.write_text(text, encoding="utf-8")
+    print("patched PackSelectionScreen with the AXOLOTCHISMP packs switch")
+
+
 PATCHERS = {
     SERVER_LIST: patch_server_list,
     JOIN: patch_join,
@@ -216,6 +268,7 @@ TWIN_ONLY = {JOIN, LIST}
 
 
 def main():
+    patch_pack_screen()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     written = 0
     for family, patch in PATCHERS.items():
