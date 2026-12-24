@@ -124,6 +124,18 @@ def patch_auth_vault(text):
     return text
 
 
+LAUNCHER_ART_CSS = """
+/* Axolotl Client art: real pfp in the sidebar, key art behind the launcher */
+#ax-launcher {
+\tbackground: linear-gradient(180deg, rgba(11, 12, 16, 0.84), rgba(11, 12, 16, 0.95)), url("launcher-bg.jpg") center / cover no-repeat, var(--ax-bg);
+}
+#ax-launcher .ax-side-logo {
+\tbackground: url("icon.png") center / cover no-repeat;
+\tcolor: transparent;
+\tfont-size: 0;
+}
+"""
+
 LAUNCHER_DIR = REPO / "target_teavm_263" / "wasm-gc" / "launcher"
 LAUNCHER_CSS = REPO / "target_teavm_263" / "wasm-gc" / "minecraft-web-launcher.css"
 
@@ -176,6 +188,7 @@ def inject_launcher(html):
     html = _gate_script(html, "__minecraftStartEarlyWebGpu")
     html = _gate_script(html, "bootStage")
     html = re.sub(r"(<body(?:\s[^>]*)?>)", lambda m: m.group(1) + '<div id="ax-launcher"></div>', html, count=1)
+    css = css + LAUNCHER_ART_CSS
     if "</head>" in html:
         html = html.replace("</head>", "<style id=\"ax-launcher-style\">\n" + css + "\n</style>\n</head>", 1)
     if "</body>" in html:
@@ -227,6 +240,9 @@ def main():
     shutil.copyfile(BRAND / "panorama_0.png", site / "boot-bg.png")
     if (BRAND / "apple-touch-icon.png").is_file():
         shutil.copyfile(BRAND / "apple-touch-icon.png", site / "apple-touch-icon.png")
+    for extra in ("icon.png", "launcher-bg.jpg", "shots-card.jpg", "server-banner.png", "axolothrinth-logo.png"):
+        if (BRAND / extra).is_file():
+            shutil.copyfile(BRAND / extra, site / extra)
 
     patch_version_info(site)
 
