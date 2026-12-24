@@ -1,0 +1,153 @@
+diff --git a/scripts/apply_stage_brand.py b/scripts/apply_stage_brand.py
+index 1638436..dce927d 100644
+--- a/scripts/apply_stage_brand.py
++++ b/scripts/apply_stage_brand.py
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env python3
+ """Apply the Axolotl Client branding to a staged site folder."""
+ import argparse
++import json
+ import re
+ import shutil
+ import subprocess
+@@ -174,6 +175,36 @@ def inject_launcher(html):
+     return html
+ 
+ 
++VERSION_URLS = {
++    "feedUrl": FEED,
++    "downloadUrl": PAGES,
++    "offlineHtmlUrl": OFFLINE,
++    "offlineSilentHtmlUrl": OFFLINE,
++    "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
++    "githubUrl": "https://github.com/Axellgamer/axolotl-client",
++}
++
++
++def patch_version_info(site):
++    """Keep staged and offline builds on the Axolotl update feed, never chiikabu's webcraft feed."""
++    path = site / "webcraft-version.json"
++    if not path.is_file():
++        return
++    try:
++        data = json.loads(path.read_text(encoding="utf-8"))
++    except ValueError:
++        return
++    if not isinstance(data, dict):
++        return
++    changed = False
++    for key, value in VERSION_URLS.items():
++        if key in data and data[key] != value:
++            data[key] = value
++            changed = True
++    if changed:
++        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
++
++
+ def main():
+     parser = argparse.ArgumentParser()
+     parser.add_argument("--web", default=str(REPO / "site"))
+@@ -189,6 +220,8 @@ def main():
+     if (BRAND / "apple-touch-icon.png").is_file():
+         shutil.copyfile(BRAND / "apple-touch-icon.png", site / "apple-touch-icon.png")
+ 
++    patch_version_info(site)
++
+     index = site / "index.html"
+     index.write_text(rename(inject_launcher(patch_html(index.read_text(encoding="utf-8")))), encoding="utf-8")
+ 
+diff --git a/scripts/mod_engine/compat_120.test.mjs b/scripts/mod_engine/compat_120.test.mjs
+index cd76d35..444573e 100644
+--- a/scripts/mod_engine/compat_120.test.mjs
++++ b/scripts/mod_engine/compat_120.test.mjs
+@@ -957,6 +957,7 @@ test("1.21->26.3 class/package remaps cover pack resources, cuboid transforms, A
+         ["net/minecraft/resources/HolderSetCodec", "net/minecraft/core/registries/codec/HolderSetCodec"],
+         ["net/minecraft/core/cauldron/CauldronInteraction$InteractionMap", "net/minecraft/core/cauldron/CauldronInteraction$Dispatcher"],
+         ["Lnet/minecraft/client/renderer/RenderType;", "Lnet/minecraft/client/renderer/rendertype/RenderType;"],
++        ["Lnet/minecraft/client/renderer/RenderType$CompositeRenderType;", "Lnet/minecraft/client/renderer/rendertype/RenderType;"],
+         // Inner CompositeState must NOT be rewritten to rendertype/RenderType$CompositeState
+         ["Lnet/minecraft/client/renderer/RenderType$CompositeState;", "Lnet/minecraft/client/renderer/RenderType$CompositeState;"],
+         ["fuzs/forgeconfigapiport/fabric/api/neoforge/v4/NeoForgeModConfigEvents$Loading", "fuzs/forgeconfigapiport/fabric/api/v5/ModConfigEvents$Loading"],
+@@ -965,6 +966,12 @@ test("1.21->26.3 class/package remaps cover pack resources, cuboid transforms, A
+     for (const [src, want] of cases) {
+         assert.equal(T.remapCompatUtf8(src, true, false), want, `Expected ${src} -> ${want}`);
+     }
++    // Old RenderType names must treat a 26.3 RenderType object as the same type at runtime.
++    const aliasEm = T.engineMods({ side: "client", table: { allocs: [], classes: [], strings: [] }, jars: [] });
++    const aliasRt = aliasEm.runtime;
++    assert.equal(aliasRt.resolveClassName("net/minecraft/client/renderer/RenderType$CompositeRenderType"), "net/minecraft/client/renderer/rendertype/RenderType");
++    const rtObj = { __cls: "net/minecraft/client/renderer/rendertype/RenderType" };
++    assert.equal(aliasRt.isInstanceOf(rtObj, "net/minecraft/client/renderer/RenderType$CompositeRenderType"), true);
+ });
+ 
+ test("engine mode bridges NeoForgeConfigRegistry v4->v5, Identifier$Serializer, directory URLs, Pack$ResourcesSupplier, PreparableReloadListener, and BIRR", () => {
+diff --git a/scripts/mod_engine/mixins.txt b/scripts/mod_engine/mixins.txt
+index cc84232..1b3941a 100644
+--- a/scripts/mod_engine/mixins.txt
++++ b/scripts/mod_engine/mixins.txt
+@@ -5042,6 +5042,7 @@ mixin net/minecraft/world/level/block/Block spawnDestroyByEntityParticles
+ mixin net/minecraft/world/level/block/Block tryDropExperience
+ mixin net/minecraft/world/level/block/Block updateOrDestroy(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;II)V
+ mixin net/minecraft/world/level/block/Blocks <clinit>
++mixin net/minecraft/world/level/block/Blocks lambda$static$429()V
+ mixin net/minecraft/world/level/block/BrewingStandBlock getShape
+ mixin net/minecraft/world/level/block/BrushableBlock onPlace
+ mixin net/minecraft/world/level/block/BrushableBlock tick
+diff --git a/scripts/mod_engine/mod_ui_compat.test.mjs b/scripts/mod_engine/mod_ui_compat.test.mjs
+index b742bd8..f68ac92 100644
+--- a/scripts/mod_engine/mod_ui_compat.test.mjs
++++ b/scripts/mod_engine/mod_ui_compat.test.mjs
+@@ -523,6 +523,7 @@ test("mixins.txt stays sorted and includes first-person hand & animation hooks",
+         "mixin net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer submitArmWithItem",
+         "mixin net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer submitHandsWithItems",
+         "mixin net/minecraft/client/renderer/GameRenderer renderItemInHand",
++        "mixin net/minecraft/world/level/block/Blocks lambda$static$429()V",
+     ]) {
+         assert.ok(set.has(required), "missing mixins.txt entry: " + required);
+     }
+diff --git a/target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js b/target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js
+index 5c7d9eb..f49bd97 100644
+--- a/target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js
++++ b/target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js
+@@ -1394,7 +1394,7 @@ const REMAP_121_FIELD_RE=/\bfield_(\d+)\b/g;
+ const REMAP_121_COMP_RE=/\bcomp_(\d+)\b/g;
+ const REMAP_SRG_METHOD_RE=/\bm_(\d+)_\b/g;
+ const REMAP_SRG_FIELD_RE=/\bf_(\d+)_\b/g;
+-const REMAP_121_MOJ_RE=/net([/.])minecraft\1(?:resources\1(ResourceLocation(?:\$Serializer)?|HolderSetCodec)|client\1gui\1(GuiGraphics)|server\1packs\1(AbstractPackResources|CompositePackResources|metadata\1MetadataSectionSerializer)|client\1renderer\1(?:block\1model\1(ItemTransforms?(?:\$Deserializer)?)|(RenderType)|(LightTexture))|util\1(FastColor(?:\$ARGB32)?)|world\1level\1(BlockAndTintGetter)|advancements\1criterion\1(EntityPredicate(?:\$[A-Za-z0-9_$]+)?|(?:MinMaxBounds|NbtPredicate)(?:\$[A-Za-z0-9_$]+)?|SimpleCriterionTrigger(?:\$[A-Za-z0-9_$]+)?)|core\1cauldron\1(CauldronInteraction\$InteractionMap)|world\1item\1crafting\1(SimpleCraftingRecipeSerializer))(?![A-Za-z0-9_$])/g;
++const REMAP_121_MOJ_RE=/net([/.])minecraft\1(?:resources\1(ResourceLocation(?:\$Serializer)?|HolderSetCodec)|client\1gui\1(GuiGraphics)|server\1packs\1(AbstractPackResources|CompositePackResources|metadata\1MetadataSectionSerializer)|client\1renderer\1(?:block\1model\1(ItemTransforms?(?:\$Deserializer)?)|(RenderType(?:\$CompositeRenderType)?)|(LightTexture))|util\1(FastColor(?:\$ARGB32)?)|world\1level\1(BlockAndTintGetter)|advancements\1criterion\1(EntityPredicate(?:\$[A-Za-z0-9_$]+)?|(?:MinMaxBounds|NbtPredicate)(?:\$[A-Za-z0-9_$]+)?|SimpleCriterionTrigger(?:\$[A-Za-z0-9_$]+)?)|core\1cauldron\1(CauldronInteraction\$InteractionMap)|world\1item\1crafting\1(SimpleCraftingRecipeSerializer))(?![A-Za-z0-9_$])/g;
+ const REMAP_121_CFG_RE=/fuzs([/.])forgeconfigapiport\1fabric\1api\1(?:neoforge|forge)\1v4\1(?:NeoForge|Forge)ModConfigEvents((?:\$(?:Loading|Reloading|Unloading))?)(?![A-Za-z0-9_$])/g;
+ const REMAP_121_FAPI_RE=/net([/.])fabricmc\1fabric\1api\1(?:itemgroup\1v1\1(FabricItemGroupEntries|FabricItemGroup|ItemGroupEvents(?:\$ModifyEntries(?:All)?)?)|client\1keybinding\1v1\1(KeyBindingHelper)|client\1rendering\1v1\1(EntityModelLayerRegistry(?:\$[A-Za-z0-9_$]+)?|TooltipComponentCallback)|client\1particle\1v1\1(ParticleFactoryRegistry(?:\$[A-Za-z0-9_$]+)?)|loot\1v2\1(LootTableEvents(?:\$[A-Za-z0-9_$]+)?)|screenhandler\1v1\1(ExtendedScreenHandlerType(?:\$ExtendedFactory)?|ExtendedScreenHandlerFactory)|entity\1event\1v1\1(ServerEntityWorldChangeEvents(?:\$[A-Za-z0-9_$]+)?)|client\1command\1v2\1(ClientCommandManager)|networking\1v1\1(FabricServerConfigurationNetworkHandler))(?![A-Za-z0-9_$])/g;
+ const REMAP_121_FAPI_MEM_RE=/^(?:registerKeyBinding|modifyEntriesEvent|MODIFY_ENTRIES_ALL|modifyEntries|playS2C|playC2S|configurationS2C|configurationC2S|createModelData|AFTER_ENTITY_CHANGE_WORLD|AFTER_PLAYER_CHANGE_WORLD|afterChangeWorld)$/;
+@@ -84656,7 +84656,8 @@ createCompositeState:function(){return{__cls:"net/minecraft/client/renderer/Rend
+ rt.registerNativeClass(CSB,{engine:true,fallbackOnly:true,methods:csbMethods});
+ rt.registerNativeClass("net/minecraft/client/renderer/RenderType$CompositeState",{engine:true,fallbackOnly:true,staticMethods:{
+ "builder()Lnet/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder;":function(){return{__cls:CSB,_tex:null};}}});
+-rt.registerNativeClass("net/minecraft/client/renderer/RenderType$CompositeRenderType",{engine:true,fallbackOnly:true,superName:"net/minecraft/client/renderer/rendertype/RenderType"});}
++rt.registerAlias("net/minecraft/client/renderer/RenderType","net/minecraft/client/renderer/rendertype/RenderType");
++rt.registerAlias("net/minecraft/client/renderer/RenderType$CompositeRenderType","net/minecraft/client/renderer/rendertype/RenderType");}
+ // 1.21 BlockEntityWithoutLevelRenderer + MultiBufferSource + BuiltinItemRendererRegistry -> 26.3 SpecialModelRenderer bridge.
+ if(!rt.nativeClasses.has("net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer")){
+ rt.registerNativeClass("net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer",{engine:true,fallbackOnly:true,methods:{
+diff --git a/webcraft-version.json b/webcraft-version.json
+index 3953380..2115d5c 100644
+--- a/webcraft-version.json
++++ b/webcraft-version.json
+@@ -3,12 +3,12 @@
+   "version": "26.3.3-beta.66",
+   "minecraftVersion": "26.3",
+   "releaseDate": "2026-12-24",
+-  "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
+-  "downloadUrl": "https://chiikabu.moe/minecraft/download",
+-  "offlineHtmlUrl": "https://chiikabu.moe/minecraft/download",
+-  "offlineSilentHtmlUrl": "https://chiikabu.moe/minecraft/download-silent",
+-  "otaManifestUrl": "https://chiikabu.moe/dl/ota/manifest.json",
+-  "githubUrl": "https://github.com/chiikabu/webcraft",
++  "feedUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/webcraft-version.json",
++  "downloadUrl": "https://axellgamer.github.io/axolotl-client/",
++  "offlineHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
++  "offlineSilentHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
++  "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
++  "githubUrl": "https://github.com/Axellgamer/axolotl-client",
+   "releases": [
+     {
+       "version": "26.3.3-beta.66",
