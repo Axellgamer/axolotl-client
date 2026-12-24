@@ -1,0 +1,26 @@
+name: Axolotl brand auth-vault sync 2
+
+on:
+  push:
+    branches: [axolotl-brand-sync2]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply auth vault patch
+        run: |
+          set -euo pipefail
+          git config user.name "Axolotl Client"
+          git config user.email "axolotl@users.noreply.github.com"
+          git apply --whitespace=nowarn .github/axolotl-brand2.patch
+          git rm -q .github/axolotl-brand2.patch .github/workflows/axolotl-brand-sync2.yml
+          git add -A
+          git commit -m "Match minified readable auth vault guards"
+          git push origin HEAD:refs/heads/fix/brand-auth-vault-min --force
