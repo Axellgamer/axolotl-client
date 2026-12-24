@@ -5042,6 +5042,7 @@ mixin net/minecraft/world/level/block/Block spawnDestroyByEntityParticles
 mixin net/minecraft/world/level/block/Block tryDropExperience
 mixin net/minecraft/world/level/block/Block updateOrDestroy(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;II)V
 mixin net/minecraft/world/level/block/Blocks <clinit>
+mixin net/minecraft/world/level/block/Blocks lambda$static$429()V
 mixin net/minecraft/world/level/block/BrewingStandBlock getShape
 mixin net/minecraft/world/level/block/BrushableBlock onPlace
 mixin net/minecraft/world/level/block/BrushableBlock tick

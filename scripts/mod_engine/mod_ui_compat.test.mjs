@@ -523,6 +523,7 @@ test("mixins.txt stays sorted and includes first-person hand & animation hooks",
         "mixin net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer submitArmWithItem",
         "mixin net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer submitHandsWithItems",
         "mixin net/minecraft/client/renderer/GameRenderer renderItemInHand",
+        "mixin net/minecraft/world/level/block/Blocks lambda$static$429()V",
     ]) {
         assert.ok(set.has(required), "missing mixins.txt entry: " + required);
     }
