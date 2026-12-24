@@ -77,6 +77,9 @@ jobs:
       - name: Apply the Axolotl title screen layout
         run: python tools/brand/patch_title_screen.py
 
+      - name: Add the AXOLOCHI-SMP server
+        run: python tools/brand/patch_axolotl_game.py
+
       - name: Compile the patched game jar
         run: python build.py jar --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
@@ -145,9 +148,9 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-27
-          name: Axolotl Client build-27
-          body: Single-file Axolotl Client HTML (build-27) with the live Fabric mod engine.
+          tag_name: build-28
+          name: Axolotl Client build-28
+          body: Single-file Axolotl Client HTML (build-28) with the live Fabric mod engine.
           files: dist/axolotl-client.html
 
   deploy:

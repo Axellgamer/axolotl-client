@@ -63,7 +63,15 @@ def main():
         square_crop(pfp, 512).save(BRAND / "icon.png")
         square_crop(pfp, 64).save(BRAND / "favicon.png")
         square_crop(pfp, 180).save(BRAND / "apple-touch-icon.png")
+        axo = RES / "textures" / "gui" / "axolotl"
+        axo.mkdir(parents=True, exist_ok=True)
+        square_crop(pfp, 64).save(axo / "server_icon.png")
         print("profile picture from %s" % PFP_SRC.name)
+    banner = BRANDING / "server_bucket_banner.png"
+    if banner.is_file():
+        axo = RES / "textures" / "gui" / "axolotl"
+        axo.mkdir(parents=True, exist_ok=True)
+        Image.open(banner).convert("RGBA").resize((256, 256), Image.LANCZOS).save(axo / "server_banner.png")
 
     (TITLE / "background").mkdir(parents=True, exist_ok=True)
     SPRITES.mkdir(parents=True, exist_ok=True)

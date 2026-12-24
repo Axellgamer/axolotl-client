@@ -88,27 +88,21 @@ LOGO = '''      this.drawBrandLogo(graphics, this.logoRenderer.keepLogoThroughFa
 '''
 
 BRAND = '''
+   private static final net.minecraft.resources.Identifier BRAND_LOGO =
+      net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/title/minecraft.png");
+
    private void drawBrandLogo(final GuiGraphicsExtractor graphics, final float alpha) {
-      Component name = Component.literal("AXOLOTL CLIENT");
-      float base = this.font.width(name);
-      float scale = Math.min(3.0F, (this.width - 24) / base);
       int colour = net.minecraft.util.ARGB.white(alpha);
-      float x = (this.width - base * scale) / 2.0F;
-      graphics.pose().pushMatrix();
-      graphics.pose().translate(x + 2, 24);
-      graphics.pose().scale(scale, scale);
-      graphics.text(this.font, name, 0, 0, 0xFF3A0A2A);
-      graphics.pose().popMatrix();
-      graphics.pose().pushMatrix();
-      graphics.pose().translate(x, 22);
-      graphics.pose().scale(scale, scale);
-      graphics.text(this.font, name, 0, 0, colour);
-      graphics.pose().popMatrix();
-      Component byline = Component.literal("by AXOLOCHI");
-      graphics.text(
-         this.font, byline, (this.width - this.font.width(byline)) / 2, 26 + (int) (9 * scale),
-         colour
+      int width = Math.min(256, this.width - 24);
+      int height = Math.max(1, width * 64 / 256);
+      int x = (this.width - width) / 2;
+      int y = 14;
+      graphics.blit(
+         net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, BRAND_LOGO, x, y, 0.0F, 0.0F,
+         width, height, 256, 64, 256, 64, colour
       );
+      Component byline = Component.literal("by AXOLOCHI");
+      graphics.text(this.font, byline, (this.width - this.font.width(byline)) / 2, y + height + 3, colour);
    }
 
 '''
@@ -160,6 +154,17 @@ def patch(text):
                 "this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);\n")
     assert old_logo in text, "logo draw line not found"
     text = text.replace(old_logo, LOGO)
+    old_register = "      textureManager.registerForNextReload(Panorama.PANORAMA_OVERLAY);\n"
+    assert old_register in text, "texture registration line not found"
+    text = text.replace(
+        old_register,
+        old_register
+        + "      textureManager.registerForNextReload("
+          "net.minecraft.resources.Identifier.withDefaultNamespace(\"textures/gui/axolotl/server_icon.png\"));\n"
+        + "      textureManager.registerForNextReload("
+          "net.minecraft.resources.Identifier.withDefaultNamespace(\"textures/gui/axolotl/server_banner.png\"));\n",
+        1,
+    )
     marker = "\n   private int getHorizontalPosition("
     assert marker in text
     return text.replace(marker, BRAND + NESTED + marker, 1)
