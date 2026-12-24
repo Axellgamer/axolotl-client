@@ -122,6 +122,9 @@ jobs:
       - name: Apply the page branding
         run: python scripts/apply_stage_brand.py --web site
 
+      - name: Add the launcher art styles
+        run: python scripts/apply_art_css.py --web site
+
       - uses: actions/configure-pages@v5
         with:
           enablement: true
