@@ -523,6 +523,7 @@ test("mixins.txt stays sorted and includes first-person hand & animation hooks",
         "mixin net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer submitArmWithItem",
         "mixin net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer submitHandsWithItems",
         "mixin net/minecraft/client/renderer/GameRenderer renderItemInHand",
+        "mixin net/minecraft/world/level/block/Blocks lambda$static$429()V",
     ]) {
         assert.ok(set.has(required), "missing mixins.txt entry: " + required);
     }
@@ -1540,4 +1541,25 @@ test("KeyMapping exposes defaultKey and key fields without recursion and memoize
     const first = rt.getField(opts, "net/minecraft/client/Options", "keyMappings", "[Lnet/minecraft/client/KeyMapping;");
     const second = rt.getField(opts, "net/minecraft/client/Options", "keyMappings", "[Lnet/minecraft/client/KeyMapping;");
     assert.equal(first, second);
+});
+
+
+test("abandoned registration reports the original initializer frame and never retries", () => {
+    const { rt } = makeTranslatorRuntime();
+    const name = "sample/features/DyingTrees";
+    const c = rt.defineClass({ name, superName: "java/lang/Object", accessFlags: 1, interfaces: [], fields: [], cp: [],
+        methods: [{ name: "<clinit>", descriptor: "()V", accessFlags: 8 }] });
+    const cause = rt.makeException("java/lang/IllegalStateException", null);
+    cause._jvmFrames = ["sample.features.Decorator.register", "sample.features.DyingTrees.<clinit>"];
+    let attempts = 0;
+    c.methods["<clinit>()V"] = () => { attempts++; throw cause; };
+    assert.throws(() => rt.loadClass(name), e => {
+        assert.equal(e.__cls, "java/lang/ExceptionInInitializerError");
+        assert.equal(e.cause, cause);
+        assert.match(e.detailMessage, /sample\.features\.DyingTrees: java\.lang\.IllegalStateException/);
+        assert.equal(e._jvmFrames[0], cause._jvmFrames[0]);
+        return true;
+    });
+    assert.throws(() => rt.loadClass(name), e => e.__cls === "java/lang/NoClassDefFoundError" && e.cause === c.initError);
+    assert.equal(attempts, 1);
 });

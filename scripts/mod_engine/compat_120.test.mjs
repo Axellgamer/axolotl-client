@@ -957,6 +957,7 @@ test("1.21->26.3 class/package remaps cover pack resources, cuboid transforms, A
         ["net/minecraft/resources/HolderSetCodec", "net/minecraft/core/registries/codec/HolderSetCodec"],
         ["net/minecraft/core/cauldron/CauldronInteraction$InteractionMap", "net/minecraft/core/cauldron/CauldronInteraction$Dispatcher"],
         ["Lnet/minecraft/client/renderer/RenderType;", "Lnet/minecraft/client/renderer/rendertype/RenderType;"],
+        ["Lnet/minecraft/client/renderer/RenderType$CompositeRenderType;", "Lnet/minecraft/client/renderer/rendertype/RenderType;"],
         // Inner CompositeState must NOT be rewritten to rendertype/RenderType$CompositeState
         ["Lnet/minecraft/client/renderer/RenderType$CompositeState;", "Lnet/minecraft/client/renderer/RenderType$CompositeState;"],
         ["fuzs/forgeconfigapiport/fabric/api/neoforge/v4/NeoForgeModConfigEvents$Loading", "fuzs/forgeconfigapiport/fabric/api/v5/ModConfigEvents$Loading"],
@@ -965,6 +966,12 @@ test("1.21->26.3 class/package remaps cover pack resources, cuboid transforms, A
     for (const [src, want] of cases) {
         assert.equal(T.remapCompatUtf8(src, true, false), want, `Expected ${src} -> ${want}`);
     }
+    // Old RenderType names must treat a 26.3 RenderType object as the same type at runtime.
+    const aliasEm = T.engineMods({ side: "client", table: { allocs: [], classes: [], strings: [] }, jars: [] });
+    const aliasRt = aliasEm.runtime;
+    assert.equal(aliasRt.resolveClassName("net/minecraft/client/renderer/RenderType$CompositeRenderType"), "net/minecraft/client/renderer/rendertype/RenderType");
+    const rtObj = { __cls: "net/minecraft/client/renderer/rendertype/RenderType" };
+    assert.equal(aliasRt.isInstanceOf(rtObj, "net/minecraft/client/renderer/RenderType$CompositeRenderType"), true);
 });
 
 test("engine mode bridges NeoForgeConfigRegistry v4->v5, Identifier$Serializer, directory URLs, Pack$ResourcesSupplier, PreparableReloadListener, and BIRR", () => {

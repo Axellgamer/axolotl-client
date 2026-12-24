@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Apply the Axolotl Client branding to a staged site folder."""
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -174,6 +175,36 @@ def inject_launcher(html):
     return html
 
 
+VERSION_URLS = {
+    "feedUrl": FEED,
+    "downloadUrl": PAGES,
+    "offlineHtmlUrl": OFFLINE,
+    "offlineSilentHtmlUrl": OFFLINE,
+    "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
+    "githubUrl": "https://github.com/Axellgamer/axolotl-client",
+}
+
+
+def patch_version_info(site):
+    """Keep staged and offline builds on the Axolotl update feed, never chiikabu's webcraft feed."""
+    path = site / "webcraft-version.json"
+    if not path.is_file():
+        return
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return
+    if not isinstance(data, dict):
+        return
+    changed = False
+    for key, value in VERSION_URLS.items():
+        if key in data and data[key] != value:
+            data[key] = value
+            changed = True
+    if changed:
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--web", default=str(REPO / "site"))
@@ -188,6 +219,8 @@ def main():
     shutil.copyfile(BRAND / "panorama_0.png", site / "boot-bg.png")
     if (BRAND / "apple-touch-icon.png").is_file():
         shutil.copyfile(BRAND / "apple-touch-icon.png", site / "apple-touch-icon.png")
+
+    patch_version_info(site)
 
     index = site / "index.html"
     index.write_text(rename(inject_launcher(patch_html(index.read_text(encoding="utf-8")))), encoding="utf-8")

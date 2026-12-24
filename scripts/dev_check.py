@@ -30,7 +30,7 @@ EXCLUDED_MOD_FIXTURES = {"run_packs": "Binds an HTTP server and writes build/."}
 MOD_FIXTURES = """
 access_widener animals area_tools armor atomic_fields attachments campaign canopy
 check_table class_pack compare_terrain compat_120 compatibility compiled_calls compressed_stack
-computer crafting crops decay display engine_arrays engine_download engine_enum
+computer crafting crops cursor decay display engine_arrays engine_download engine_enum
 engine_init engine_time entrypoints exhibit face_storage factories feature_checks
 field_slots food frame_capture gallery game_data game_input generated_blocks gson_output habitat
 handling harvest hidden_class_and_executor initializer_readers inspect_actions inspector_pipe key_options
@@ -43,7 +43,7 @@ starter station_activity station_evidence station_heat station_hotbar station_se
 stations statue stonecutting storage storage_evidence superflat surface_frame
 template_evidence terminal throwable_trace translation_scan translator_data
 translator_text travel uses vein virtual_paths workbench worker_boot worker_entry
-worker_threads workshop world_evidence
+worker_threads workshop world_evidence worldedit
 """.split()
 
 
