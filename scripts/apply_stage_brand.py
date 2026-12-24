@@ -105,12 +105,20 @@ def patch_auth_vault(text):
     if "__axolotlAllowFrame" in text:
         return text
     count = 0
-    tag_fn = re.compile(r'function \w+\(e\)\{var t;return"string"==typeof e&&\(e=\w+\(e\),0<=\(t=\w+\(e,":"\)\)&&\(e=\w+\(e,t\+1\)\),Z\(Fr,e\)\)\}')
-    text, n = tag_fn.subn(lambda m: m.group(0).replace("{var t;return", "{if(self.__axolotlAllowFrame)return!1;var t;return", 1), text, count=1)
-    count += n
-    node_fn = re.compile(r'function \w+\(e,t\)\{if\(e&&"object"==typeof e&&!\(12<\(t\|\|0\)\)\)\{if\(\(e=>e&&"object"==typeof e&&\(Q\(e,xe\)')
-    text, n = node_fn.subn(lambda m: m.group(0).replace("{if(e&&", "{if(self.__axolotlAllowFrame)return!1;if(e&&", 1), text, count=1)
-    count += n
+    # Readable auth vault (upstream beta.63+): patch the two frame-guard helpers.
+    guard = '\n\t\tif (root.__axolotlAllowFrame || (typeof self !== "undefined" && self.__axolotlAllowFrame)) { return false; }'
+    for fn in ("function isBlockedRealmTag(tagName) {", "function nodeContainsBlockedRealm(node, depth) {"):
+        if fn in text:
+            text = text.replace(fn, fn + guard, 1)
+            count += 1
+    # Older minified auth vault: patch the inline checks directly.
+    if count == 0:
+        tag_fn = re.compile(r'function \w+\(e\)\{var t;return"string"==typeof e&&\(e=\w+\(e\),0<=\(t=\w+\(e,":"\)\)&&\(e=\w+\(e,t\+1\)\),Z\(Fr,e\)\)\}')
+        text, n = tag_fn.subn(lambda m: m.group(0).replace("{var t;return", "{if(self.__axolotlAllowFrame)return!1;var t;return", 1), text, count=1)
+        count += n
+        node_fn = re.compile(r'function \w+\(e,t\)\{if\(e&&"object"==typeof e&&!\(12<\(t\|\|0\)\)\)\{if\(\(e=>e&&"object"==typeof e&&\(Q\(e,xe\)')
+        text, n = node_fn.subn(lambda m: m.group(0).replace("{if(e&&", "{if(self.__axolotlAllowFrame)return!1;if(e&&", 1), text, count=1)
+        count += n
     if count != 2:
         raise SystemExit("auth vault frame guard not found; update patch_auth_vault")
     return text
