@@ -38,8 +38,8 @@ jobs:
           set -euo pipefail
           mkdir -p "$JDK17_HOME" "$JDK25_HOME"
           cp -a "$JAVA_HOME/." "$JDK17_HOME/"
-          url="https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse"
-          curl -fsSL "$url" -o /tmp/jdk25.tgz
+          url="https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
+          curl -fsSL --retry 3 "$url" -o /tmp/jdk25.tgz
           tar xzf /tmp/jdk25.tgz -C "$JDK25_HOME" --strip-components=1
 
       - uses: actions/setup-python@v5
