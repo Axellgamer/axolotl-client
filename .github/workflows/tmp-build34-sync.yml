@@ -1,0 +1,26 @@
+name: Temporary build-34 sync
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/tmp-build34-sync.yml
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge upstream WebCraft through fc6c2ea
+        run: |
+          set -euo pipefail
+          git config user.name "Axellgamer"
+          git config user.email "axellgamer@users.noreply.github.com"
+          git fetch --no-tags https://github.com/chiikabu/webcraft.git fc6c2eaa1e69e2f2282696c27d138f44bdee02e9
+          git merge --no-edit -m "Merge upstream WebCraft through fc6c2ea" FETCH_HEAD
+          git push origin HEAD:main
