@@ -355,17 +355,18 @@ test("Alt+Enter uses the original key gesture, requires play and ignores repeats
     assert.equal(s.requests(), 1);
 });
 
-test("fullscreen locks only gameplay keys and releases them on focus or mode changes", () => {
+test("fullscreen locks Escape across menus and pause so single-tap Escape stays fullscreen", () => {
     const s = surface();
-    s.enter();
+    // Title screen / Video Settings fullscreen before gameplay starts still locks Escape.
     s.fullscreen();
-    assert.deepEqual(s.locks, []);
+    assert.deepEqual(s.locks, [["Escape"]]);
+    s.enter();
     s.pointer();
     s.pointer();
-    assert.equal(s.locks.length, 1);
-    const keys = s.locks[0];
-    for (const code of ["KeyW", "KeyD", "KeyR", "Digit1"]) assert.ok(keys.includes(code));
-    for (const code of ["Escape", "Tab", "F11", "F12", "ControlLeft", "KeyC", "KeyV", "KeyI", "KeyJ"]) assert.ok(!keys.includes(code));
+    assert.equal(s.locks.length, 2);
+    const keys = s.locks[1];
+    for (const code of ["KeyW", "KeyD", "KeyR", "Digit1", "Escape"]) assert.ok(keys.includes(code));
+    for (const code of ["Tab", "F11", "F12", "ControlLeft", "KeyC", "KeyV", "KeyI", "KeyJ"]) assert.ok(!keys.includes(code));
     s.focus(false);
     assert.equal(s.key("KeyW"), false);
     s.focus(true);
@@ -378,8 +379,18 @@ test("fullscreen locks only gameplay keys and releases them on focus or mode cha
     s.pointer();
     s.fullscreen(null);
     s.fullscreen(s.canvas);
+    // Opening pause/menus calls setGameInput(canvas, false) BEFORE Escape keyup:
+    // must downgrade seamlessly to ["Escape"] without calling unlock().
     s.leave();
-    assert.deepEqual(s.locks, [keys, null, keys, null, keys, null, keys, null, keys, null]);
+    // Focusing a text field (e.g. chat/search) while fullscreen keeps ["Escape"] locked.
+    s.document.activeElement = { tagName: "TEXTAREA" };
+    s.document.dispatchEvent(new Event("focusin"));
+    s.document.activeElement = s.document.body;
+    // Alt+Enter still exits fullscreen while paused.
+    assert.ok(s.key("Enter", { altKey: true, ctrlKey: false }));
+    assert.equal(s.exits(), 1);
+    s.fullscreen(null);
+    assert.deepEqual(s.locks, [["Escape"], keys, null, keys, null, keys, ["Escape"], keys, null, keys, ["Escape"], null]);
 });
 
 test("missing and rejected Keyboard Lock give a useful fallback, stale requests stay silent", async () => {

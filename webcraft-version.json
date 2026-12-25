@@ -1,15 +1,59 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.69",
+  "version": "26.3.3-beta.74",
   "minecraftVersion": "26.3",
-  "releaseDate": "2026-12-24",
-  "feedUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/webcraft-version.json",
-  "downloadUrl": "https://axellgamer.github.io/axolotl-client/",
-  "offlineHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
-  "offlineSilentHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
-  "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
-  "githubUrl": "https://github.com/Axellgamer/axolotl-client",
+  "releaseDate": "2026-12-25",
+  "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
+  "downloadUrl": "https://chiikabu.moe/minecraft/download",
+  "offlineHtmlUrl": "https://chiikabu.moe/minecraft/download",
+  "offlineSilentHtmlUrl": "https://chiikabu.moe/minecraft/download-silent",
+  "otaManifestUrl": "https://chiikabu.moe/dl/ota/manifest.json",
+  "githubUrl": "https://github.com/chiikabu/webcraft",
   "releases": [
+    {
+      "version": "26.3.3-beta.74",
+      "date": "2026-12-25",
+      "changes": [
+        "Kept Escape locked across pause, menus, and text fields in fullscreen so tapping Escape never exits fullscreen."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.73",
+      "date": "2026-12-25",
+      "changes": [
+        "Locked Escape during fullscreen on Chromium so tapping Escape pauses without exiting fullscreen."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.72",
+      "date": "2026-12-24",
+      "changes": [
+        "Fixed Litematica schematic hologram blocks not rendering due to fiber sleep state checks and daemon tick hooks.",
+        "Fixed WASM traps on mod-defined enums in Util.makeEnumMap and added Guava Futures callbacks for chunk uploads."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.71",
+      "date": "2026-12-24",
+      "changes": [
+        "Fixed assets_index.json unavailable crashes during mod preLaunch by publishing embedded assets before WASM load.",
+        "Fixed OTA updates rolling back or reverting on reload by clearing pending boot flags and raising file storage timeouts.",
+        "Added a Distant Horizons and Bobby configuration screen wired to Configure in the Mods menu.",
+        "Fixed native LOD mods leaking desktop JARs into the linked mod engine and boot defaults resetting render distance."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.70",
+      "date": "2026-12-24",
+      "changes": [
+        "Fixed past-world LODs leaking into new worlds by keying caches on world ID and seed metadata.",
+        "Fixed stale LOD sampler batches arriving after world switches or stops.",
+        "Deferred JEI startup until loading screens close to stop singleplayer chunk-wait timeouts.",
+        "Fixed WebGPU shaderpacks turning black by moving cloud white-texture creation outside the main render pass.",
+        "Fixed custom crosshair mods with Mixin extract-method remapping and ImageIO stream support.",
+        "Added a browser file manager modal for mod open-folder buttons such as Litematica schematics."
+      ]
+    },
     {
       "version": "26.3.3-beta.69",
       "date": "2026-12-24",

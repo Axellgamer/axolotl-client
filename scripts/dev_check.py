@@ -30,12 +30,12 @@ EXCLUDED_MOD_FIXTURES = {"run_packs": "Binds an HTTP server and writes build/."}
 MOD_FIXTURES = """
 access_widener animals area_tools armor atomic_fields attachments campaign canopy
 check_table class_pack compare_terrain compat_120 compatibility compiled_calls compressed_stack
-computer crafting crops cursor decay display engine_arrays engine_download engine_enum
+computer crafting crops crosshair_compat cursor decay display engine_arrays engine_download engine_enum
 engine_init engine_time entrypoints exhibit face_storage factories feature_checks
 field_slots food frame_capture gallery game_data game_input generated_blocks gson_output habitat
 handling harvest hidden_class_and_executor initializer_readers inspect_actions inspector_pipe key_options
-key_trials ladder lambda_fast landscape live_log loader_evidence market market_evidence
-menus migrations mixin_arguments mixin_capture mixin_md_and_unsafe mod_ui_compat movement openal_efx orbs pairs pasture
+key_trials ladder lambda_fast landscape litematica_schematic_render live_log loader_evidence market market_evidence
+menus migrations mixin_arguments mixin_capture mixin_md_and_unsafe mod_ui_compat movement open_dir openal_efx orbs pairs pasture
 pipeline_capture portable portal prewarm profile_cost recording recovery registry_check
 registry_sync routes runtime_events runtime_proof scenario screen_probe server_start
 settings_trial shader_pacing shaping shared_save signals slabs smithing spawn_control

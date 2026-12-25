@@ -290,11 +290,6 @@ public class WebMain {
 			if (queryFlag("memcheck")) {
 				WebMemCheck.run();
 			}
-			WebProfile.install();
-			WebRelayAuth.restore();
-			WebPacks.install();
-			net.minecraft.client.web.via.WebVia.installHooks();
-			net.minecraft.util.Util.openUriHandler = WebMain::openUri;
 			minecraft.options.prioritizeChunkUpdates().set(net.minecraft.client.PrioritizeChunkUpdates.PLAYER_AFFECTED);
 			if (firstRun || !FAST_DEFAULTS_VERSION.equals(lsGet(KEY_DEFAULTS))) {
 				applyFastDefaults(minecraft.options);
@@ -307,6 +302,12 @@ public class WebMain {
 			if (!com.mojang.blaze3d.webgpu.WebGpuBackend.live()) {
 				minecraft.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
 			}
+			WebProfile.install();
+			WebRelayAuth.restore();
+			WebPacks.install();
+			net.minecraft.client.web.via.WebVia.installHooks();
+			WebSaves.bindDirectoryManager();
+			net.minecraft.util.Util.openUriHandler = WebMain::openUri;
 		} catch (Throwable e) {
 			System.out.println("[26.3-web] construction failed: " + e.getClass().getName() + " msg=" + e.getMessage());
 			if (com.mojang.blaze3d.webgpu.WebGpuBackend.live()
@@ -883,6 +884,13 @@ public class WebMain {
 
 	public static boolean openUri(java.net.URI uri) {
 		String scheme = uri.getScheme();
+		if ("file".equalsIgnoreCase(scheme)) {
+			String authority = uri.getAuthority();
+			String path = uri.getPath();
+			return (authority == null || authority.isEmpty() || "localhost".equalsIgnoreCase(authority))
+				&& uri.getQuery() == null && uri.getFragment() == null && path != null && path.startsWith("/")
+				&& openVfsDirectory(path);
+		}
 		if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
 			return false;
 		}
@@ -896,6 +904,10 @@ public class WebMain {
 		}
 		return true;
 	}
+
+	@JSBody(params = {"path"}, script = "var web = window.MinecraftWeb;"
+		+ "return !!(web && web.openVfsDirectory && web.openVfsDirectory(path));")
+	private static native boolean openVfsDirectory(String path);
 
 	@JSBody(params = { "url" }, script = "try {"
 		+ " var active = !!(navigator.userActivation && navigator.userActivation.isActive);"
