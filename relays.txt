@@ -1,0 +1,4 @@
+# Public vex relays used by the WebCraft live site.
+# One relay per line. Do not put private tokens in this tracked file.
+wss://pengu.cyou
+wss://deckparty.online

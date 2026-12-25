@@ -124,7 +124,7 @@ jobs:
       - name: Stage the playable site with the mod engine
         env:
           PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
-        run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+        run: python build.py site --fast --mod-engine build/mod-engine --relays relays.txt --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
       - name: Verify the launcher design and copy its assets
         run: python tools/brand/patch_launcher.py
@@ -147,7 +147,7 @@ jobs:
         id: pack
         continue-on-error: true
         run: |
-          python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html
+          python scripts/make_offline_launcher.py --web site --relays relays.txt --formats html --variants sound --profile fast --out dist/axolotl-client.html
           ls -lh dist/
 
       - name: Publish the single-file download
@@ -155,9 +155,9 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-32
-          name: Axolotl Client build-32
-          body: Single-file Axolotl Client HTML (build-32) with the live Fabric mod engine, WebCraft beta.78, and CurseForge support when the proxy is configured.
+          tag_name: build-33
+          name: Axolotl Client build-33
+          body: Single-file Axolotl Client HTML (build-33) with the live Fabric mod engine, WebCraft beta.78, the public WebCraft relays, and CurseForge support when the proxy is configured.
           files: dist/axolotl-client.html
 
   curseforge-proxy:

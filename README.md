@@ -14,7 +14,7 @@ the class packs and stages the site with `--mod-engine`.
 
 ## Launcher
 
-The page opens on the Axolotl Client launcher (build-32). It embeds the game in the same HTML (`?game=1`), and has:
+The page opens on the Axolotl Client launcher (build-33). It embeds the game in the same HTML (`?game=1`), and has:
 
 - **Home:** profiles, launch and launch offline buttons, profile cards for Mods, Resource Packs, Saves, Multiplayer, Shader Pack and Screenshots, and the current version strip.
 - **Mods:** list installed Fabric `.jar` mods (name, file size, icon), switch mods on or off, remove them, import `.jar`/`.zip` files (button or drag-and-drop), and download a stored mod file. Mods live in the browser (`minecraft_web263` IndexedDB, `/config/mods/`).
@@ -26,6 +26,16 @@ The page opens on the Axolotl Client launcher (build-32). It embeds the game in 
 - **Settings:** render scale, 3D scene scale, graphics API, shader warm-up, start without mods, and touch controls.
 - **Refresh:** the Refresh button (or F5 / Ctrl+R while the game runs) closes the game iframe, shows the launcher, and relaunches the game without reloading the page.
 - **Tasks, Account, Search, Help, News, Share:** real task list for downloads and installs, launcher account name/picture, local search, help, release notes, and profile JSON sharing. Store, Skins and Music show honest "not available yet" messages.
+
+## Relays
+
+The build includes the two public WebCraft relays (`wss://pengu.cyou` and
+`wss://deckparty.online`) from `relays.txt`. The site and the single-file HTML
+bake them in with the obfuscated key and table from `scripts/encode_relays.py`.
+They need no token. The in-game **Relays** menu lists them for Java servers,
+LAN worlds and Microsoft sign-in. For other relays, pass `--relays <file>` to
+the site and single-file steps, or use a private ignored `relays.local.txt`.
+Never put a relay token in a tracked public file.
 
 ## Add a mod
 
