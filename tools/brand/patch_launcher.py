@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parents[2]
 LS = REPO / "target_teavm_263" / "wasm-gc" / "launcher"
 CSS = REPO / "target_teavm_263" / "wasm-gc" / "minecraft-web-launcher.css"
 
-PARTS = ["part1.js.part", "part2.js.part", "part3.js.part", "part4.js.part"]
+PARTS = ["part1.js.part", "part2.js.part", "part3.js.part", "part3z.js.part", "part4.js.part"]
 
 # Anchors that must exist in the tracked launcher files. If they are missing, the
 # design or one of its real integrations was replaced and the build should stop.
@@ -37,11 +37,16 @@ REQUIRED_JS = [
     "function renderMultiplayerPage(",
     "function renderScreenshotsPage(",
     "function renderAxolothrinth(",
+    "function renderFiles(",
+    "function fmScan(",
+    "function fmBuildZip(",
+    "function fmDrawEditor(",
     "function cfProxyUrl(",
     "function cfInstallMod(",
     "function cfInstallModpack(",
 ]
-REQUIRED_CSS = ["#ax-launcher .ax-fit", "#ax-launcher .panel", "#ax-launcher .launchbtn"]
+REQUIRED_CSS = ["#ax-launcher .ax-fit", "#ax-launcher .panel", "#ax-launcher .launchbtn",
+                "#ax-launcher .ax-fm-side", "#ax-launcher .ax-fm-row", "#ax-launcher .ax-fm-text"]
 
 
 def verify_launcher():
@@ -64,7 +69,7 @@ def verify_launcher():
             if needle not in css:
                 missing.append("CSS anchor missing: %s" % needle)
     if missing:
-        raise SystemExit("patch_launcher: launcher files are not the build-30 launcher:\n  " + "\n  ".join(missing))
+        raise SystemExit("patch_launcher: launcher files are not the build-35 launcher:\n  " + "\n  ".join(missing))
 
 
 def copy_site_assets():
