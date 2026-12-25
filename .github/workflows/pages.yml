@@ -125,7 +125,7 @@ jobs:
           PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
         run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
-      - name: Apply the launcher design and pack manager
+      - name: Verify the launcher design and copy its assets
         run: python tools/brand/patch_launcher.py
 
       - name: Apply the page branding
@@ -154,9 +154,9 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-29
-          name: Axolotl Client build-29
-          body: Single-file Axolotl Client HTML (build-29) with the live Fabric mod engine.
+          tag_name: build-30
+          name: Axolotl Client build-30
+          body: Single-file Axolotl Client HTML (build-30) with the live Fabric mod engine.
           files: dist/axolotl-client.html
 
   deploy:
