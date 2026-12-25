@@ -22,23 +22,9 @@ jobs:
           git config user.email "axellgamer@users.noreply.github.com"
           git remote add upstream https://github.com/chiikabu/webcraft.git
           git fetch --no-tags upstream main
-          git -c user.name=Axellgamer -c user.email=axellgamer@users.noreply.github.com merge --no-edit upstream/main -m "Merge upstream WebCraft 26.3.3-beta.78 into Axolotl Client"
-          python3 - <<'PY'
-from pathlib import Path
-import json
-p = Path('README.md')
-s = p.read_text(encoding='utf-8')
-assert '(build-31)' in s, 'README build-31 marker missing'
-p.write_text(s.replace('(build-31)', '(build-32)'), encoding='utf-8')
-v = json.loads(Path('webcraft-version.json').read_text(encoding='utf-8'))
-assert v['version'] == '26.3.3-beta.78', v['version']
-assert v['releases'][0]['version'] == v['version']
-assert 'Axellgamer/axolotl-client' in v['feedUrl']
-assert 'axellgamer.github.io/axolotl-client' in v['downloadUrl']
-assert 'Axellgamer/axolotl-client' in v['offlineHtmlUrl']
-print('webcraft-version OK', v['version'])
-PY
-          if [ -n "$(git diff --cached --name-only HEAD~1 -- .github/workflows 2>/dev/null || true)" ]; then true; fi
+          git merge --no-edit -m "Merge upstream WebCraft 26.3.3-beta.78 into Axolotl Client" upstream/main
+          sed -i 's/(build-31)/(build-32)/' README.md
+          python3 -c "import json; v=json.load(open('webcraft-version.json')); assert v['version']=='26.3.3-beta.78', v['version']; assert v['releases'][0]['version']==v['version']; assert 'Axellgamer/axolotl-client' in v['feedUrl']; assert 'axellgamer.github.io/axolotl-client' in v['downloadUrl']; assert 'Axellgamer/axolotl-client' in v['offlineHtmlUrl']; print('webcraft-version OK', v['version'])"
           git add README.md
           git add -u
           if git diff --cached --name-only | grep -q '^\.github/workflows/'; then
