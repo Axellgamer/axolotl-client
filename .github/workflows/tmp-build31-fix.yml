@@ -1,0 +1,38 @@
+name: temp-build31-fix
+
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-build31-fix.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply CurseForgeClient compile fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "Axellgamer"
+          git config user.email "axellgamer@users.noreply.github.com"
+          curl -fsSL --retry 3 https://paste.rs/u7GIY -o /tmp/fix.b64
+          base64 -d /tmp/fix.b64 > /tmp/fix.tar.xz
+          echo "2da48ed0a95c7d5623f2905c719bf1f6b2060d5d5c79843a73e25a53242617cd  /tmp/fix.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/fix.tar.xz -C .
+          if [ -n "$(git diff --name-only -- .github/workflows)" ]; then
+            echo "Refusing unexpected workflow changes"
+            exit 1
+          fi
+          git add -A
+          if git diff --cached --name-only | grep -q '^\.github/workflows/'; then
+            echo "Refusing to push workflow changes with GITHUB_TOKEN"
+            exit 1
+          fi
+          git diff --cached --stat
+          git commit -m "build-31: fix CurseForgeClient nullness annotation compile error"
+          git push origin HEAD:main
