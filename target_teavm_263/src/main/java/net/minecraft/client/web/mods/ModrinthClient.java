@@ -121,7 +121,7 @@ public final class ModrinthClient {
 	}
 
 	@Nullable
-	private static BiConsumer<Boolean, String> acquireInstallSlot(
+	static BiConsumer<Boolean, String> acquireInstallSlot(
 			final BiConsumer<Boolean, String> onDone, final String project, final String version, final String type) {
 		if (installInProgress) {
 			if (onDone != null) {
@@ -280,6 +280,9 @@ public final class ModrinthClient {
 		}
 
 		public String typeBadge() {
+			if (this.id != null && this.id.startsWith("cf:")) {
+				return "[CurseForge]";
+			}
 			if ("modpack".equals(this.projectType)) {
 				return "[Modpack]";
 			}
@@ -297,6 +300,9 @@ public final class ModrinthClient {
 		}
 
 		public int typeBadgeColor() {
+			if (this.id != null && this.id.startsWith("cf:")) {
+				return 0xFFFFAA00;
+			}
 			if ("modpack".equals(this.projectType)) {
 				return 0xFFAA77FF;
 			}
@@ -748,7 +754,7 @@ public final class ModrinthClient {
 		}
 	}
 
-	private static void recordInstalledMeta(final InstalledMeta meta, final boolean saveNow) {
+	static void recordInstalledMeta(final InstalledMeta meta, final boolean saveNow) {
 		if (meta == null || meta.filename.isEmpty()) {
 			return;
 		}
@@ -1123,6 +1129,27 @@ public final class ModrinthClient {
 		return ++searchGeneration;
 	}
 
+	public static void searchFrom(
+			final boolean curseforge,
+			final int gen,
+			final String query,
+			final String projectType,
+			final String mcVersion,
+			final String loader,
+			final String category,
+			final String sort,
+			final int offset,
+			final int limit,
+			final boolean forceRefresh,
+			final Consumer<SearchResult> onSuccess,
+			final Consumer<String> onError) {
+		if (curseforge) {
+			CurseForgeClient.search(gen, query, sort, offset, limit, onSuccess, onError);
+			return;
+		}
+		search(gen, query, projectType, mcVersion, loader, category, sort, offset, limit, forceRefresh, onSuccess, onError);
+	}
+
 	public static void search(
 			final int gen,
 			final String query,
@@ -1198,6 +1225,10 @@ public final class ModrinthClient {
 			final String idOrSlug,
 			final Consumer<ProjectDetail> onSuccess,
 			final Consumer<String> onError) {
+		if (CurseForgeClient.isCurseForgeId(idOrSlug)) {
+			CurseForgeClient.fetchProject(idOrSlug, onSuccess, onError);
+			return;
+		}
 		if (!jsAvailable()) {
 			onError.accept("Modrinth client script not loaded");
 			return;
@@ -1220,6 +1251,10 @@ public final class ModrinthClient {
 			final String loader,
 			final Consumer<List<ProjectVersion>> onSuccess,
 			final Consumer<String> onError) {
+		if (CurseForgeClient.isCurseForgeId(idOrSlug)) {
+			CurseForgeClient.fetchVersions(idOrSlug, loader, onSuccess, onError);
+			return;
+		}
 		if (!jsAvailable()) {
 			onError.accept("Modrinth client script not loaded");
 			return;
@@ -1478,6 +1513,10 @@ public final class ModrinthClient {
 			final ProjectHit project,
 			final InstallProgressListener onProgress,
 			final BiConsumer<Boolean, String> onDone) {
+		if (CurseForgeClient.isCurseForgeId(project.id)) {
+			CurseForgeClient.quickInstall(project, onProgress, onDone);
+			return;
+		}
 		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone, project.title == null || project.title.isEmpty() ? project.slug : project.title, "", project.projectType);
 		if (guarded == null) {
 			return;
@@ -1515,6 +1554,10 @@ public final class ModrinthClient {
 			final ProjectVersion version,
 			final InstallProgressListener onProgress,
 			final BiConsumer<Boolean, String> onDone) {
+		if (CurseForgeClient.isCurseForgeId(projectId)) {
+			CurseForgeClient.downloadAndInstall(projectId, projectSlug, projectTitle, projectType, clientSide, serverSide, version, onProgress, onDone);
+			return;
+		}
 		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone, projectTitle, version.versionNumber, projectType);
 		if (guarded == null) {
 			return;

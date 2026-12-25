@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Apply the Axolotl Client branding to a staged site folder."""
 import argparse
+import html as html_lib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -59,6 +61,25 @@ SCRUB = (
     ("[minecraft-web]", "[axolotl]"),
     ("minecraft-web by chiikabu", "Axolotl Client"),
 )
+
+
+def curseforge_proxy_url():
+    """Public Worker URL from the repository variable (never the CurseForge API key)."""
+    url = os.environ.get("CURSEFORGE_PROXY_URL", "").strip()
+    if not url:
+        cfg = REPO / "branding" / "curseforge-proxy.txt"
+        if cfg.is_file():
+            url = cfg.read_text(encoding="utf-8").strip().splitlines()[0].strip() if cfg.read_text(encoding="utf-8").strip() else ""
+    return url.rstrip("/")
+
+
+def patch_curseforge_proxy(text):
+    url = curseforge_proxy_url()
+    text = re.sub(r'\s*<meta name="axolotl-curseforge-proxy" content="[^"]*"\s*/?>', "", text)
+    if url and "</head>" in text:
+        meta = '<meta name="axolotl-curseforge-proxy" content="%s" />' % html_lib.escape(url, quote=True)
+        text = text.replace("</head>", meta + "\n</head>", 1)
+    return text
 
 
 def patch_html(text):
@@ -245,7 +266,9 @@ def main():
     patch_version_info(site)
 
     index = site / "index.html"
-    index.write_text(rename(inject_launcher(patch_html(index.read_text(encoding="utf-8")))), encoding="utf-8")
+    index_text = patch_html(index.read_text(encoding="utf-8"))
+    index_text = patch_curseforge_proxy(index_text)
+    index.write_text(rename(inject_launcher(index_text)), encoding="utf-8")
 
     css = site / "minecraft-web.css"
     if css.is_file():

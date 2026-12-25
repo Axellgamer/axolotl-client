@@ -199,7 +199,7 @@ public class ModrinthProjectScreen extends Screen {
 			this.loadVersions();
 		} else if (this.versionList != null) {
 			if (this.loadingVersions) {
-				this.versionList.showMessage("Loading versions from Modrinth...");
+				this.versionList.showMessage("Loading versions...");
 			} else {
 				this.versionList.populate(this.versions, this.selectedVersionId.isEmpty() ? null : this.selectedVersionId);
 			}
@@ -288,7 +288,7 @@ public class ModrinthProjectScreen extends Screen {
 		this.statusMessage = "Loading versions...";
 		this.statusColor = COLOR_MUTED;
 		if (this.versionList != null) {
-			this.versionList.showMessage("Loading versions from Modrinth...");
+			this.versionList.showMessage("Loading versions...");
 		}
 		this.updateButtons();
 

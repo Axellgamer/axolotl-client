@@ -14,12 +14,12 @@ the class packs and stages the site with `--mod-engine`.
 
 ## Launcher
 
-The page opens on the Axolotl Client launcher (build-30). It embeds the game in the same HTML (`?game=1`), and has:
+The page opens on the Axolotl Client launcher (build-31). It embeds the game in the same HTML (`?game=1`), and has:
 
 - **Home:** profiles, launch and launch offline buttons, profile cards for Mods, Resource Packs, Saves, Multiplayer, Shader Pack and Screenshots, and the current version strip.
 - **Mods:** list installed Fabric `.jar` mods (name, file size, icon), switch mods on or off, remove them, import `.jar`/`.zip` files (button or drag-and-drop), and download a stored mod file. Mods live in the browser (`minecraft_web263` IndexedDB, `/config/mods/`).
 - **Profiles:** create, switch, edit (name, Minecraft version, Fabric version), duplicate, delete, export and import profiles. Profiles are saved in this browser and keep launches and the AXOLOTCHISMP pack switch.
-- **Axolothrinth:** a Modrinth browser in the launcher. Search and install Fabric mods with their required dependencies (Minecraft 26.3, Fabric; Fabric API is added automatically), and browse and install Fabric Modrinth modpacks (`.mrpack`) with sha1 checks, overrides in `/config`, and a Remove button on the Mods and Resource Packs pages.
+- **Axolothrinth:** a Modrinth and CurseForge browser in the launcher. Search and install Fabric mods with their required dependencies (Minecraft 26.3, Fabric; Fabric API is added automatically), and browse and install Fabric Modrinth modpacks (`.mrpack`) and CurseForge modpacks (`.zip` with `manifest.json`) with sha1 checks, overrides in `/config`, and a Remove button on the Mods and Resource Packs pages. Each result shows its source (Modrinth or CurseForge). CurseForge is hidden with a clear message until the proxy URL is configured (see below).
 - **Resource packs:** the bundled AXOLOTCHISMP packs switch (2D v13, 3D v15, Off), add and remove `.zip` packs, and enable or disable packs.
 - **Saves, Multiplayer, Screenshots:** list and remove worlds, launch with a world link, the AXOLOCHI-SMP server entry and saved servers, and real `/screenshots` files with home-screen selection and import.
 - **File manager:** browse and edit mod configs under `/config`, upload files, and delete files.
@@ -32,7 +32,29 @@ The page opens on the Axolotl Client launcher (build-30). It embeds the game in 
 Open the game, click **Mods...**, then **Add Mod** and choose a Fabric `.jar`
 for 26.3 (or drag the file onto the page). Fabric API is installed
 automatically when a mod needs it. Reload when the game asks. The list is kept
-in this browser.
+in this browser. When the CurseForge proxy is configured, the Mods screen also
+has a **CurseForge** tab for browsing and installing CurseForge mods.
+
+## Turn on CurseForge
+
+CurseForge requires a private API key. The key is never put in the site JS or
+the single-file HTML download: the build deploys a small Cloudflare Worker
+(`worker/curseforge-proxy.js`) that adds the key server-side, and the launcher
+only knows the Worker URL.
+
+1. In GitHub, open the repository **Settings → Secrets and variables → Actions**.
+2. Under **Secrets**, make sure `CURSEFORGE_API_KEY` exists (the owner's CurseForge API key). Then add two repository secrets:
+   - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with **Workers Scripts: Edit** permission.
+   - `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare account ID.
+3. Under **Variables**, add `CURSEFORGE_PROXY_URL` with the public Worker URL, for example `https://axolotl-curseforge-proxy.<your-subdomain>.workers.dev`. You can read the exact URL from the Cloudflare dashboard after the first deploy, or from the `Deploy CurseForge proxy Worker` job log (wrangler prints the deployed URL).
+4. Push to `main` or run the **Build and deploy Axolotl Client** workflow. The `curseforge-proxy` job deploys `worker/curseforge-proxy.js` as the Worker `axolotl-curseforge-proxy`; the `build` job reads `CURSEFORGE_PROXY_URL` and embeds only that URL into the staged site and the single-file HTML.
+5. Open the site. **Axolothrinth** now shows a **Source: CurseForge** button, and the in-game Mods screen shows a **CurseForge** tab.
+
+If the two Cloudflare secrets are missing, the `curseforge-proxy` job is skipped
+with a notice and the build stays green. If `CURSEFORGE_PROXY_URL` is empty, the
+CurseForge tab stays hidden and the launcher says why.
+
+The Worker only allows the CurseForge endpoints the launcher needs (`/v1/mods/search`, `/v1/mods/{id}`, `/v1/mods/{id}/files`, `/v1/mods/{id}/files/{fileId}`, `/v1/mods/{id}/files/{fileId}/download-url`) and downloads only from CurseForge's `forgecdn.net` CDN. The key is added with the `x-api-key` header inside the Worker and is never returned to the browser.
 
 ## Notes for step 1
 

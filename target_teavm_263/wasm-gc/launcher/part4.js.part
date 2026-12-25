@@ -1,7 +1,57 @@
 	/* ---------- Axolothrinth (Modrinth browser) ---------- */
 	var IMPOSSIBLE = { sodium: 1, iris: 1, optifabric: 1, optifine: 1, nvidium: 1, voxy: 1, canvas: 1, embeddium: 1, rubidium: 1, vulkanmod: 1, physicmod: 1, physicsmod: 1, axiom: 1, mcef: 1, webdisplays: 1 };
 	var FABRIC_API_ID = "P7dR8mSH";
-	var axoState = { query: "", sort: "relevance", pageIndex: 0, type: "mod", loading: false, results: null, total: 0, installing: {}, lines: [], lastResult: null };
+	var axoState = { query: "", sort: "relevance", pageIndex: 0, type: "mod", source: "modrinth", loading: false, results: null, total: 0, installing: {}, lines: [], lastResult: null };
+	function cfProxyUrl() {
+		var meta = doc.querySelector('meta[name="axolotl-curseforge-proxy"]');
+		var u = meta ? String(meta.getAttribute("content") || "").trim() : "";
+		if (!u && window.__AXOLOTL_CURSEFORGE_PROXY_URL) { u = String(window.__AXOLOTL_CURSEFORGE_PROXY_URL).trim(); }
+		u = u.replace(/\/+$/, "");
+		if (/\/v1$/i.test(u)) { u = u.slice(0, -3); }
+		return u;
+	}
+	function cfConfigured() { return !!cfProxyUrl(); }
+	function cfApiGet(path) {
+		var base = cfProxyUrl();
+		if (!base) { return Promise.reject(new Error("CurseForge proxy is not configured")); }
+		return fetch(base + path, { headers: { Accept: "application/json" } }).then(function (r) {
+			if (!r.ok) {
+				return r.text().then(function (t) { throw new Error("CurseForge returned HTTP " + r.status + (t ? " " + t.slice(0, 120) : "")); });
+			}
+			return r.json();
+		});
+	}
+	function cfSearchPath(type, query, sort, offset) {
+		var sortField = 2;
+		if (sort === "downloads") { sortField = 6; }
+		else if (sort === "newest") { sortField = 11; }
+		else if (sort === "updated") { sortField = 3; }
+		else if (sort === "follows") { sortField = 2; }
+		var path = "/v1/mods/search?gameId=432&classId=" + (type === "modpack" ? "4471" : "6") +
+			"&gameVersion=" + encodeURIComponent(MC_VERSION) + "&modLoaderType=4" +
+			"&index=" + offset + "&pageSize=20&sortField=" + sortField + "&sortOrder=desc";
+		if (query) { path += "&searchFilter=" + encodeURIComponent(query); }
+		return path;
+	}
+	function cfNormalizeSearch(data, type, offset) {
+		var raw = (data && Array.isArray(data.data)) ? data.data : [];
+		var hits = raw.map(function (p) {
+			var cats = (p.categories || []).map(function (c) { return c && c.name ? String(c.name) : ""; }).filter(Boolean);
+			var icon = "";
+			if (p.logo && (p.logo.thumbnailUrl || p.logo.url)) { icon = String(p.logo.thumbnailUrl || p.logo.url); }
+			var author = (p.authors && p.authors[0] && p.authors[0].name) ? String(p.authors[0].name) : "";
+			var slug = String(p.slug || p.id || "");
+			return {
+				_source: "curseforge", cf_id: p.id, id: "cf:" + p.id, project_id: "cf:" + p.id, slug: slug,
+				title: String(p.name || slug), description: String(p.summary || ""), author: author,
+				project_type: type, icon_url: icon, downloads: Number(p.downloadCount || 0), follows: 0,
+				date_modified: p.dateModified || p.dateReleased || p.dateCreated || "", categories: cats, display_categories: cats
+			};
+		});
+		var pg = (data && data.pagination) || {};
+		var total = Number(pg.totalCount || hits.length);
+		return { hits: hits, total_hits: total, offset: offset };
+	}
 	var modrinthProjectCache = {};
 
 	function axoLog(msg) {
@@ -35,8 +85,10 @@
 		return [["project_type:mod"], ["categories:fabric"]];
 	}
 	function renderAxolothrinth(el) {
-		el.appendChild(pageIntro("Search Modrinth and install mods or modpacks straight into this instance. Dependencies for Minecraft " + MC_VERSION + " Fabric are installed automatically."));
-		var tabs = h("div", { class: "ax-row-actions", style: "margin-bottom:12px" }, []);
+		el.appendChild(pageIntro("Search Modrinth and CurseForge and install mods or modpacks straight into this instance. Dependencies for Minecraft " + MC_VERSION + " Fabric are installed automatically."));
+		var cfOn = cfConfigured();
+		if (axoState.source === "curseforge" && !cfOn) { axoState.source = "modrinth"; }
+		var tabs = h("div", { class: "ax-row-actions", style: "margin-bottom:8px" }, []);
 		[["mod", "Mods"], ["modpack", "Modpacks"]].forEach(function (pair) {
 			var b = h("button", { type: "button", class: "btn" + (axoState.type === pair[0] ? " primary" : ""), text: pair[1], onclick: function () {
 				if (axoState.type === pair[0]) { return; }
@@ -45,10 +97,25 @@
 			} });
 			tabs.appendChild(b);
 		});
-		tabs.appendChild(h("span", { class: "ax-pill", style: "color:#1de9b6;border-color:#1f5a3a", text: "Modrinth" }));
+		tabs.appendChild(h("span", { class: "ax-pill", style: "color:#1de9b6;border-color:#1f5a3a", text: axoState.source === "curseforge" ? "CurseForge" : "Modrinth" }));
 		tabs.appendChild(h("span", { class: "ax-vers", text: (axoState.type === "modpack" ? "Modpacks" : "Mods") + " for Minecraft " + MC_VERSION + " \u00b7 Fabric" }));
 		el.appendChild(tabs);
-		var searchInput = h("input", { type: "search", placeholder: axoState.type === "modpack" ? "Search modpacks..." : "Search mods...", value: axoState.query, "aria-label": "Search Modrinth" });
+		var sourceRow = h("div", { class: "ax-row-actions", style: "margin-bottom:12px" }, []);
+		[["modrinth", "Modrinth"], ["curseforge", "CurseForge"]].forEach(function (pair) {
+			if (pair[0] === "curseforge" && !cfOn) { return; }
+			var sb = h("button", { type: "button", class: "btn" + (axoState.source === pair[0] ? " primary" : ""), text: "Source: " + pair[1], onclick: function () {
+				if (axoState.source === pair[0]) { return; }
+				axoState.source = pair[0]; axoState.pageIndex = 0; axoState.results = null;
+				renderPanel("axolothrinth");
+			} });
+			sourceRow.appendChild(sb);
+		});
+		if (!cfOn) {
+			sourceRow.appendChild(h("span", { class: "ax-note", style: "display:inline-block;margin:0", text: "CurseForge is hidden: no proxy URL is configured. Set the CURSEFORGE_PROXY_URL repository variable to turn it on." }));
+		}
+		el.appendChild(sourceRow);
+		var srcName = axoState.source === "curseforge" ? "CurseForge" : "Modrinth";
+		var searchInput = h("input", { type: "search", placeholder: axoState.type === "modpack" ? ("Search " + srcName + " modpacks...") : ("Search " + srcName + " mods..."), value: axoState.query, "aria-label": "Search " + srcName });
 		var timer = null;
 		searchInput.addEventListener("input", function () {
 			if (timer) { clearTimeout(timer); }
@@ -81,6 +148,11 @@
 	}
 	function axoFetchSearch() {
 		var offset = axoState.pageIndex * 20;
+		if (axoState.source === "curseforge") {
+			return cfApiGet(cfSearchPath(axoState.type, axoState.query, axoState.sort, offset)).then(function (data) {
+				return cfNormalizeSearch(data, axoState.type, offset);
+			});
+		}
 		var url = "https://api.modrinth.com/v2/search?query=" + encodeURIComponent(axoState.query || "") +
 			"&limit=20&offset=" + offset + "&index=" + encodeURIComponent(axoState.sort) +
 			"&facets=" + encodeURIComponent(JSON.stringify(axoFacets()));
@@ -94,7 +166,8 @@
 		var host = el.querySelector("#ax-axo-results");
 		var pager = el.querySelector("#ax-axo-pager");
 		if (!status || !host || !pager) { return; }
-		status.textContent = "Searching Modrinth...";
+		var srcName = axoState.source === "curseforge" ? "CurseForge" : "Modrinth";
+		status.textContent = "Searching " + srcName + "...";
 		clear(host);
 		pager.hidden = true;
 		axoState.loading = true;
@@ -112,7 +185,7 @@
 			if (!doc.body.contains(host)) { return; }
 			status.textContent = "";
 			host.appendChild(h("div", { class: "ax-empty" }, [
-				"Could not reach the Modrinth API. Check your connection, then try again.",
+				"Could not reach the " + srcName + " API. Check your connection, then try again.",
 				h("div", { style: "margin-top:8px;color:#ff9c9c", text: String(err && err.message ? err.message : err) })
 			]));
 		});
@@ -138,8 +211,11 @@
 				tags.appendChild(h("span", { class: "ax-tag" + (lc === "fabric" ? " ax-tag-fabric" : ""), text: c }));
 			});
 			tags.appendChild(h("span", { class: "ax-tag ax-tag-fabric", text: "Fabric" }));
+			var src = p._source === "curseforge" ? "CurseForge" : "Modrinth";
+			tags.appendChild(h("span", { class: "ax-tag", style: "border-color:#c87a1f;color:#ffb35c", text: src }));
 			var isPack = axoState.type === "modpack" || /^modpack$/i.test(String(p.project_type || ""));
-			var blocked = !isPack && !!IMPOSSIBLE[slug.toLowerCase()];
+			var titleLow = String(p.title || "").toLowerCase();
+			var blocked = !isPack && (!!IMPOSSIBLE[slug.toLowerCase()] || !!IMPOSSIBLE[titleLow]);
 			var installedPack = isPack ? modpackInstalled(p.project_id, slug) : null;
 			var label = blocked ? "Not supported" : (axoState.installing[slug] ? "Installing..." : (installedPack ? "Reinstall" : (isPack ? "Install pack" : "Install")));
 			var installBtn = h("button", { type: "button", class: "btn primary", title: blocked ? "Not supported in the browser" : "Install " + (p.title || slug) }, [iconEl("download", 16), label]);
@@ -152,8 +228,10 @@
 				clear(installBtn);
 				installBtn.appendChild(iconEl("download", 16));
 				installBtn.appendChild(doc.createTextNode("Installing..."));
-				axoLog((isPack ? "Modpack: " : "Mod: ") + (p.title || slug));
-				var job = isPack ? installModpackProject(p, p.project_id || p.id || slug) : installModProject(p, p.project_id || p.id || slug);
+				axoLog((isPack ? "Modpack: " : "Mod: ") + (p.title || slug) + " [" + src + "]");
+				var job = isPack
+					? (p._source === "curseforge" ? cfInstallModpack(p, p.project_id || p.id || slug) : installModpackProject(p, p.project_id || p.id || slug))
+					: (p._source === "curseforge" ? cfInstallMod(p, p.project_id || p.id || slug) : installModProject(p, p.project_id || p.id || slug));
 				job.then(function (report) {
 					delete axoState.installing[slug];
 					toast((isPack ? "Installed modpack " : "Installed ") + (p.title || slug) + ". Relaunch the game to load it.");
@@ -180,7 +258,7 @@
 						]),
 						h("div", { class: "ax-result-meta" }, [
 							h("span", { title: "Downloads", text: "\u2193 " + formatCount(p.downloads) }),
-							h("span", { title: "Followers", text: "\u2665 " + formatCount(p.follows) }),
+							p._source === "curseforge" ? null : h("span", { title: "Followers", text: "\u2665 " + formatCount(p.follows) }),
 							h("span", { title: "Last updated", text: timeAgo(Date.parse(p.date_modified || p.date_created || "") || 0) })
 						])
 					]),
@@ -208,6 +286,334 @@
 		pager.appendChild(next);
 	}
 	function currentAxoPage() { return panelHost ? panelHost.querySelector("#ax-axo-results") ? panelHost.querySelector(".panel-content") : null : null; }
+
+	/* ---------- CurseForge API helpers (through the public Worker proxy) ---------- */
+	function cfGetMod(modId) {
+		return cfApiGet("/v1/mods/" + encodeURIComponent(modId)).then(function (r) { return (r && r.data) ? r.data : r; });
+	}
+	function cfGetFiles(modId) {
+		return cfApiGet("/v1/mods/" + encodeURIComponent(modId) + "/files?index=0&pageSize=50").then(function (r) { return (r && Array.isArray(r.data)) ? r.data : []; });
+	}
+	function cfGetFile(modId, fileId) {
+		return cfApiGet("/v1/mods/" + encodeURIComponent(modId) + "/files/" + encodeURIComponent(fileId)).then(function (r) { return (r && r.data) ? r.data : r; });
+	}
+	function cfFileIs263(file) {
+		if (!file || file.isAvailable === false) { return false; }
+		var gv = Array.isArray(file.gameVersions) ? file.gameVersions.map(function (x) { return String(x).toLowerCase(); }) : [];
+		return gv.indexOf(String(MC_VERSION).toLowerCase()) >= 0 && gv.indexOf("fabric") >= 0;
+	}
+	function cfPickFile(files, modpack) {
+		if (!files || !files.length) { return null; }
+		var release = null, beta = null, alpha = null;
+		for (var i = 0; i < files.length; i++) {
+			var f = files[i];
+			if (!f || !cfFileIs263(f)) { continue; }
+			var fn = String(f.fileName || "");
+			if (modpack ? !/\.zip$/i.test(fn) : !/\.jar$/i.test(fn)) { continue; }
+			var rt = Number(f.releaseType);
+			if (rt === 1) { if (!release) { release = f; } }
+			else if (rt === 2) { if (!beta) { beta = f; } }
+			else if (!alpha) { alpha = f; }
+		}
+		return release || beta || alpha;
+	}
+	function cfDownloadUrlFor(base, modId, file) {
+		if (file && file.downloadUrl) { return Promise.resolve(String(file.downloadUrl)); }
+		return cfApiGet("/v1/mods/" + encodeURIComponent(modId) + "/files/" + encodeURIComponent(file.id) + "/download-url").then(function (res) {
+			var u = res && (typeof res.data === "string" ? res.data : (res.data && res.data.downloadUrl));
+			if (!u) { throw new Error("CurseForge did not return a download URL"); }
+			return String(u);
+		});
+	}
+	function cfFetchBytes(base, modId, file) {
+		return cfDownloadUrlFor(base, modId, file).then(function (cdn) {
+			var dl = base + "/cf/download?url=" + encodeURIComponent(cdn);
+			return fetch(dl, { headers: { Accept: "application/octet-stream" } }).then(function (r) {
+				if (!r.ok) { throw new Error("CurseForge download HTTP " + r.status); }
+				return r.arrayBuffer();
+			}).then(function (buf) {
+				var data = new Uint8Array(buf);
+				var want = "";
+				var hashes = (file && Array.isArray(file.hashes)) ? file.hashes : [];
+				for (var i = 0; i < hashes.length; i++) {
+					if (Number(hashes[i].algo) === 1 && hashes[i].value) { want = String(hashes[i].value).toLowerCase(); }
+				}
+				if (!want) { return data; }
+				return sha1Hex(data).then(function (got) {
+					if (got !== want) { throw new Error("sha1 mismatch for " + (file.fileName || "file")); }
+					return data;
+				});
+			});
+		});
+	}
+	function cfResolveDependencies(modId, file, visited, depth, report) {
+		var deps = (file && Array.isArray(file.dependencies)) ? file.dependencies : [];
+		var chain = Promise.resolve();
+		deps.forEach(function (dep) {
+			if (!dep) { return; }
+			if (Number(dep.relationType) !== 3) { return; }
+			chain = chain.then(function () { return cfInstallDependency(dep.modId, dep.fileId, visited, depth, report); });
+		});
+		return chain;
+	}
+	function cfInstallDependency(depModId, depFileId, visited, depth, report) {
+		depModId = String(depModId || "");
+		if (!depModId) { return Promise.resolve(); }
+		var key = "cf:" + depModId;
+		if (visited[key]) { return Promise.resolve(); }
+		visited[key] = true;
+		if (depth > 8) { report.skipped.push("Dependency chain too deep for CurseForge mod " + depModId); return Promise.resolve(); }
+		return isProjectInstalled(key).then(function (installed) {
+			if (installed) { report.skippedInstalled.push(key); return null; }
+			var task = taskStart("Resolve CurseForge dependency " + depModId);
+			return cfGetMod(depModId).catch(function () { return null; }).then(function (mod) {
+				var title = mod ? (mod.name || mod.slug || depModId) : ("CurseForge mod " + depModId);
+				var slug = mod ? String(mod.slug || "") : "";
+				if (IMPOSSIBLE[slug.toLowerCase()] || IMPOSSIBLE[String(title).toLowerCase()]) {
+					report.skipped.push(title + " is not supported in the browser");
+					taskFinish(task, true, "Skipped: not supported");
+					return null;
+				}
+				var filesP;
+				if (depFileId) {
+					filesP = cfGetFile(depModId, depFileId).catch(function () { return null; }).then(function (exact) {
+						if (exact && cfFileIs263(exact) && /\.jar$/i.test(String(exact.fileName || ""))) { return exact; }
+						return cfGetFiles(depModId).then(function (files) { return cfPickFile(files, false); });
+					});
+				} else {
+					filesP = cfGetFiles(depModId).then(function (files) { return cfPickFile(files, false); });
+				}
+				return filesP.then(function (file) {
+					if (!file) {
+						report.skipped.push(title + " has no " + MC_VERSION + " Fabric file");
+						taskFinish(task, true, "Skipped: no compatible build");
+						return null;
+					}
+					taskDetail(task, file.fileName || "");
+					axoLog("Installing CurseForge dependency " + title + " (required)...");
+					return cfFetchBytes(cfProxyUrl(), depModId, file).then(function (data) {
+						var fname = file.fileName || ((slug || ("cf-" + depModId)) + ".jar");
+						return installModBytes(fname, data).then(function (name) {
+							markInstalled(key, name);
+							report.installed.push({ title: title, file: name, dependency: true });
+							taskFinish(task, true, "Installed " + name);
+							axoLog("Installed dependency " + title + " (" + name + ")");
+							return cfResolveDependencies(depModId, file, visited, depth + 1, report);
+						});
+					});
+				});
+			}).catch(function (e) {
+				var msg = String(e && e.message ? e.message : e);
+				taskFinish(task, false, msg);
+				report.failed.push("CurseForge dependency " + depModId + ": " + msg);
+			});
+		});
+	}
+	function cfInstallMod(project, id) {
+		var modId = String(project.cf_id || String(id || "").replace(/^cf:/, ""));
+		var title = project.title || project.slug || modId;
+		var report = { installed: [], skipped: [], skippedInstalled: [], failed: [], notes: [], kind: "mod" };
+		var task = taskStart("Install " + title);
+		var base = cfProxyUrl();
+		if (!base) { return Promise.reject(new Error("CurseForge proxy is not configured")); }
+		axoLog("Finding a CurseForge Fabric file for " + title + " (" + MC_VERSION + ")...");
+		return loadMods(true).then(function () {
+			return cfGetFiles(modId);
+		}).then(function (files) {
+			var file = cfPickFile(files, false);
+			if (!file) { throw new Error("No CurseForge file for Minecraft " + MC_VERSION + " Fabric"); }
+			taskDetail(task, file.fileName || "");
+			axoLog("Downloading " + title + " (" + (file.fileName || file.displayName || file.id) + ")...");
+			return cfFetchBytes(base, modId, file).then(function (data) {
+				var fname = file.fileName || ((project.slug || modId) + ".jar");
+				return installModBytes(fname, data).then(function (name) {
+					var pid = "cf:" + modId;
+					markInstalled(pid, name);
+					report.installed.push({ title: title, file: name, main: true });
+					taskFinish(task, true, "Installed " + name);
+					axoLog("Installed " + title + " (" + name + ")");
+					var visited = {};
+					visited[pid] = true;
+					return jarDependencyKeys(data).then(function (keys) {
+						return cfResolveDependencies(modId, file, visited, 0, report).then(function () {
+							var needsApi = keys.indexOf("fabric-api") >= 0;
+							var deps = Array.isArray(file.dependencies) ? file.dependencies : [];
+							for (var i = 0; i < deps.length; i++) {
+								if (deps[i] && Number(deps[i].relationType) === 3 && Number(deps[i].modId) === 306612) { needsApi = true; }
+							}
+							if (needsApi) { return ensureFabricApi(visited, report); }
+						});
+					});
+				});
+			});
+		}).then(function () {
+			report.notes = summarizeReport(report, "mod");
+			axoState.lastResult = { kind: "mod", title: title, report: report };
+			updateAxoProgress();
+			return loadMods(true).then(function () { return report; });
+		}).catch(function (e) {
+			taskFinish(task, false, String(e && e.message ? e.message : e));
+			throw e;
+		});
+	}
+	function cfInstallModpackBytes(bytes, meta) {
+		meta = meta || {};
+		var report = { installed: [], skipped: [], skippedInstalled: [], failed: [], browserUnsupported: [], notes: [], kind: "modpack" };
+		var base = cfProxyUrl();
+		var old = modpackInstalled(meta.projectId, meta.slug);
+		var start = old ? removeModpack(old).catch(function () { return false; }) : Promise.resolve(false);
+		return start.then(function () {
+			return zipEntry(bytes, "manifest.json");
+		}).then(function (raw) {
+			if (!raw) { throw new Error("Not a CurseForge modpack: manifest.json is missing"); }
+			var manifest = null;
+			try { manifest = JSON.parse(utf8Decode(raw)); } catch (e) { throw new Error("Invalid manifest.json: " + e.message); }
+			if (!manifest || !Array.isArray(manifest.files)) { throw new Error("Invalid manifest.json: no files list"); }
+			var mc = manifest.minecraft || {};
+			if (mc.version && String(mc.version) !== MC_VERSION) {
+				report.targetWarning = "This pack targets Minecraft " + mc.version + " but this launcher runs " + MC_VERSION + ". Files were installed, but the pack may not work correctly.";
+			}
+			var loaders = Array.isArray(mc.modLoaders) ? mc.modLoaders : [];
+			var hasFabric = false;
+			for (var li = 0; li < loaders.length; li++) {
+				if (loaders[li] && /fabric/i.test(String(loaders[li].id || ""))) { hasFabric = true; }
+			}
+			if (!hasFabric && loaders.length) {
+				report.targetWarning = (report.targetWarning ? report.targetWarning + " " : "") + "This pack has no Fabric loader entry; Fabric may not run all of its mods.";
+			}
+			var entries = zipEntries(bytes);
+			var filesRecord = [], modsInstalled = [], overrides = 0;
+			var chain = Promise.resolve();
+			manifest.files.forEach(function (mf) {
+				chain = chain.then(function () {
+					if (!mf) { return null; }
+					var pid = String(mf.projectID || "");
+					var fid = String(mf.fileID || "");
+					if (!pid || !fid) { report.failed.push("manifest entry without projectID/fileID"); return null; }
+					if (mf.required === false) { report.skipped.push("CurseForge project " + pid + " (optional file skipped)"); return null; }
+					return cfGetMod(pid).catch(function () { return null; }).then(function (mod) {
+						var title = mod ? String(mod.name || mod.slug || pid) : ("CurseForge mod " + pid);
+						var slug = mod ? String(mod.slug || "") : "";
+						if (IMPOSSIBLE[slug.toLowerCase()] || IMPOSSIBLE[title.toLowerCase()]) {
+							report.browserUnsupported.push(title + " is not supported in the browser");
+							axoLog("Skipping browser-unsupported pack file " + title);
+							return null;
+						}
+						return cfGetFile(pid, fid).then(function (file) {
+							if (!file) { report.failed.push(title + " (file " + fid + " not found)"); return null; }
+							if (!cfFileIs263(file)) {
+								var vers = Array.isArray(file.gameVersions) ? file.gameVersions.join(", ") : "unknown versions";
+								report.browserUnsupported.push(title + " needs " + vers + " (cannot run on Minecraft " + MC_VERSION + " Fabric in the browser)");
+								axoLog("Skipping browser-unsupported pack file " + title);
+								return null;
+							}
+							if (meta.task) { taskDetail(meta.task, file.fileName || title); }
+							axoLog("Downloading pack file " + (file.fileName || title) + "...");
+							return cfFetchBytes(base, pid, file).then(function (data) {
+								var fname = file.fileName || ((slug || ("cf-" + pid)) + ".jar");
+								return installModBytes(fname, data).then(function (name) {
+									modsInstalled.push(name);
+									filesRecord.push({ key: "/config/mods/" + name, path: "curseforge/" + fname });
+									report.installed.push({ title: title, file: name });
+									axoLog("Installed mod " + name + " from pack");
+								});
+							});
+						}).catch(function (e) {
+							report.failed.push(title + ": " + String(e && e.message ? e.message : e));
+						});
+					});
+				});
+			});
+			entries.forEach(function (entry) {
+				var name = entry.name;
+				if (/\/$/.test(name)) { return; }
+				var rel = "";
+				if (name.indexOf("overrides/") === 0) { rel = name.slice("overrides/".length); }
+				else if (name.indexOf("client-overrides/") === 0) { rel = name.slice("client-overrides/".length); }
+				else { return; }
+				chain = chain.then(function () {
+					var destKey = overrideDestKey(rel);
+					if (!destKey) { report.failed.push("override " + rel + " (unsafe path)"); return null; }
+					return zipRead(bytes, entry).then(function (data) {
+						if (!data) { report.failed.push("override " + rel + " (could not read)"); return null; }
+						if (/^\/config\/mods\//.test(destKey)) {
+							return installModBytes(destKey.slice("/config/mods/".length), data).then(function (nm) {
+								modsInstalled.push(nm);
+								filesRecord.push({ key: "/config/mods/" + nm, path: "override/" + rel });
+								overrides++;
+							});
+						}
+						return putFileBytes(destKey, data).then(function () {
+							filesRecord.push({ key: destKey, path: "override/" + rel });
+							overrides++;
+						});
+					});
+				});
+			});
+			return chain.then(function () {
+				if (report.browserUnsupported.length && !filesRecord.length && !modsInstalled.length) {
+					throw new Error("This modpack needs files that cannot run in the browser: " + report.browserUnsupported.slice(0, 3).join("; "));
+				}
+				if (!filesRecord.length && !modsInstalled.length) {
+					throw new Error("Pack install failed: " + (report.failed[0] || "no usable client files were found"));
+				}
+				if (report.browserUnsupported.length) {
+					report.skipped.push(report.browserUnsupported.length + " file(s) cannot run in the browser");
+				}
+				var packName = String(manifest.name || meta.title || "Modpack");
+				var packVersion = String(manifest.version || meta.versionNumber || "");
+				report.mods = modsInstalled;
+				report.overrides = overrides;
+				report.packName = packName;
+				var notes = summarizeReport(report, "modpack");
+				var rec = {
+					id: uid(), projectId: meta.projectId || "", slug: meta.slug || "",
+					name: packName, packVersion: packVersion, versionId: meta.versionId || "",
+					installedAt: Date.now(), files: filesRecord, mods: modsInstalled,
+					notes: notes.slice()
+				};
+				var list = modpackList();
+				list.push(rec);
+				saveModpackList(list);
+				markJavaMods();
+				report.notes = notes;
+				report.pack = rec;
+				axoState.lastResult = { kind: "modpack", title: packName + (packVersion ? " " + packVersion : ""), report: report };
+				updateAxoProgress();
+				return report;
+			});
+		});
+	}
+	function cfInstallModpack(project, id) {
+		var modId = String(project.cf_id || String(id || "").replace(/^cf:/, ""));
+		var title = project.title || project.slug || modId;
+		var task = taskStart("Install modpack " + title);
+		var base = cfProxyUrl();
+		if (!base) { return Promise.reject(new Error("CurseForge proxy is not configured")); }
+		axoLog("Finding a CurseForge modpack for " + title + " (" + MC_VERSION + " / Fabric)...");
+		return cfGetFiles(modId).then(function (files) {
+			var file = cfPickFile(files, true);
+			if (!file) { throw new Error("No CurseForge " + MC_VERSION + " Fabric zip found for this modpack"); }
+			taskDetail(task, file.fileName || "");
+			axoLog("Downloading " + (file.fileName || "modpack.zip") + "...");
+			return cfFetchBytes(base, modId, file).then(function (bytes) {
+				return cfInstallModpackBytes(bytes, {
+					projectId: "cf:" + modId, slug: project.slug || ("cf-" + modId), title: title,
+					versionId: String(file.id || ""), versionNumber: file.displayName || "", task: task
+				});
+			});
+		}).then(function (report) {
+			var summary = (report.mods || []).length + " mods, " + (report.overrides || 0) + " overrides";
+			taskFinish(task, true, "Installed " + summary);
+			toast("Installed modpack " + (report.packName || title) + " (" + summary + "). Relaunch the game to load it.");
+			loadMods(true);
+			return report;
+		}).catch(function (e) {
+			var msg = String(e && e.message ? e.message : e);
+			taskFinish(task, false, msg);
+			throw e;
+		});
+	}
 
 	/* ---------- Modrinth API helpers ---------- */
 	function modrinthGet(url) {
@@ -357,6 +763,7 @@
 			notes.push("The modpack " + (report.packName || "Modpack") + " is listed on the Mods and Resource Packs pages with a Remove button.");
 		}
 		if ((report.skipped || []).length) { notes.push("Skipped " + report.skipped.length + " item(s): " + report.skipped.slice(0, 4).join("; ") + (report.skipped.length > 4 ? "; ..." : "")); }
+		if ((report.browserUnsupported || []).length) { notes.push("Needs files that cannot run in the browser: " + report.browserUnsupported.slice(0, 4).join("; ") + (report.browserUnsupported.length > 4 ? "; ..." : "")); }
 		if ((report.failed || []).length) { notes.push("Failed " + report.failed.length + " item(s): " + report.failed.slice(0, 3).join("; ")); }
 		if (report.targetWarning) { notes.push(report.targetWarning); }
 		return notes;

@@ -101,10 +101,24 @@ def _packs_script(site):
     return "<script>window.__AXOLOTL_BUNDLED_PACK_URLS=" + payload + ";</script>\n"
 
 
+def _curseforge_meta(site):
+    """Copy the public CurseForge proxy URL meta tag from the staged site (never an API key)."""
+    index_path = os.path.join(site, "index.html")
+    if not os.path.isfile(index_path):
+        return ""
+    with open(index_path, "r", encoding="utf-8") as handle:
+        doc = handle.read()
+    m = re.search(r'<meta name="axolotl-curseforge-proxy" content="[^"]*"\s*/?>', doc)
+    return m.group(0) if m else ""
+
+
 def _inject(doc):
     css, js, logo = _launcher["css"], _launcher["js"], _launcher["logo"]
     if not css or not js:
         return doc
+    cf_meta = _curseforge_meta(mo.SRC)
+    if cf_meta and "axolotl-curseforge-proxy" not in doc and "</head>" in doc:
+        doc = doc.replace("</head>", cf_meta + "\n</head>", 1)
     css = _embed_art(css, mo.SRC)
     js = _embed_art(js, mo.SRC)
     if "boot-bg.png" in css and logo:

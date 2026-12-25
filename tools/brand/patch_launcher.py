@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the Axolotl Client launcher (build-30: Modrinth-style home, rail, panels).
+"""Apply the Axolotl Client launcher (build-31: Modrinth-style home, rail, panels, CurseForge source).
 
 The launcher scripts and stylesheet are tracked files under
 target_teavm_263/wasm-gc/. This step verifies that the new launcher files are
@@ -37,6 +37,9 @@ REQUIRED_JS = [
     "function renderMultiplayerPage(",
     "function renderScreenshotsPage(",
     "function renderAxolothrinth(",
+    "function cfProxyUrl(",
+    "function cfInstallMod(",
+    "function cfInstallModpack(",
 ]
 REQUIRED_CSS = ["#ax-launcher .ax-fit", "#ax-launcher .panel", "#ax-launcher .launchbtn"]
 

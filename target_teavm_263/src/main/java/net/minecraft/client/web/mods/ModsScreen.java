@@ -101,6 +101,7 @@ public class ModsScreen extends Screen {
 	private static final int TAB_INSTALLED = 0;
 	private static final int TAB_MODRINTH = 1;
 	private static final int TAB_MODPACKS = 2;
+	private static final int TAB_CURSEFORGE = 3;
 
 	private static final int HEADER_H = 52;
 	private static final int FOOTER_H_INSTALLED = 66;
@@ -256,6 +257,7 @@ public class ModsScreen extends Screen {
 	private @Nullable Tab installedTabDef;
 	private @Nullable Tab modrinthTabDef;
 	private @Nullable Tab modpacksTabDef;
+	private @Nullable Tab curseforgeTabDef;
 
 	// Installed tab state (removals & enable/disable toggles staged here and committed atomically on Done)
 	private final Map<String, Boolean> pendingEnabled = new LinkedHashMap<>();
@@ -287,6 +289,7 @@ public class ModsScreen extends Screen {
 	// Modrinth Browse Mods & Modpacks tab state (independent state persisted across tab switches & resizes)
 	private final BrowseState modsBrowse = new BrowseState("mod", "mods");
 	private final BrowseState packsBrowse = new BrowseState("modpack", "modpacks");
+	private final BrowseState cfBrowse = new BrowseState("mod", "mods");
 	private @Nullable EditBox searchBox;
 	private @Nullable CycleButton<BrowseCategory> browseCategoryButton;
 	private @Nullable CycleButton<BrowseFilter> browseFilterButton;
@@ -321,11 +324,17 @@ public class ModsScreen extends Screen {
 	}
 
 	private boolean isBrowseTab() {
-		return this.activeTab == TAB_MODRINTH || this.activeTab == TAB_MODPACKS;
+		return this.activeTab == TAB_MODRINTH || this.activeTab == TAB_MODPACKS || this.activeTab == TAB_CURSEFORGE;
 	}
 
 	private BrowseState activeBrowse() {
-		return this.activeTab == TAB_MODPACKS ? this.packsBrowse : this.modsBrowse;
+		if (this.activeTab == TAB_MODPACKS) {
+			return this.packsBrowse;
+		}
+		if (this.activeTab == TAB_CURSEFORGE) {
+			return this.cfBrowse;
+		}
+		return this.modsBrowse;
 	}
 
 	@Override
@@ -357,14 +366,21 @@ public class ModsScreen extends Screen {
 		this.installedTabDef = new StubTab(Component.literal("Installed (" + installedCount + ")"));
 		this.modrinthTabDef = new StubTab(Component.literal("Browse Mods"));
 		this.modpacksTabDef = new StubTab(Component.literal("Modpacks"));
+		this.curseforgeTabDef = CurseForgeClient.isConfigured() ? new StubTab(Component.literal("CurseForge")) : null;
 		TabManager tabManager = new TabManager(
 			w -> {},
 			w -> {},
 			tab -> this.onTabSelected(tab),
 			tab -> {});
-		this.tabNavigationBar = MenuTabBar.builder(tabManager, this.width)
-			.addTabs(this.installedTabDef, this.modrinthTabDef, this.modpacksTabDef)
-			.build();
+		if (this.curseforgeTabDef != null) {
+			this.tabNavigationBar = MenuTabBar.builder(tabManager, this.width)
+				.addTabs(this.installedTabDef, this.modrinthTabDef, this.modpacksTabDef, this.curseforgeTabDef)
+				.build();
+		} else {
+			this.tabNavigationBar = MenuTabBar.builder(tabManager, this.width)
+				.addTabs(this.installedTabDef, this.modrinthTabDef, this.modpacksTabDef)
+				.build();
+		}
 		this.addRenderableWidget(this.tabNavigationBar);
 
 		this.initializingTabs = true;
@@ -453,6 +469,8 @@ public class ModsScreen extends Screen {
 	private void initModrinthTab() {
 		BrowseState state = this.activeBrowse();
 		boolean isPacks = this.activeTab == TAB_MODPACKS;
+		boolean isCf = this.activeTab == TAB_CURSEFORGE;
+		String sourceName = isCf ? "CurseForge" : "Modrinth";
 		int barW = this.toolbarWidth();
 		int gap = 4;
 		int catW = Math.min(70, Math.max(52, barW / 5));
@@ -464,10 +482,10 @@ public class ModsScreen extends Screen {
 			LinearLayout.horizontal().spacing(gap),
 			s -> s.paddingTop(24).alignVerticallyMiddle());
 		this.searchBox = toolbar.addChild(
-			new EditBox(this.font, 0, 0, searchW, 20, Component.literal(isPacks ? "Search Modpacks" : "Search Modrinth")));
+			new EditBox(this.font, 0, 0, searchW, 20, Component.literal(isCf ? "Search CurseForge" : (isPacks ? "Search Modpacks" : "Search Modrinth"))));
 		this.searchBox.setMaxLength(160);
 		this.searchBox.setValue(state.searchQuery);
-		this.searchBox.setHint(isPacks ? MODPACKS_SEARCH_HINT : MODRINTH_SEARCH_HINT);
+		this.searchBox.setHint(isCf ? Component.literal("Search CurseForge mods (MC 26.3 Fabric)").withStyle(EditBox.SEARCH_HINT_STYLE) : (isPacks ? MODPACKS_SEARCH_HINT : MODRINTH_SEARCH_HINT));
 		this.searchBox.setResponder(this::onSearchInputChanged);
 
 		BrowseCategory[] allowedCats = isPacks ? BrowseCategory.PACK_VALUES : BrowseCategory.MOD_VALUES;
@@ -642,6 +660,8 @@ public class ModsScreen extends Screen {
 			next = TAB_MODRINTH;
 		} else if (tab == this.modpacksTabDef) {
 			next = TAB_MODPACKS;
+		} else if (tab == this.curseforgeTabDef) {
+			next = TAB_CURSEFORGE;
 		}
 		this.switchTab(next);
 	}
@@ -1154,9 +1174,10 @@ public class ModsScreen extends Screen {
 			state.nextOffset = 0;
 			state.hasMore = false;
 			state.fallbackNote = "";
+			String searchSourceName = state == this.cfBrowse ? "CurseForge" : "Modrinth";
 			state.status = q.isEmpty()
-				? ("Loading Modrinth " + state.itemNounPlural + "...")
-				: ("Searching Modrinth " + state.itemNounPlural + " for \"" + q + "\"...");
+				? ("Loading " + searchSourceName + " " + state.itemNounPlural + "...")
+				: ("Searching " + searchSourceName + " " + state.itemNounPlural + " for \"" + q + "\"...");
 			state.statusColor = COLOR_MUTED;
 			if (this.modrinthList != null && this.activeBrowse() == state) {
 				this.modrinthList.rebuildFromState(true);
@@ -1164,7 +1185,8 @@ public class ModsScreen extends Screen {
 		}
 		this.updateModrinthButtons();
 
-		ModrinthClient.search(
+		ModrinthClient.searchFrom(
+			state == this.cfBrowse,
 			gen,
 			q,
 			state.projectType,
