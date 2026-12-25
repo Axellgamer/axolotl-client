@@ -19,6 +19,7 @@ env:
   JDK25_HOME: ${{ github.workspace }}/.jdks/25
   MC_DIR: ${{ github.workspace }}/.minecraft
   PYTHONUNBUFFERED: "1"
+  CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
 
 jobs:
   build:
@@ -154,10 +155,48 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-30
-          name: Axolotl Client build-30
-          body: Single-file Axolotl Client HTML (build-30) with the live Fabric mod engine.
+          tag_name: build-31
+          name: Axolotl Client build-31
+          body: Single-file Axolotl Client HTML (build-31) with the live Fabric mod engine, WebCraft beta.75, and CurseForge support when the proxy is configured.
           files: dist/axolotl-client.html
+
+  curseforge-proxy:
+    runs-on: ubuntu-latest
+    continue-on-error: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check whether Cloudflare deploy is configured
+        id: cf
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CURSEFORGE_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Cloudflare secrets found; deploying CurseForge proxy Worker."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=CurseForge proxy deploy skipped::Add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CURSEFORGE_API_KEY repository secrets to deploy the Worker. Build stays green."
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.cf.outputs.enabled == 'true'
+        with:
+          node-version: "24"
+
+      - name: Deploy CurseForge proxy Worker
+        if: steps.cf.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy worker/curseforge-proxy.js \
+            --name axolotl-curseforge-proxy \
+            --compatibility-date 2026-01-01 \
+            --var "CURSEFORGE_API_KEY:$CURSEFORGE_API_KEY"
 
   deploy:
     needs: build
