@@ -14,7 +14,7 @@ the class packs and stages the site with `--mod-engine`.
 
 ## Launcher
 
-The page opens on the Axolotl Client launcher (build-33). It embeds the game in the same HTML (`?game=1`), and has:
+The page opens on the Axolotl Client launcher (build-34). It embeds the game in the same HTML (`?game=1`), and has:
 
 - **Home:** profiles, launch and launch offline buttons, profile cards for Mods, Resource Packs, Saves, Multiplayer, Shader Pack and Screenshots, and the current version strip.
 - **Mods:** list installed Fabric `.jar` mods (name, file size, icon), switch mods on or off, remove them, import `.jar`/`.zip` files (button or drag-and-drop), and download a stored mod file. Mods live in the browser (`minecraft_web263` IndexedDB, `/config/mods/`).
@@ -29,7 +29,7 @@ The page opens on the Axolotl Client launcher (build-33). It embeds the game in 
 
 ## Relays
 
-The build includes the two public WebCraft relays (`wss://pengu.cyou` and
+The build includes the two public relays (`wss://pengu.cyou` and
 `wss://deckparty.online`) from `relays.txt`. The site and the single-file HTML
 bake them in with the obfuscated key and table from `scripts/encode_relays.py`.
 They need no token. The in-game **Relays** menu lists them for Java servers,
