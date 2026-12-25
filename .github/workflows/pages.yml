@@ -125,9 +125,6 @@ jobs:
       - name: Apply the launcher design and pack manager
         run: python tools/brand/patch_launcher.py
 
-      - name: Add the touch layout launcher option
-        run: python tools/brand/patch_launcher_touch.py
-
       - name: Apply the page branding
         run: python scripts/apply_stage_brand.py --web site
 
@@ -154,9 +151,9 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-29
-          name: Axolotl Client build-29
-          body: Single-file Axolotl Client HTML (build-29) with the live Fabric mod engine and Bedrock touch controls.
+          tag_name: build-30
+          name: Axolotl Client build-30
+          body: Single-file Axolotl Client HTML (build-30) with the live Fabric mod engine.
           files: dist/axolotl-client.html
 
   deploy:
