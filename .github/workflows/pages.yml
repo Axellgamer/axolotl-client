@@ -19,7 +19,6 @@ env:
   JDK25_HOME: ${{ github.workspace }}/.jdks/25
   MC_DIR: ${{ github.workspace }}/.minecraft
   PYTHONUNBUFFERED: "1"
-  CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
 
 jobs:
   build:
@@ -39,8 +38,8 @@ jobs:
           set -euo pipefail
           mkdir -p "$JDK17_HOME" "$JDK25_HOME"
           cp -a "$JAVA_HOME/." "$JDK17_HOME/"
-          url="https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
-          curl -fsSL --retry 3 "$url" -o /tmp/jdk25.tgz
+          url="https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse"
+          curl -fsSL "$url" -o /tmp/jdk25.tgz
           tar xzf /tmp/jdk25.tgz -C "$JDK25_HOME" --strip-components=1
 
       - uses: actions/setup-python@v5
@@ -80,9 +79,6 @@ jobs:
 
       - name: Add the AXOLOCHI-SMP server
         run: python tools/brand/patch_axolotl_game.py
-
-      - name: Add the AXOLOTCHISMP packs switch to the pack screen
-        run: python tools/brand/patch_pack_switch.py
 
       - name: Compile the patched game jar
         run: python build.py jar --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
@@ -124,9 +120,9 @@ jobs:
       - name: Stage the playable site with the mod engine
         env:
           PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
-        run: python build.py site --fast --mod-engine build/mod-engine --relays relays.txt --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+        run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
-      - name: Verify the launcher design and copy its assets
+      - name: Apply the launcher design and pack manager
         run: python tools/brand/patch_launcher.py
 
       - name: Apply the page branding
@@ -147,7 +143,7 @@ jobs:
         id: pack
         continue-on-error: true
         run: |
-          python scripts/make_offline_launcher.py --web site --relays relays.txt --formats html --variants sound --profile fast --out dist/axolotl-client.html
+          python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html
           ls -lh dist/
 
       - name: Publish the single-file download
@@ -155,48 +151,10 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-34
-          name: Axolotl Client build-34
-          body: Single-file Axolotl Client HTML (build-34) with the live Fabric mod engine, built-in relays, and CurseForge support.
+          tag_name: build-29
+          name: Axolotl Client build-29
+          body: Single-file Axolotl Client HTML (build-29) with the live Fabric mod engine.
           files: dist/axolotl-client.html
-
-  curseforge-proxy:
-    runs-on: ubuntu-latest
-    continue-on-error: false
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Check whether Cloudflare deploy is configured
-        id: cf
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CURSEFORGE_API_KEY" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-            echo "Cloudflare secrets found; deploying CurseForge proxy Worker."
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=CurseForge proxy deploy skipped::Add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CURSEFORGE_API_KEY repository secrets to deploy the Worker. Build stays green."
-          fi
-
-      - uses: actions/setup-node@v4
-        if: steps.cf.outputs.enabled == 'true'
-        with:
-          node-version: "24"
-
-      - name: Deploy CurseForge proxy Worker
-        if: steps.cf.outputs.enabled == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx --yes wrangler@4 deploy worker/curseforge-proxy.js \
-            --name axolotl-curseforge-proxy \
-            --compatibility-date 2026-01-01 \
-            --var "CURSEFORGE_API_KEY:$CURSEFORGE_API_KEY"
 
   deploy:
     needs: build
