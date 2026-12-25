@@ -1,1 +1,1079 @@
-PLACEHOLDER
+	/* ---------- file manager (desktop style over the IndexedDB store) ---------- */
+	I.folder = I.folder || "M3 5h6l2 2h10v12H3z";
+	var FILE_META_KEY = "axolotl.launcher.filemeta";
+	var FM_FOLDER_MARKER = ".axfolder";
+	var FM_TEXT_RE = /\.(json|json5|txt|toml|cfg|conf|properties|mcmeta|yml|yaml|ini|log|md|markdown|js|mjs|cjs|css|html|htm|xml|csv|lang|sh|bat|ps1)$/i;
+	var FM_KNOWN = [
+		{ name: "mods", icon: "puzzle", note: "Fabric mods" },
+		{ name: "config", icon: "gear", note: "Mod configs" },
+		{ name: "resourcepacks", icon: "palette", note: "Resource packs" },
+		{ name: "shaderpacks", icon: "shader", note: "Shader packs" },
+		{ name: "saves", icon: "map", note: "Worlds" },
+		{ name: "screenshots", icon: "photo", note: "Pictures" }
+	];
+	var fmState = {
+		cwd: "", filter: "", showHidden: false, deep: false,
+		sel: {}, last: "", treeOpen: { "": true }, editor: null,
+		files: [], dirs: {}, loaded: false, order: []
+	};
+	var fmHosts = null;
+
+	function fmNormalize(vp) {
+		var raw = String(vp === undefined || vp === null ? "" : vp).replace(/\\/g, "/").replace(/^\/+/, "").replace(/\/+$/, "");
+		var parts = raw ? raw.split("/") : [], out = [];
+		for (var i = 0; i < parts.length; i++) {
+			if (!parts[i] || parts[i] === ".") { continue; }
+			if (parts[i] === "..") { out.pop(); continue; }
+			out.push(parts[i]);
+		}
+		return out.join("/");
+	}
+	function fmVpath(rawKey) {
+		var k = String(rawKey || "");
+		if (k.charAt(0) === "\u0001") { k = k.slice(1); }
+		k = k.replace(/\u0001\d+$/, "");
+		if (/^\/config\/mods(\/|$)/.test(k)) { return fmNormalize("mods" + k.slice("/config/mods".length)); }
+		if (/^\/config(\/|$)/.test(k)) { return fmNormalize("config" + k.slice("/config".length)); }
+		return fmNormalize(k);
+	}
+	function fmStorePath(vp) {
+		var p = fmNormalize(vp);
+		if (!p) { return ""; }
+		if (p === "mods" || p.indexOf("mods/") === 0) { return "/config/mods" + p.slice(4); }
+		if (p === "config" || p.indexOf("config/") === 0) { return "/config" + p.slice(6); }
+		return "/" + p;
+	}
+	function fmJoin(dir, name) { var d = fmNormalize(dir); return d ? d + "/" + name : String(name); }
+	function fmName(vp) { var p = fmNormalize(vp); var i = p.lastIndexOf("/"); return i < 0 ? p : p.slice(i + 1); }
+	function fmParent(vp) { var p = fmNormalize(vp); var i = p.lastIndexOf("/"); return i < 0 ? "" : p.slice(0, i); }
+	function fmIsText(vp) { return FM_TEXT_RE.test(String(vp || "")); }
+	function fmIsImage(vp) { return /\.(png|jpe?g|webp|gif|bmp)$/i.test(String(vp || "")); }
+	function fmIsZip(vp) { return /\.(zip|jar|mrpack)$/i.test(String(vp || "")); }
+	function fmIsHidden(name) { return String(name || "").charAt(0) === "."; }
+	function fmWhen(ts) { return ts ? timeAgo(ts) : "\u2014"; }
+	function fmMime(vp) {
+		var n = String(vp || "").toLowerCase();
+		if (/\.png$/.test(n)) { return "image/png"; }
+		if (/\.jpe?g$/.test(n)) { return "image/jpeg"; }
+		if (/\.webp$/.test(n)) { return "image/webp"; }
+		if (/\.gif$/.test(n)) { return "image/gif"; }
+		if (/\.bmp$/.test(n)) { return "image/bmp"; }
+		return "application/octet-stream";
+	}
+	function fmIconFor(vp) {
+		if (!vp) { return "folder"; }
+		var n = fmName(vp).toLowerCase();
+		if (/\.(jar|mjs|cjs)$/.test(n)) { return "puzzle"; }
+		if (/\.(zip|mrpack)$/.test(n)) { return "palette"; }
+		if (/\.(png|jpe?g|webp|gif|bmp)$/.test(n)) { return "photo"; }
+		if (/\.(json|json5|toml|cfg|conf|properties|yml|yaml|ini)$/.test(n)) { return "gear"; }
+		return "file";
+	}
+
+	/* ---- last-changed times (the store has none, so keep a small map) ---- */
+	var fmMetaCache = null;
+	function fmMeta() {
+		if (!fmMetaCache) {
+			var obj = readJson(FILE_META_KEY, null);
+			fmMetaCache = obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {};
+		}
+		return fmMetaCache;
+	}
+	function fmStamp(vp) {
+		var m = fmMeta(), p = fmNormalize(vp);
+		if (m[p]) { return Number(m[p]) || 0; }
+		var pre = p ? p + "/" : "", best = 0;
+		for (var k in m) {
+			if (Object.prototype.hasOwnProperty.call(m, k) && k.indexOf(pre) === 0 && Number(m[k]) > best) { best = Number(m[k]); }
+		}
+		return best;
+	}
+	function fmTouch(vp) {
+		var m = fmMeta(), p = fmNormalize(vp);
+		if (!p) { return; }
+		m[p] = Date.now();
+		var keys = Object.keys(m);
+		if (keys.length > 500) {
+			keys.sort(function (a, b) { return (Number(m[a]) || 0) - (Number(m[b]) || 0); });
+			for (var i = 0; i < keys.length - 400; i++) { delete m[keys[i]]; }
+		}
+		writeJson(FILE_META_KEY, m);
+	}
+
+	/* ---- scan the store into modpack folders ---- */
+	function fmScan() {
+		return listFiles().then(function (list) {
+			var map = {}, dirs = { "": true };
+			for (var i = 0; i < list.length; i++) {
+				var raw = String(list[i].key || "");
+				var vp = fmVpath(raw);
+				if (!vp) { continue; }
+				var rec = map[vp];
+				if (!rec) { rec = map[vp] = { vp: vp, size: 0, keys: [], main: false }; }
+				rec.keys.push(raw);
+				var size = Number(list[i].size) || 0;
+				if (raw === fmStorePath(vp)) { rec.main = true; rec.size = size; }
+				else if (!rec.main) { rec.size += size; }
+				var parts = vp.split("/");
+				parts.pop();
+				var acc = "";
+				for (var j = 0; j < parts.length; j++) {
+					acc = acc ? acc + "/" + parts[j] : parts[j];
+					dirs[acc] = true;
+				}
+			}
+			var files = [];
+			for (var k in map) { if (Object.prototype.hasOwnProperty.call(map, k)) { files.push(map[k]); } }
+			files.sort(function (a, b) { return a.vp.toLowerCase() < b.vp.toLowerCase() ? -1 : 1; });
+			fmState.files = files;
+			fmState.dirs = dirs;
+			fmState.loaded = true;
+			return { files: files, dirs: dirs };
+		});
+	}
+	function fmAllUnder(vp) {
+		var p = fmNormalize(vp), out = [], src = fmState.files;
+		for (var i = 0; i < src.length; i++) {
+			if (!p || src[i].vp.indexOf(p + "/") === 0) { out.push(src[i]); }
+		}
+		return out;
+	}
+	function fmCountUnder(vp) { return fmAllUnder(vp).length; }
+	function fmSizeUnder(vp) {
+		var all = fmAllUnder(vp), total = 0;
+		for (var i = 0; i < all.length; i++) { total += all[i].size || 0; }
+		return total;
+	}
+	function fmHasFile(vp) {
+		for (var i = 0; i < fmState.files.length; i++) { if (fmState.files[i].vp === vp) { return true; } }
+		return false;
+	}
+	function fmVisible() {
+		var fs = fmState, cwd = fs.cwd;
+		var filter = String(fs.filter || "").toLowerCase();
+		var out = [], seen = {}, i, f, rest, slash, name;
+		if (filter && fs.deep) {
+			for (i = 0; i < fs.files.length; i++) {
+				f = fs.files[i];
+				if (f.vp.toLowerCase().indexOf(filter) < 0) { continue; }
+				out.push({ name: f.vp, vp: f.vp, dir: false, size: f.size, stamp: fmStamp(f.vp), deep: true });
+			}
+			out.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+			return out;
+		}
+		for (i = 0; i < fs.files.length; i++) {
+			f = fs.files[i];
+			if (cwd && f.vp.indexOf(cwd + "/") !== 0) { continue; }
+			rest = cwd ? f.vp.slice(cwd.length + 1) : f.vp;
+			slash = rest.indexOf("/");
+			if (slash >= 0) {
+				name = rest.slice(0, slash);
+				if (seen[name]) { continue; }
+				seen[name] = true;
+				if (filter && name.toLowerCase().indexOf(filter) < 0) { continue; }
+				if (!fs.showHidden && fmIsHidden(name)) { continue; }
+				out.push({ name: name, vp: fmJoin(cwd, name), dir: true });
+			} else {
+				if (rest === FM_FOLDER_MARKER || (!fs.showHidden && fmIsHidden(rest))) { continue; }
+				if (filter && rest.toLowerCase().indexOf(filter) < 0) { continue; }
+				out.push({ name: rest, vp: f.vp, dir: false, size: f.size, stamp: fmStamp(f.vp) });
+			}
+		}
+		out.sort(function (a, b) {
+			if (a.dir !== b.dir) { return a.dir ? -1 : 1; }
+			return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1;
+		});
+		for (i = 0; i < out.length; i++) { if (out[i].dir) { out[i].size = fmSizeUnder(out[i].vp); out[i].stamp = fmStamp(out[i].vp); } }
+		return out;
+	}
+
+	/* ---- store operations ---- */
+	function fmKeysFor(vp, isDir) {
+		var store = fmStorePath(vp);
+		if (!store) { return Promise.resolve([]); }
+		return listFiles().then(function (list) {
+			var out = [];
+			for (var i = 0; i < list.length; i++) {
+				var k = String(list[i].key || "");
+				var bare = k.charAt(0) === "\u0001" ? k.slice(1) : k;
+				if (isDir ? bare.indexOf(store + "/") === 0 : (bare === store || bare.indexOf(store + "\u0001") === 0)) { out.push(k); }
+			}
+			return out;
+		});
+	}
+	function fmDeletePath(vp, isDir) { return fmKeysFor(vp, isDir).then(function (keys) { return deleteKeys(keys); }); }
+	function fmWritePath(vp, bytes) {
+		var data = toBytes(bytes);
+		return fmDeletePath(vp, false).then(function () { return putFileBytes(fmStorePath(vp), data); }).then(function () { fmTouch(vp); return true; });
+	}
+	function fmMovePath(from, to, isDir) {
+		var fromStore = fmStorePath(from), toStore = fmStorePath(to);
+		if (!fromStore || !toStore) { return Promise.reject(new Error("Bad path")); }
+		return listFiles().then(function (list) {
+			var pairs = [];
+			for (var i = 0; i < list.length; i++) {
+				var raw = String(list[i].key || "");
+				var prefix = raw.charAt(0) === "\u0001" ? "\u0001" : "";
+				var bare = prefix ? raw.slice(1) : raw;
+				var ok = isDir ? bare.indexOf(fromStore + "/") === 0 : (bare === fromStore || bare.indexOf(fromStore + "\u0001") === 0);
+				if (!ok) { continue; }
+				pairs.push({ raw: raw, dest: prefix + toStore + bare.slice(fromStore.length) });
+			}
+			var chain = Promise.resolve();
+			pairs.forEach(function (pair) {
+				chain = chain.then(function () {
+					return getFileBytes(pair.raw).then(function (b) {
+						if (!b) { return true; }
+						return putFileBytes(pair.dest, b);
+					}).then(function () { return deleteKey(pair.raw); });
+				});
+			});
+			return chain.then(function () { return pairs.length; });
+		}).then(function () {
+			var m = fmMeta();
+			var stamp = m[fmNormalize(from)];
+			delete m[fmNormalize(from)];
+			if (stamp) { m[fmNormalize(to)] = stamp; writeJson(FILE_META_KEY, m); } else { fmTouch(to); }
+		});
+	}
+	function fmUniqueName(dir, name) {
+		var base = String(name || "file");
+		var dot = base.lastIndexOf(".");
+		var stem = dot > 0 ? base.slice(0, dot) : base;
+		var ext = dot > 0 ? base.slice(dot) : "";
+		var candidate = base, n = 2;
+		while (fmHasFile(fmJoin(dir, candidate)) || fmState.dirs[fmJoin(dir, candidate)]) {
+			candidate = stem + " (" + n + ")" + ext;
+			n += 1;
+		}
+		return candidate;
+	}
+	function fmSafeName(name) {
+		var n = String(name || "").replace(/[\\\/]/g, "_").replace(/[\u0000-\u001f]/g, "").trim();
+		return n || "file";
+	}
+	function fmDownloadBytes(bytes, filename) {
+		var blob = new Blob([toBytes(bytes)], { type: "application/octet-stream" });
+		var url = URL.createObjectURL(blob);
+		var a = doc.createElement("a");
+		a.href = url;
+		a.download = filename || "file";
+		doc.body.appendChild(a);
+		a.click();
+		doc.body.removeChild(a);
+		setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 2500);
+	}
+
+	/* ---- zip writer (stored entries) for folder export ---- */
+	function fmCrcTable() {
+		if (fmCrcTable.t) { return fmCrcTable.t; }
+		var t = new Uint32Array(256);
+		for (var n = 0; n < 256; n++) {
+			var c = n;
+			for (var k = 0; k < 8; k++) { c = c & 1 ? (0xEDB88320 ^ (c >>> 1)) >>> 0 : c >>> 1; }
+			t[n] = c >>> 0;
+		}
+		fmCrcTable.t = t;
+		return t;
+	}
+	function fmCrc32(bytes) {
+		var t = fmCrcTable(), c = 0xFFFFFFFF;
+		for (var i = 0; i < bytes.length; i++) { c = ((c >>> 8) ^ t[(c ^ bytes[i]) & 255]) >>> 0; }
+		return (c ^ 0xFFFFFFFF) >>> 0;
+	}
+	function fmConcat(list) {
+		var total = 0, i;
+		for (i = 0; i < list.length; i++) { total += list[i].length; }
+		var out = new Uint8Array(total), at = 0;
+		for (i = 0; i < list.length; i++) { out.set(list[i], at); at += list[i].length; }
+		return out;
+	}
+	function fmBuildZip(entries) {
+		var parts = [], central = [], offset = 0;
+		var now = new Date();
+		var dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((Math.floor(now.getSeconds() / 2)) & 31);
+		var dosDate = (((now.getFullYear() - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+		entries.forEach(function (entry) {
+			var nameBytes = utf8Encode(String(entry.name).replace(/\\/g, "/"));
+			var data = toBytes(entry.bytes);
+			var crc = fmCrc32(data);
+			var local = new Uint8Array(30 + nameBytes.length);
+			var lv = new DataView(local.buffer);
+			lv.setUint32(0, 0x04034b50, true);
+			lv.setUint16(4, 20, true);
+			lv.setUint16(6, 0x0800, true);
+			lv.setUint16(8, 0, true);
+			lv.setUint16(10, dosTime, true);
+			lv.setUint16(12, dosDate, true);
+			lv.setUint32(14, crc, true);
+			lv.setUint32(18, data.length, true);
+			lv.setUint32(22, data.length, true);
+			lv.setUint16(26, nameBytes.length, true);
+			lv.setUint16(28, 0, true);
+			local.set(nameBytes, 30);
+			parts.push(local, data);
+			var cd = new Uint8Array(46 + nameBytes.length);
+			var cv = new DataView(cd.buffer);
+			cv.setUint32(0, 0x02014b50, true);
+			cv.setUint16(4, 20, true);
+			cv.setUint16(6, 20, true);
+			cv.setUint16(8, 0x0800, true);
+			cv.setUint16(10, 0, true);
+			cv.setUint16(12, dosTime, true);
+			cv.setUint16(14, dosDate, true);
+			cv.setUint32(16, crc, true);
+			cv.setUint32(20, data.length, true);
+			cv.setUint32(24, data.length, true);
+			cv.setUint16(28, nameBytes.length, true);
+			cv.setUint32(42, offset, true);
+			cd.set(nameBytes, 46);
+			central.push(cd);
+			offset += local.length + data.length;
+		});
+		var cdBytes = fmConcat(central);
+		var end = new Uint8Array(22);
+		var ev = new DataView(end.buffer);
+		ev.setUint32(0, 0x06054b50, true);
+		ev.setUint16(8, entries.length, true);
+		ev.setUint16(10, entries.length, true);
+		ev.setUint32(12, cdBytes.length, true);
+		ev.setUint32(16, offset, true);
+		return fmConcat(parts.concat([cdBytes, end]));
+	}
+
+	/* ---- selection ---- */
+	function fmSetSel(vp, on) {
+		if (on) { fmState.sel[vp] = true; } else { delete fmState.sel[vp]; }
+	}
+	function fmClearSel() { fmState.sel = {}; fmState.last = ""; }
+	function fmSelCount() {
+		var n = 0;
+		for (var k in fmState.sel) { if (Object.prototype.hasOwnProperty.call(fmState.sel, k) && fmState.sel[k]) { n += 1; } }
+		return n;
+	}
+	function fmSelected() {
+		var out = [];
+		for (var vp in fmState.sel) {
+			if (!Object.prototype.hasOwnProperty.call(fmState.sel, vp) || !fmState.sel[vp]) { continue; }
+			var item = { vp: vp, name: fmName(vp), dir: !!fmState.dirs[vp], size: 0 };
+			for (var i = 0; i < fmState.files.length; i++) {
+				if (fmState.files[i].vp === vp) { item.size = fmState.files[i].size || 0; item.dir = false; break; }
+			}
+			out.push(item);
+		}
+		out.sort(function (a, b) { return a.vp < b.vp ? -1 : 1; });
+		return out;
+	}
+
+	/* ---- page render ---- */
+	function fmRenderFiles(el) {
+		var fs = fmState;
+		el.appendChild(pageIntro("A real file manager for this profile. Browse mods, configs, packs, worlds and screenshots, open a file to edit it, and save it back to the browser store. Relaunch the game to apply changes."));
+		var side = h("div", { class: "ax-fm-side" });
+		var main = h("div", { class: "ax-fm-main" });
+		el.appendChild(h("div", { class: "ax-fm" }, [side, main]));
+
+		side.appendChild(h("div", { class: "ax-fm-side-title", text: "Quick access" }));
+		var quick = h("div", { class: "ax-fm-quick" });
+		side.appendChild(quick);
+		side.appendChild(h("div", { class: "ax-fm-side-title", text: "Folders" }));
+		var tree = h("div", { class: "ax-fm-tree" });
+		side.appendChild(tree);
+
+		var fileInput = h("input", { type: "file", multiple: true, style: "display:none" });
+		fileInput.addEventListener("change", function () {
+			var files = Array.prototype.slice.call(fileInput.files || []);
+			fileInput.value = "";
+			if (files.length) { fmUploadFiles(files); }
+		});
+		var dirInput = h("input", { type: "file", multiple: true, webkitdirectory: true, style: "display:none" });
+		dirInput.addEventListener("change", function () {
+			var files = Array.prototype.slice.call(dirInput.files || []);
+			dirInput.value = "";
+			if (files.length) { fmUploadFolder(files); }
+		});
+		var zipInput = h("input", { type: "file", accept: ".zip,.mrpack,application/zip", style: "display:none" });
+		zipInput.addEventListener("change", function () {
+			var file = zipInput.files && zipInput.files[0];
+			zipInput.value = "";
+			if (file) { fmImportZip(file); }
+		});
+
+		var tools = h("div", { class: "ax-fm-toolbar" });
+		tools.appendChild(btnEl("Up", function () { fmNavigate(fmParent(fmState.cwd)); }, "", "back"));
+		tools.appendChild(btnEl("New folder", fmNewFolder, "", "plus"));
+		tools.appendChild(btnEl("New file", fmNewFile, "", "file"));
+		tools.appendChild(btnEl("Upload", function () { fileInput.click(); }, "primary", "upload"));
+		tools.appendChild(btnEl("Import folder", function () { dirInput.click(); }, "", "folder"));
+		tools.appendChild(btnEl("Import zip", function () { zipInput.click(); }, "", "palette"));
+		tools.appendChild(btnEl("Export folder", fmExportFolder, "", "download"));
+		tools.appendChild(btnEl("Refresh", function () { fmReload(); }, "", "refresh"));
+		tools.appendChild(fileInput);
+		tools.appendChild(dirInput);
+		tools.appendChild(zipInput);
+		main.appendChild(tools);
+
+		var acts = h("div", { class: "ax-fm-toolbar ax-fm-acts" });
+		var count = h("span", { class: "ax-fm-selcount", text: "Nothing selected" });
+		var downloadBtn = btnEl("Download", fmDownload, "", "download");
+		var renameBtn = btnEl("Rename", fmRename, "", "tune");
+		var copyBtn = btnEl("Duplicate", fmDuplicate, "", "copy");
+		var moveBtn = btnEl("Move to", fmMove, "", "swap");
+		var deleteBtn = btnEl("Delete", fmDelete, "danger", "trash");
+		[downloadBtn, renameBtn, copyBtn, moveBtn, deleteBtn].forEach(function (b) { acts.appendChild(b); });
+		acts.appendChild(count);
+		main.appendChild(acts);
+
+		var crumbs = h("div", { class: "ax-fm-crumbs" });
+		main.appendChild(crumbs);
+		var storage = h("div", { class: "ax-fm-storage" });
+		main.appendChild(storage);
+
+		var filterInput = h("input", { type: "search", placeholder: "Filter by name...", value: fs.filter, class: "ax-fm-filter", "aria-label": "Filter files by name" });
+		filterInput.addEventListener("input", function () {
+			fmState.filter = filterInput.value;
+			fmDrawList(fmHosts.list);
+		});
+		var deepBox = h("input", { type: "checkbox" });
+		deepBox.checked = !!fs.deep;
+		deepBox.addEventListener("change", function () { fmState.deep = deepBox.checked; fmDrawList(fmHosts.list); });
+		var hiddenBox = h("input", { type: "checkbox" });
+		hiddenBox.checked = !!fs.showHidden;
+		hiddenBox.addEventListener("change", function () { fmState.showHidden = hiddenBox.checked; fmDrawList(fmHosts.list); });
+		main.appendChild(h("div", { class: "ax-fm-toolbar ax-fm-search" }, [
+			h("div", { class: "ax-browse-search", style: "flex:0 1 320px" }, [iconEl("search", 18), filterInput]),
+			h("label", { class: "ax-fm-check" }, [deepBox, "Include subfolders"]),
+			h("label", { class: "ax-fm-check" }, [hiddenBox, "Show hidden files"])
+		]));
+
+		var list = h("div", { class: "ax-fm-list", id: "ax-fm-list" });
+		main.appendChild(list);
+		var drop = h("div", { class: "ax-fm-drop", text: "Drop files here to upload into this folder" });
+		main.appendChild(drop);
+		var editor = h("div", { class: "ax-fm-editor", id: "ax-fm-editor" });
+		main.appendChild(editor);
+
+		fmHosts = { side: side, quick: quick, tree: tree, crumbs: crumbs, storage: storage, list: list, editor: editor, drop: drop, count: count, actions: { download: downloadBtn, rename: renameBtn, copy: copyBtn, move: moveBtn, del: deleteBtn } };
+
+		[list, drop].forEach(function (zone) {
+			zone.addEventListener("dragover", function (e) { e.preventDefault(); e.stopPropagation(); list.classList.add("drag"); });
+			zone.addEventListener("dragleave", function () { list.classList.remove("drag"); });
+			zone.addEventListener("drop", function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				list.classList.remove("drag");
+				var files = e.dataTransfer && e.dataTransfer.files;
+				if (files && files.length) { fmUploadFiles(Array.prototype.slice.call(files)); }
+			});
+		});
+
+		fmDrawSide(quick, tree);
+		fmDrawCrumbs(crumbs);
+		fmDrawStorage(storage);
+		fmDrawList(list);
+		fmDrawEditor(editor);
+		fmReload();
+	}
+
+	function fmDrawSide(quick, tree) {
+		clear(quick);
+		quick.appendChild(fmQuickBtn("", "Home", "list"));
+		FM_KNOWN.forEach(function (k) { quick.appendChild(fmQuickBtn(k.name, k.name, k.icon)); });
+		fmDrawTree(tree);
+	}
+	function fmQuickBtn(vp, label, icon) {
+		var b = h("button", { type: "button", class: "ax-fm-quickbtn" + (fmState.cwd === vp ? " on" : ""), title: vp || "All folders" }, [iconEl(icon, 16), h("span", { text: label })]);
+		if (vp) { b.appendChild(h("span", { class: "ax-fm-node-count", text: String(fmCountUnder(vp)) })); }
+		b.addEventListener("click", function () { fmNavigate(vp); });
+		return b;
+	}
+	function fmDrawTree(host) {
+		clear(host);
+		if (!host) { return; }
+		var tops = {}, d;
+		for (d in fmState.dirs) {
+			if (!Object.prototype.hasOwnProperty.call(fmState.dirs, d) || !d) { continue; }
+			tops[d.split("/")[0]] = true;
+		}
+		FM_KNOWN.forEach(function (item) { tops[item.name] = true; });
+		var names = Object.keys(tops).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+		names.forEach(function (name) { host.appendChild(fmTreeNode(name, 0)); });
+	}
+	function fmTreeNode(path, depth) {
+		var node = h("div", { class: "ax-fm-node" });
+		var hasKids = false, k;
+		for (k in fmState.dirs) {
+			if (Object.prototype.hasOwnProperty.call(fmState.dirs, k) && k.indexOf(path + "/") === 0) { hasKids = true; break; }
+		}
+		var open = !!fmState.treeOpen[path];
+		var row = h("div", { class: "ax-fm-node-row" + (fmState.cwd === path ? " on" : ""), style: "padding-left:" + (6 + depth * 13) + "px" }, [
+			h("button", { type: "button", class: "ax-fm-twisty" + (hasKids ? "" : " leaf"), title: open ? "Collapse" : "Expand" }, [open ? "\u25be" : "\u25b8"]),
+			iconEl("folder", 15),
+			h("span", { class: "ax-fm-node-name", text: fmName(path) || path }),
+			h("span", { class: "ax-fm-node-count", text: String(fmCountUnder(path)) })
+		]);
+		row.firstChild.addEventListener("click", function (e) {
+			e.stopPropagation();
+			if (!hasKids) { return; }
+			fmState.treeOpen[path] = !open;
+			if (fmHosts) { fmDrawTree(fmHosts.tree); }
+		});
+		row.addEventListener("click", function () { fmNavigate(path); });
+		node.appendChild(row);
+		if (open && hasKids) {
+			var kids = [];
+			for (k in fmState.dirs) {
+				if (!Object.prototype.hasOwnProperty.call(fmState.dirs, k) || !k) { continue; }
+				if (k.indexOf(path + "/") === 0 && k.slice(path.length + 1).indexOf("/") < 0) { kids.push(k); }
+			}
+			kids.sort().forEach(function (kid) { node.appendChild(fmTreeNode(kid, depth + 1)); });
+		}
+		return node;
+	}
+	function fmDrawCrumbs(host) {
+		if (!host) { return; }
+		clear(host);
+		var parts = fmState.cwd ? fmState.cwd.split("/") : [];
+		var rootBtn = h("button", { type: "button", class: "ax-fm-crumb" + (parts.length ? "" : " cur"), text: "This profile" });
+		if (parts.length) { rootBtn.addEventListener("click", function () { fmNavigate(""); }); }
+		host.appendChild(rootBtn);
+		var acc = "";
+		parts.forEach(function (part, i) {
+			acc = acc ? acc + "/" + part : part;
+			host.appendChild(h("span", { class: "ax-fm-sep", text: "/" }));
+			var last = i === parts.length - 1;
+			var b = h("button", { type: "button", class: "ax-fm-crumb" + (last ? " cur" : ""), text: part });
+			if (!last) { b.addEventListener("click", function () { fmNavigate(acc); }); }
+			host.appendChild(b);
+		});
+	}
+	function fmDrawStorage(host) {
+		if (!host) { return; }
+		clear(host);
+		var total = 0, i;
+		for (i = 0; i < fmState.files.length; i++) { total += fmState.files[i].size || 0; }
+		var label = h("div", { class: "ax-fm-storage-label" });
+		var fill = h("div", { class: "ax-fm-bar-fill" });
+		var bar = h("div", { class: "ax-fm-bar" }, [fill]);
+		host.appendChild(label);
+		host.appendChild(bar);
+		function paint(used, quota) {
+			var pct = quota ? Math.min(100, Math.round(used / quota * 1000) / 10) : 0;
+			fill.style.width = Math.max(1.5, pct) + "%";
+			label.textContent = fmState.files.length + " files \u00b7 " + formatBytes(total) +
+				(quota ? " in the browser \u00b7 storage " + formatBytes(used) + " of " + formatBytes(quota) + " used (" + pct + "%)" : "");
+		}
+		paint(total, 0);
+		try {
+			if (window.navigator && window.navigator.storage && window.navigator.storage.estimate) {
+				window.navigator.storage.estimate().then(function (est) {
+					paint(Number(est && est.usage) || total, Number(est && est.quota) || 0);
+				}, function () {});
+			}
+		} catch (e) {}
+	}
+	function fmDrawList(host) {
+		host = host || (fmHosts && fmHosts.list);
+		if (!host) { return; }
+		clear(host);
+		var items = fmVisible();
+		host.appendChild(h("div", { class: "ax-fm-row ax-fm-headrow" }, [
+			h("span", { class: "ax-fm-box" }),
+			h("span", { text: "Name" }),
+			h("span", { text: "Size" }),
+			h("span", { text: "Modified" })
+		]));
+		fmState.order = items.map(function (it) { return it.vp; });
+		if (!items.length) {
+			host.appendChild(emptyEl(fmState.filter ? "No files match this filter." : "This folder is empty. Use New file, Upload, or drop files here."));
+			fmSyncTools();
+			return;
+		}
+		items.forEach(function (it) {
+			var selected = !!fmState.sel[it.vp];
+			var box = h("input", { type: "checkbox", "aria-label": "Select " + it.name });
+			box.checked = selected;
+			box.addEventListener("click", function (e) { e.stopPropagation(); });
+			box.addEventListener("change", function () { fmSetSel(it.vp, box.checked); fmState.last = it.vp; fmPaintSel(host); });
+			var cell = h("div", { class: "ax-fm-name" }, [iconEl(it.dir ? "folder" : fmIconFor(it.vp), 16), h("span", { class: "ax-fm-label", text: it.name })]);
+			var count = fmCountUnder(it.vp);
+			var row = h("div", { class: "ax-fm-row" + (selected ? " sel" : ""), title: it.vp, "data-vp": it.vp }, [
+				h("span", { class: "ax-fm-box" }, [box]),
+				cell,
+				h("span", { class: "ax-fm-size", text: it.dir ? (count + (count === 1 ? " item" : " items")) : formatBytes(it.size || 0) }),
+				h("span", { class: "ax-fm-when", text: fmWhen(it.stamp) })
+			]);
+			row.addEventListener("click", function (e) {
+				if (e && (e.ctrlKey || e.metaKey)) { fmSetSel(it.vp, !fmState.sel[it.vp]); fmState.last = it.vp; fmPaintSel(host); return; }
+				if (e && e.shiftKey && fmState.last) {
+					var a = fmState.order.indexOf(fmState.last), b = fmState.order.indexOf(it.vp);
+					if (a >= 0 && b >= 0) {
+						for (var i = Math.min(a, b); i <= Math.max(a, b); i++) { fmSetSel(fmState.order[i], true); }
+						fmPaintSel(host);
+						return;
+					}
+				}
+				fmClearSel();
+				fmSetSel(it.vp, true);
+				fmState.last = it.vp;
+				fmPaintSel(host);
+			});
+			row.addEventListener("dblclick", function () {
+				if (it.dir) { fmNavigate(it.vp); } else { fmOpenEditor(it.vp); }
+			});
+			host.appendChild(row);
+		});
+		fmSyncTools();
+	}
+	function fmPaintSel(host) {
+		host = host || (fmHosts && fmHosts.list);
+		if (!host) { return; }
+		var rows = host.querySelectorAll(".ax-fm-row[data-vp]");
+		for (var i = 0; i < rows.length; i++) {
+			var vp = rows[i].getAttribute("data-vp");
+			var on = !!fmState.sel[vp];
+			rows[i].classList.toggle("sel", on);
+			var box = rows[i].querySelector("input[type=\"checkbox\"]");
+			if (box) { box.checked = on; }
+		}
+		fmSyncTools();
+	}
+	function fmSyncTools() {
+		if (!fmHosts) { return; }
+		var n = fmSelCount();
+		if (fmHosts.count) { fmHosts.count.textContent = n ? n + (n === 1 ? " item selected" : " items selected") : "Nothing selected"; }
+		var a = fmHosts.actions;
+		if (!a) { return; }
+		for (var k in a) { if (Object.prototype.hasOwnProperty.call(a, k) && a[k]) { a[k].disabled = n === 0; } }
+	}
+
+	/* ---- navigation + refresh ---- */
+	function fmNavigate(vp) {
+		fmState.cwd = fmNormalize(vp);
+		fmClearSel();
+		fmState.filter = "";
+		fmState.editor = null;
+		renderPanel("files");
+	}
+	function fmReload() {
+		return fmScan().then(function () {
+			if (page !== "files" || !fmHosts) { return; }
+			fmDrawSide(fmHosts.quick, fmHosts.tree);
+			fmDrawCrumbs(fmHosts.crumbs);
+			fmDrawStorage(fmHosts.storage);
+			fmDrawList(fmHosts.list);
+			fmDrawEditor(fmHosts.editor);
+		}).catch(function (e) {
+			toast("Could not read the file store: " + (e && e.message ? e.message : e));
+		});
+	}
+	function fmAfterChange() {
+		modsState.loaded = false;
+		fmMetaCache = null;
+		refreshHomeData();
+		return fmReload();
+	}
+	function fmCurrentDir() { return fmState.cwd; }
+
+	/* ---- folder + file actions ---- */
+	function fmNewFolder() {
+		var name = window.prompt("New folder name:", "new-folder");
+		if (name === null) { return; }
+		name = fmSafeName(name);
+		var vp = fmJoin(fmCurrentDir(), name);
+		if (fmHasFile(vp) || fmState.dirs[vp]) { toast("A file or folder with that name already exists."); return; }
+		fmWritePath(fmJoin(vp, FM_FOLDER_MARKER), new Uint8Array(0)).then(function () {
+			fmState.treeOpen[fmCurrentDir()] = true;
+			toast("Created folder " + name + ".");
+			return fmAfterChange();
+		}).catch(function (e) { toast("Could not create the folder: " + (e && e.message ? e.message : e)); });
+	}
+	function fmNewFile() {
+		var name = window.prompt("New file name:", "new-file.txt");
+		if (name === null) { return; }
+		name = fmSafeName(name);
+		var vp = fmJoin(fmCurrentDir(), name);
+		if (fmHasFile(vp) || fmState.dirs[vp]) { toast("A file or folder with that name already exists."); return; }
+		fmWritePath(vp, utf8Encode("")).then(function () {
+			toast("Created " + name + ".");
+			return fmAfterChange();
+		}).then(function () { fmOpenEditor(vp); }).catch(function (e) { toast("Could not create the file: " + (e && e.message ? e.message : e)); });
+	}
+	function fmUploadFiles(files) {
+		var dir = fmCurrentDir(), chain = Promise.resolve(), n = 0;
+		files.forEach(function (file) {
+			chain = chain.then(function () {
+				return file.arrayBuffer().then(function (buf) {
+					var name = fmUniqueName(dir, fmSafeName(file.name));
+					return fmWritePath(fmJoin(dir, name), new Uint8Array(buf)).then(function () { n += 1; });
+				});
+			});
+		});
+		chain.then(function () {
+			toast("Uploaded " + n + (n === 1 ? " file" : " files") + " to " + (dir || "the pack root") + ".");
+			return fmAfterChange();
+		}).catch(function (e) { toast("Upload failed: " + (e && e.message ? e.message : e)); });
+	}
+	function fmUploadFolder(files) {
+		var dir = fmCurrentDir(), chain = Promise.resolve(), n = 0;
+		files.forEach(function (file) {
+			chain = chain.then(function () {
+				var rel = fmNormalize(file.webkitRelativePath || file.name);
+				return file.arrayBuffer().then(function (buf) {
+					return fmWritePath(fmJoin(dir, rel), new Uint8Array(buf)).then(function () { n += 1; });
+				});
+			});
+		});
+		chain.then(function () {
+			toast("Imported " + n + (n === 1 ? " file" : " files") + " from the folder.");
+			return fmAfterChange();
+		}).catch(function (e) { toast("Folder import failed: " + (e && e.message ? e.message : e)); });
+	}
+	function fmImportZip(file) {
+		var dir = fmCurrentDir();
+		file.arrayBuffer().then(function (buf) {
+			var bytes = new Uint8Array(buf);
+			var entries = zipEntries(bytes);
+			if (!entries.length) { throw new Error("This zip file could not be read."); }
+			var chain = Promise.resolve(), n = 0;
+			entries.forEach(function (entry) {
+				if (/\/$/.test(entry.name)) { return; }
+				var rel = fmNormalize(entry.name);
+				if (!rel) { return; }
+				chain = chain.then(function () {
+					return zipRead(bytes, entry).then(function (data) {
+						if (!data) { return null; }
+						return fmWritePath(fmJoin(dir, rel), data).then(function () { n += 1; });
+					});
+				});
+			});
+			return chain.then(function () {
+				toast("Imported " + n + (n === 1 ? " file" : " files") + " from " + file.name + ".");
+				return fmAfterChange();
+			});
+		}).catch(function (e) { toast("Zip import failed: " + (e && e.message ? e.message : e)); });
+	}
+	function fmExportFolder(only) {
+		var dir = typeof only === "string" ? fmNormalize(only) : fmCurrentDir();
+		var all = fmAllUnder(dir);
+		if (!all.length) { toast("This folder has no files to export."); return; }
+		var prefix = dir ? dir + "/" : "";
+		var chain = Promise.resolve(), entries = [];
+		all.forEach(function (f) {
+			chain = chain.then(function () {
+				return getFileEither(fmStorePath(f.vp)).then(function (bytes) {
+					if (!bytes || !bytes.length) { return null; }
+					entries.push({ name: f.vp.slice(prefix.length), bytes: bytes });
+				});
+			});
+		});
+		chain.then(function () {
+			if (!entries.length) { throw new Error("No readable files in this folder."); }
+			fmDownloadBytes(fmBuildZip(entries), (fmName(dir) || "axolotl-pack") + ".zip");
+			toast("Exported " + entries.length + (entries.length === 1 ? " file" : " files") + " as a zip.");
+		}).catch(function (e) { toast("Export failed: " + (e && e.message ? e.message : e)); });
+	}
+	function fmDownload() {
+		var sel = fmSelected();
+		if (!sel.length) { return; }
+		if (sel.length === 1 && !sel[0].dir) {
+			downloadStoredFile(fmStorePath(sel[0].vp), sel[0].name).catch(function (e) { toast("Download failed: " + (e && e.message ? e.message : e)); });
+			return;
+		}
+		if (sel.length === 1 && sel[0].dir) {
+			fmExportFolder(sel[0].vp);
+			return;
+		}
+		var chain = Promise.resolve(), entries = [];
+		sel.forEach(function (item) {
+			chain = chain.then(function () {
+				if (item.dir) {
+					return fmAllUnder(item.vp).reduce(function (p, f) {
+						return p.then(function () {
+							return getFileEither(fmStorePath(f.vp)).then(function (bytes) {
+								if (bytes && bytes.length) { entries.push({ name: item.name + "/" + f.vp.slice(item.vp.length + 1), bytes: bytes }); }
+							});
+						});
+					}, Promise.resolve());
+				}
+				return getFileEither(fmStorePath(item.vp)).then(function (bytes) {
+					if (bytes && bytes.length) { entries.push({ name: item.name, bytes: bytes }); }
+				});
+			});
+		});
+		chain.then(function () {
+			if (!entries.length) { throw new Error("The selection has no readable files."); }
+			fmDownloadBytes(fmBuildZip(entries), "axolotl-selection.zip");
+		}).catch(function (e) { toast("Download failed: " + (e && e.message ? e.message : e)); });
+	}
+	function fmRename() {
+		var sel = fmSelected();
+		if (sel.length !== 1) { toast("Select one file or folder to rename."); return; }
+		var item = sel[0];
+		var name = window.prompt("New name for " + item.name + ":", item.name);
+		if (name === null) { return; }
+		name = fmSafeName(name);
+		if (name === item.name) { return; }
+		var dest = fmJoin(fmParent(item.vp), name);
+		if (fmHasFile(dest) || fmState.dirs[dest]) { toast("A file or folder with that name already exists."); return; }
+		fmMovePath(item.vp, dest, item.dir).then(function () {
+			fmClearSel();
+			fmState.editor = null;
+			toast("Renamed to " + name + ".");
+			return fmAfterChange();
+		}).catch(function (e) { toast("Rename failed: " + (e && e.message ? e.message : e)); });
+	}
+	function fmDuplicate() {
+		var sel = fmSelected();
+		if (!sel.length) { return; }
+		var chain = Promise.resolve(), n = 0;
+		sel.forEach(function (item) {
+			chain = chain.then(function () {
+				var target = fmJoin(fmParent(item.vp), fmUniqueName(fmParent(item.vp), item.name));
+				if (item.dir) {
+					return fmAllUnder(item.vp).reduce(function (p, f) {
+						return p.then(function () {
+							return getFileEither(fmStorePath(f.vp)).then(function (bytes) {
+								if (!bytes) { return null; }
+								return fmWritePath(target + "/" + f.vp.slice(item.vp.length + 1), bytes).then(function () { n += 1; });
+							});
+						});
+					}, Promise.resolve()).then(function () {
+						return fmWritePath(fmJoin(target, FM_FOLDER_MARKER), new Uint8Array(0));
+					});
+				}
+				return getFileEither(fmStorePath(item.vp)).then(function (bytes) {
+					if (!bytes) { return null; }
+					return fmWritePath(target, bytes).then(function () { n += 1; });
+				});
+			});
+		});
+		chain.then(function () {
+			fmClearSel();
+			toast("Duplicated " + sel.length + " item" + (sel.length === 1 ? "" : "s") + " (" + n + " files).");
+			return fmAfterChange();
+		}).catch(function (e) { toast("Duplicate failed: " + (e && e.message ? e.message : e)); });
+	}
+	function fmMove() {
+		var sel = fmSelected();
+		if (!sel.length) { return; }
+		var target = window.prompt("Move to which folder? (for example: mods, config, config/create or shaderpacks)", fmCurrentDir());
+		if (target === null) { return; }
+		target = fmNormalize(target);
+		var chain = Promise.resolve(), moved = 0, note = "";
+		sel.forEach(function (item) {
+			chain = chain.then(function () {
+				if (item.dir && (target === item.vp || target.indexOf(item.vp + "/") === 0)) {
+					note = "You cannot move a folder into itself.";
+					return null;
+				}
+				var name = fmUniqueName(target, item.name);
+				if (name !== item.name) { note = "A name in the target folder was taken, so the file was renamed to " + name + "."; }
+				return fmMovePath(item.vp, fmJoin(target, name), item.dir).then(function () { moved += 1; });
+			});
+		});
+		chain.then(function () {
+			fmClearSel();
+			fmState.editor = null;
+			toast("Moved " + moved + " item" + (moved === 1 ? "" : "s") + " to " + (target || "the pack root") + "." + (note ? " " + note : ""));
+			if (target) { fmState.treeOpen[target.split("/")[0]] = true; }
+			return fmAfterChange();
+		}).catch(function (e) { toast("Move failed: " + (e && e.message ? e.message : e)); });
+	}
+	function fmDelete() {
+		var sel = fmSelected();
+		if (!sel.length) { return; }
+		var label = sel.length === 1 ? sel[0].name : sel.length + " items";
+		if (!window.confirm("Delete " + label + "? This cannot be undone.")) { return; }
+		var chain = Promise.resolve(), n = 0;
+		sel.forEach(function (item) {
+			chain = chain.then(function () {
+				return fmDeletePath(item.vp, item.dir).then(function () { n += 1; });
+			});
+		});
+		chain.then(function () {
+			fmClearSel();
+			fmState.editor = null;
+			toast("Deleted " + n + " item" + (n === 1 ? "" : "s") + ".");
+			return fmAfterChange();
+		}).catch(function (e) { toast("Delete failed: " + (e && e.message ? e.message : e)); });
+	}
+
+	/* ---- editor + viewers ---- */
+	function fmOpenEditor(vp) {
+		var ed = { vp: fmNormalize(vp), kind: "loading", text: "", dirty: false, error: "", url: "", entries: null, bytes: null };
+		fmState.editor = ed;
+		fmDrawEditor(fmHosts ? fmHosts.editor : null);
+		getFileEither(fmStorePath(vp)).then(function (bytes) {
+			if (fmState.editor !== ed) { return; }
+			if (!bytes) { bytes = new Uint8Array(0); }
+			ed.bytes = bytes;
+			if (fmIsImage(vp)) {
+				ed.kind = "image";
+				try { ed.url = URL.createObjectURL(new Blob([bytes], { type: fmMime(vp) })); } catch (e) { ed.url = ""; }
+			} else if (fmIsZip(vp)) {
+				ed.kind = "zip";
+				ed.entries = zipEntries(bytes);
+			} else if (fmIsText(vp) || !bytes.length) {
+				ed.kind = "text";
+				ed.text = utf8Decode(bytes);
+			} else {
+				ed.kind = "binary";
+			}
+			fmDrawEditor(fmHosts ? fmHosts.editor : null);
+		}).catch(function (e) {
+			ed.kind = "error";
+			ed.error = String(e && e.message ? e.message : e);
+			fmDrawEditor(fmHosts ? fmHosts.editor : null);
+		});
+	}
+	function fmCloseEditor(skipConfirm) {
+		var ed = fmState.editor;
+		if (!ed) { return; }
+		if (ed.dirty && !skipConfirm && !window.confirm("Discard unsaved changes to " + fmName(ed.vp) + "?")) { return; }
+		if (ed.url) { try { URL.revokeObjectURL(ed.url); } catch (e) {} }
+		fmState.editor = null;
+		fmDrawEditor(fmHosts ? fmHosts.editor : null);
+	}
+	function fmSaveEditor() {
+		var ed = fmState.editor;
+		if (!ed || ed.kind !== "text") { return; }
+		fmWritePath(ed.vp, utf8Encode(ed.text)).then(function () {
+			ed.dirty = false;
+			toast("Saved " + fmName(ed.vp) + ". Relaunch the game to apply it.");
+			fmDrawEditor(fmHosts ? fmHosts.editor : null);
+			return fmAfterChange();
+		}).catch(function (e) { toast("Save failed: " + (e && e.message ? e.message : e)); });
+	}
+	function fmDrawEditor(host) {
+		if (!host) { return; }
+		clear(host);
+		var ed = fmState.editor;
+		if (fmHosts && fmHosts.list && fmHosts.drop) {
+			fmHosts.list.hidden = !!ed;
+			fmHosts.drop.hidden = !!ed;
+		}
+		if (!ed) { return; }
+		var head = h("div", { class: "ax-editor-head" });
+		var icon = ed.kind === "image" ? "photo" : (ed.kind === "zip" ? "palette" : "file");
+		head.appendChild(h("div", { class: "ax-fm-ed-head" }, [
+			iconEl(icon, 18),
+			h("strong", { class: "ax-fm-ed-path", text: ed.vp }),
+			ed.dirty ? h("span", { class: "ax-fm-dirty", text: "\u25cf Unsaved changes" }) : h("span", { class: "ax-fm-clean", text: "Saved" })
+		]));
+		var actions = h("div", { class: "ax-row-actions" });
+		if (ed.kind === "text") { actions.appendChild(btnEl("Save", fmSaveEditor, "primary", "download")); }
+		if (ed.kind === "zip") { actions.appendChild(btnEl("Extract here", function () { fmExtractZip(ed); }, "", "download")); }
+		actions.appendChild(btnEl("Rename", function () { fmState.sel = {}; fmSetSel(ed.vp, true); fmRename(); }, "", "tune"));
+		actions.appendChild(btnEl("Download", function () {
+			getFileEither(fmStorePath(ed.vp)).then(function (b) { fmDownloadBytes(b || new Uint8Array(0), fmName(ed.vp)); });
+		}, "", "download"));
+		actions.appendChild(btnEl("Delete", function () {
+			if (!window.confirm("Delete " + fmName(ed.vp) + "? This cannot be undone.")) { return; }
+			fmDeletePath(ed.vp, false).then(function () {
+				fmClearSel();
+				fmCloseEditor(true);
+				toast("Deleted " + fmName(ed.vp) + ".");
+				return fmAfterChange();
+			}).catch(function (e) { toast("Delete failed: " + (e && e.message ? e.message : e)); });
+		}, "danger", "trash"));
+		actions.appendChild(btnEl("Close", function () { fmCloseEditor(false); }, "", "back"));
+		head.appendChild(actions);
+		host.appendChild(head);
+
+		if (ed.kind === "loading") { host.appendChild(emptyEl("Loading " + ed.vp + "...")); return; }
+		if (ed.kind === "error") { host.appendChild(emptyEl("Could not open this file: " + ed.error)); return; }
+		if (ed.kind === "image") {
+			var pic = h("img", { class: "ax-fm-image", alt: fmName(ed.vp) });
+			if (ed.url) { pic.src = ed.url; }
+			host.appendChild(h("div", { class: "ax-fm-image-wrap" }, [pic]));
+			host.appendChild(h("div", { class: "ax-fm-meta", text: formatBytes((ed.bytes || []).length) + " \u00b7 " + fmWhen(fmStamp(ed.vp)) }));
+			return;
+		}
+		if (ed.kind === "zip") {
+			var entries = ed.entries || [];
+			host.appendChild(h("div", { class: "ax-fm-meta", text: entries.length + " entries inside this archive. Pick a text file to preview it." }));
+			if (!entries.length) { host.appendChild(emptyEl("This archive is empty or could not be read.")); return; }
+			var zipList = h("div", { class: "ax-fm-zip" });
+			var preview = h("div", { class: "ax-fm-zip-preview" });
+			entries.slice(0, 400).forEach(function (entry) {
+				var row = h("div", { class: "ax-fm-ziprow" }, [
+					iconEl(/\/$/.test(entry.name) ? "folder" : fmIconFor(entry.name), 14),
+					h("span", { class: "ax-fm-label", text: entry.name }),
+					h("span", { class: "ax-fm-size", text: formatBytes(entry.compSize || 0) })
+				]);
+				if (!/\/$/.test(entry.name)) {
+					row.addEventListener("click", function () {
+						clear(preview);
+						preview.appendChild(emptyEl("Reading " + entry.name + "..."));
+						zipRead(ed.bytes, entry).then(function (data) {
+							clear(preview);
+							if (!data) { preview.appendChild(emptyEl("This entry uses compression the browser cannot unpack.")); return; }
+							if (fmIsImage(entry.name) && window.Blob && URL.createObjectURL) {
+								var img = h("img", { class: "ax-fm-image", alt: entry.name });
+								try { img.src = URL.createObjectURL(new Blob([data], { type: fmMime(entry.name) })); } catch (e) {}
+								preview.appendChild(img);
+								return;
+							}
+							if (!fmIsText(entry.name)) { preview.appendChild(emptyEl(entry.name + " is not a text file (" + formatBytes(data.length) + ").")); return; }
+							preview.appendChild(h("div", { class: "ax-fm-meta", text: entry.name + " \u00b7 " + formatBytes(data.length) }));
+							preview.appendChild(h("pre", { class: "ax-fm-pre", text: utf8Decode(data).slice(0, 40000) }));
+						});
+					});
+				}
+				zipList.appendChild(row);
+			});
+			host.appendChild(zipList);
+			host.appendChild(preview);
+			return;
+		}
+		if (ed.kind === "binary") {
+			host.appendChild(emptyEl("This file is not text, an image or a zip, so it has no preview. Use Download to get a copy."));
+			host.appendChild(h("div", { class: "ax-fm-meta", text: formatBytes((ed.bytes || []).length) }));
+			return;
+		}
+		var area = h("textarea", { spellcheck: "false", "aria-label": "File content", class: "ax-fm-text" });
+		area.value = ed.text;
+		var stats = h("div", { class: "ax-fm-meta" });
+		function paintStats() {
+			var lines = ed.text ? ed.text.split("\n").length : 1;
+			stats.textContent = lines + (lines === 1 ? " line" : " lines") + " \u00b7 " + ed.text.length + " characters \u00b7 " + formatBytes(utf8Encode(ed.text).length);
+		}
+		paintStats();
+		area.addEventListener("input", function () {
+			ed.text = area.value;
+			ed.dirty = true;
+			paintStats();
+			var flag = head.querySelector(".ax-fm-dirty, .ax-fm-clean");
+			if (flag) { flag.className = "ax-fm-dirty"; flag.textContent = "\u25cf Unsaved changes"; }
+		});
+		area.addEventListener("keydown", function (e) {
+			if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) { e.preventDefault(); fmSaveEditor(); }
+		});
+		host.appendChild(area);
+		host.appendChild(stats);
+		host.appendChild(h("div", { class: "ax-fm-meta", text: "Ctrl+S saves. Relaunch the game to apply the change." }));
+		try { area.focus(); } catch (e) {}
+	}
+	function fmExtractZip(ed) {
+		var dir = fmCurrentDir(), entries = ed.entries || [], chain = Promise.resolve(), n = 0;
+		entries.forEach(function (entry) {
+			if (/\/$/.test(entry.name)) { return; }
+			var rel = fmNormalize(entry.name);
+			if (!rel) { return; }
+			chain = chain.then(function () {
+				return zipRead(ed.bytes, entry).then(function (data) {
+					if (!data) { return null; }
+					return fmWritePath(fmJoin(dir, rel), data).then(function () { n += 1; });
+				});
+			});
+		});
+		chain.then(function () {
+			toast("Extracted " + n + (n === 1 ? " file" : " files") + " into " + (dir || "the pack root") + ".");
+			return fmAfterChange();
+		}).catch(function (e) { toast("Extract failed: " + (e && e.message ? e.message : e)); });
+	}
+
+
+	/* The full file manager replaces the older list-only Files page. */
+	renderFiles = fmRenderFiles;
