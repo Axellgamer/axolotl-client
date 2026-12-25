@@ -3,12 +3,12 @@
   "version": "26.3.3-beta.74",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-25",
-  "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
-  "downloadUrl": "https://chiikabu.moe/minecraft/download",
-  "offlineHtmlUrl": "https://chiikabu.moe/minecraft/download",
-  "offlineSilentHtmlUrl": "https://chiikabu.moe/minecraft/download-silent",
-  "otaManifestUrl": "https://chiikabu.moe/dl/ota/manifest.json",
-  "githubUrl": "https://github.com/chiikabu/webcraft",
+  "feedUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/webcraft-version.json",
+  "downloadUrl": "https://axellgamer.github.io/axolotl-client/",
+  "offlineHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
+  "offlineSilentHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
+  "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
+  "githubUrl": "https://github.com/Axellgamer/axolotl-client",
   "releases": [
     {
       "version": "26.3.3-beta.74",

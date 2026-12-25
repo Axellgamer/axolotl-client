@@ -1,3 +1,187 @@
+	/* ---------- Axolothrinth (Modrinth browser) ---------- */
+	var IMPOSSIBLE = { sodium: 1, iris: 1, optifabric: 1, optifine: 1, nvidium: 1, voxy: 1, canvas: 1, embeddium: 1, rubidium: 1, vulkanmod: 1, physicmod: 1, physicsmod: 1, axiom: 1, mcef: 1, webdisplays: 1 };
+	var FABRIC_API_ID = "P7dR8mSH";
+	var axoState = { query: "", sort: "relevance", pageIndex: 0, type: "mod", loading: false, results: null, total: 0, installing: {}, lines: [], lastResult: null };
+	var modrinthProjectCache = {};
+
+	function axoLog(msg) {
+		axoState.lines.push(String(msg));
+		while (axoState.lines.length > 8) { axoState.lines.shift(); }
+		updateAxoProgress();
+	}
+	function updateAxoProgress() {
+		var box = doc.getElementById("ax-axo-progress");
+		if (box) {
+			clear(box);
+			axoState.lines.forEach(function (line) {
+				box.appendChild(h("div", { class: "ax-note", style: "display:block;color:#bbb;font-size:12.5px;white-space:normal", text: line }));
+			});
+		}
+		var last = doc.getElementById("ax-axo-last");
+		if (last) {
+			clear(last);
+			var r = axoState.lastResult;
+			if (!r) { return; }
+			var notes = (r.report && r.report.notes) || [];
+			var card = h("div", { class: "ax-card", style: "white-space:normal;margin-bottom:14px;border-color:#1f5a3a" }, [
+				h("div", { class: "ax-card-head" }, [iconEl("task", 18), h("h3", { text: (r.kind === "modpack" ? "Modpack: " : "Installed: ") + r.title })]),
+				notes.length ? h("div", null, notes.map(function (note) { return h("div", { class: "ax-note", style: "display:block;color:#d8d8d8;font-size:12.5px;margin-top:3px", text: "\u2022 " + note }); })) : h("div", { class: "ax-note", text: "Installed with no extra notes. Relaunch the game to load it." })
+			]);
+			last.appendChild(card);
+		}
+	}
+	function axoFacets() {
+		if (axoState.type === "modpack") { return [["project_type:modpack"], ["categories:fabric"], ["versions:" + MC_VERSION]]; }
+		return [["project_type:mod"], ["categories:fabric"]];
+	}
+	function renderAxolothrinth(el) {
+		el.appendChild(pageIntro("Search Modrinth and install mods or modpacks straight into this instance. Dependencies for Minecraft " + MC_VERSION + " Fabric are installed automatically."));
+		var tabs = h("div", { class: "ax-row-actions", style: "margin-bottom:12px" }, []);
+		[["mod", "Mods"], ["modpack", "Modpacks"]].forEach(function (pair) {
+			var b = h("button", { type: "button", class: "btn" + (axoState.type === pair[0] ? " primary" : ""), text: pair[1], onclick: function () {
+				if (axoState.type === pair[0]) { return; }
+				axoState.type = pair[0]; axoState.pageIndex = 0; axoState.results = null;
+				renderPanel("axolothrinth");
+			} });
+			tabs.appendChild(b);
+		});
+		tabs.appendChild(h("span", { class: "ax-pill", style: "color:#1de9b6;border-color:#1f5a3a", text: "Modrinth" }));
+		tabs.appendChild(h("span", { class: "ax-vers", text: (axoState.type === "modpack" ? "Modpacks" : "Mods") + " for Minecraft " + MC_VERSION + " \u00b7 Fabric" }));
+		el.appendChild(tabs);
+		var searchInput = h("input", { type: "search", placeholder: axoState.type === "modpack" ? "Search modpacks..." : "Search mods...", value: axoState.query, "aria-label": "Search Modrinth" });
+		var timer = null;
+		searchInput.addEventListener("input", function () {
+			if (timer) { clearTimeout(timer); }
+			timer = setTimeout(function () { axoState.query = searchInput.value; axoState.pageIndex = 0; axoRun(el); }, 420);
+		});
+		searchInput.addEventListener("keydown", function (e) { if (e && e.key === "Enter") { if (timer) { clearTimeout(timer); } axoState.query = searchInput.value; axoState.pageIndex = 0; axoRun(el); } });
+		var sortSel = h("select", { "aria-label": "Sort by" }, [
+			h("option", { value: "relevance", text: "Sort by: Relevance" }),
+			h("option", { value: "downloads", text: "Sort by: Downloads" }),
+			h("option", { value: "follows", text: "Sort by: Follows" }),
+			h("option", { value: "newest", text: "Sort by: Newest" }),
+			h("option", { value: "updated", text: "Sort by: Updated" })
+		]);
+		sortSel.value = axoState.sort;
+		sortSel.addEventListener("change", function () { axoState.sort = sortSel.value; axoState.pageIndex = 0; axoRun(el); });
+		el.appendChild(h("div", { class: "ax-browse-top" }, [
+			h("div", { class: "ax-browse-search" }, [iconEl("search", 18), searchInput]),
+			sortSel
+		]));
+		var status = h("div", { class: "ax-note", id: "ax-axo-status", style: "display:block;margin-bottom:8px" });
+		el.appendChild(status);
+		el.appendChild(h("div", { id: "ax-axo-progress", style: "margin-bottom:10px" }));
+		el.appendChild(h("div", { id: "ax-axo-last" }));
+		var resultsHost = h("div", { id: "ax-axo-results" });
+		el.appendChild(resultsHost);
+		var pager = h("div", { class: "ax-pager", id: "ax-axo-pager" });
+		el.appendChild(pager);
+		updateAxoProgress();
+		axoRun(el);
+	}
+	function axoFetchSearch() {
+		var offset = axoState.pageIndex * 20;
+		var url = "https://api.modrinth.com/v2/search?query=" + encodeURIComponent(axoState.query || "") +
+			"&limit=20&offset=" + offset + "&index=" + encodeURIComponent(axoState.sort) +
+			"&facets=" + encodeURIComponent(JSON.stringify(axoFacets()));
+		return fetch(url, { headers: { Accept: "application/json" } }).then(function (r) {
+			if (!r.ok) { throw new Error("Modrinth returned HTTP " + r.status); }
+			return r.json();
+		});
+	}
+	function axoRun(el) {
+		var status = el.querySelector("#ax-axo-status");
+		var host = el.querySelector("#ax-axo-results");
+		var pager = el.querySelector("#ax-axo-pager");
+		if (!status || !host || !pager) { return; }
+		status.textContent = "Searching Modrinth...";
+		clear(host);
+		pager.hidden = true;
+		axoState.loading = true;
+		axoFetchSearch().then(function (data) {
+			axoState.loading = false;
+			axoState.results = (data && data.hits) || [];
+			axoState.total = (data && typeof data.total_hits === "number") ? data.total_hits : axoState.results.length;
+			if (page !== "axolothrinth" || !doc.body.contains(host)) { return; }
+			var noun = axoState.type === "modpack" ? "modpacks" : "mods";
+			status.textContent = axoState.total + " " + noun + " found" + (axoState.query ? " for \"" + axoState.query + "\"" : "") + ".";
+			drawAxoResults(host);
+			drawAxoPager(pager);
+		}).catch(function (err) {
+			axoState.loading = false;
+			if (!doc.body.contains(host)) { return; }
+			status.textContent = "";
+			host.appendChild(h("div", { class: "ax-empty" }, [
+				"Could not reach the Modrinth API. Check your connection, then try again.",
+				h("div", { style: "margin-top:8px;color:#ff9c9c", text: String(err && err.message ? err.message : err) })
+			]));
+		});
+	}
+	function drawAxoResults(host) {
+		clear(host);
+		if (!axoState.results.length) {
+			host.appendChild(h("div", { class: "ax-empty", text: axoState.type === "modpack" ? "No Fabric modpacks match this search for Minecraft " + MC_VERSION + "." : "No Fabric mods match this search." }));
+			return;
+		}
+		axoState.results.forEach(function (p) {
+			var slug = String(p.slug || p.project_id || "");
+			var iconBox = h("div", { class: "ax-result-icon" });
+			if (p.icon_url) { iconBox.appendChild(h("img", { src: p.icon_url, alt: "", loading: "lazy" })); } else { iconBox.appendChild(iconEl("puzzle", 30)); }
+			var tags = h("div", { class: "ax-result-tags" });
+			var cats = (p.categories || []).slice(0, 6);
+			if (p.display_categories && p.display_categories.length) { cats = p.display_categories.slice(0, 6); }
+			var seenTags = { fabric: true };
+			cats.forEach(function (c) {
+				var lc = String(c).toLowerCase();
+				if (seenTags[lc]) { return; }
+				seenTags[lc] = true;
+				tags.appendChild(h("span", { class: "ax-tag" + (lc === "fabric" ? " ax-tag-fabric" : ""), text: c }));
+			});
+			tags.appendChild(h("span", { class: "ax-tag ax-tag-fabric", text: "Fabric" }));
+			var isPack = axoState.type === "modpack" || /^modpack$/i.test(String(p.project_type || ""));
+			var blocked = !isPack && !!IMPOSSIBLE[slug.toLowerCase()];
+			var installedPack = isPack ? modpackInstalled(p.project_id, slug) : null;
+			var label = blocked ? "Not supported" : (axoState.installing[slug] ? "Installing..." : (installedPack ? "Reinstall" : (isPack ? "Install pack" : "Install")));
+			var installBtn = h("button", { type: "button", class: "btn primary", title: blocked ? "Not supported in the browser" : "Install " + (p.title || slug) }, [iconEl("download", 16), label]);
+			installBtn.disabled = blocked || !!axoState.installing[slug];
+			installBtn.addEventListener("click", function () {
+				if (blocked) { toast("This mod replaces the desktop renderer and cannot run in the browser."); return; }
+				if (axoState.installing[slug]) { return; }
+				axoState.installing[slug] = true;
+				installBtn.disabled = true;
+				clear(installBtn);
+				installBtn.appendChild(iconEl("download", 16));
+				installBtn.appendChild(doc.createTextNode("Installing..."));
+				axoLog((isPack ? "Modpack: " : "Mod: ") + (p.title || slug));
+				var job = isPack ? installModpackProject(p, p.project_id || p.id || slug) : installModProject(p, p.project_id || p.id || slug);
+				job.then(function (report) {
+					delete axoState.installing[slug];
+					toast((isPack ? "Installed modpack " : "Installed ") + (p.title || slug) + ". Relaunch the game to load it.");
+					refreshHomeData();
+					if (page === "axolothrinth") { renderPanel("axolothrinth"); }
+					return report;
+				}).catch(function (e) {
+					delete axoState.installing[slug];
+					installBtn.disabled = false;
+					clear(installBtn);
+					installBtn.appendChild(iconEl("download", 16));
+					installBtn.appendChild(doc.createTextNode(label));
+					toast("Install failed: " + (e && e.message ? e.message : e));
+				});
+			});
+			var author = (p.author || "").toString();
+			host.appendChild(h("div", { class: "ax-result" }, [
+				iconBox,
+				h("div", { class: "ax-result-body" }, [
+					h("div", { class: "ax-result-top" }, [
+						h("div", null, [
+							h("span", { class: "ax-result-title", text: String(p.title || slug) }),
+							author ? h("span", { class: "ax-result-author", text: "by " + author }) : null
+						]),
+						h("div", { class: "ax-result-meta" }, [
+							h("span", { title: "Downloads", text: "\u2193 " + formatCount(p.downloads) }),
+							h("span", { title: "Followers", text: "\u2665 " + formatCount(p.follows) }),
+							h("span", { title: "Last updated", text: timeAgo(Date.parse(p.date_modified || p.date_created || "") || 0) })
 						])
 					]),
 					h("div", { class: "ax-result-desc", text: String(p.description || "") }),
@@ -13,17 +197,54 @@
 		var cur = axoState.pageIndex + 1;
 		pager.hidden = pages <= 1;
 		if (pages <= 1) { return; }
-		var prev = h("button", { type: "button", class: "ax-btn", text: "Previous" });
+		var prev = h("button", { type: "button", class: "btn", text: "Previous" });
 		prev.disabled = cur <= 1;
 		prev.addEventListener("click", function () { if (axoState.pageIndex > 0) { axoState.pageIndex--; axoRun(currentAxoPage()); } });
-		var next = h("button", { type: "button", class: "ax-btn", text: "Next" });
+		var next = h("button", { type: "button", class: "btn", text: "Next" });
 		next.disabled = cur >= pages;
 		next.addEventListener("click", function () { if (axoState.pageIndex + 1 < pages) { axoState.pageIndex++; axoRun(currentAxoPage()); } });
 		pager.appendChild(prev);
-		pager.appendChild(h("span", { text: "Page " + cur + " of " + pages + " (" + axoState.total + " mods)" }));
+		pager.appendChild(h("span", { text: "Page " + cur + " of " + pages + " (" + axoState.total + " results)" }));
 		pager.appendChild(next);
 	}
-	function currentAxoPage() { return pageHost ? pageHost.querySelector(".ax-page") : null; }
+	function currentAxoPage() { return panelHost ? panelHost.querySelector("#ax-axo-results") ? panelHost.querySelector(".panel-content") : null : null; }
+
+	/* ---------- Modrinth API helpers ---------- */
+	function modrinthGet(url) {
+		return fetch(url, { headers: { Accept: "application/json" } }).then(function (r) {
+			if (!r.ok) { throw new Error("Modrinth returned HTTP " + r.status); }
+			return r.json();
+		});
+	}
+	function modrinthProject(id) {
+		id = String(id || "");
+		if (!modrinthProjectCache[id]) {
+			modrinthProjectCache[id] = modrinthGet("https://api.modrinth.com/v2/project/" + encodeURIComponent(id)).catch(function () { return null; });
+		}
+		return modrinthProjectCache[id];
+	}
+	function modrinthProjectVersions(id, gameVersionOnly) {
+		var url = "https://api.modrinth.com/v2/project/" + encodeURIComponent(id) + "/version?loaders=" + encodeURIComponent('["fabric"]');
+		if (gameVersionOnly) { url += "&game_versions=" + encodeURIComponent('["' + MC_VERSION + '"]'); }
+		return modrinthGet(url);
+	}
+	function versionFits263(v) {
+		if (!v) { return false; }
+		var gv = v.game_versions || [], ld = v.loaders || [];
+		return gv.indexOf(MC_VERSION) >= 0 && ld.indexOf("fabric") >= 0;
+	}
+	function pickBestVersion(versions) {
+		if (!versions || !versions.length) { return null; }
+		var exactRelease = null, exact = null;
+		for (var i = 0; i < versions.length; i++) {
+			var v = versions[i];
+			if (!v || !v.files || !v.files.length) { continue; }
+			if (!versionFits263(v)) { continue; }
+			if (exact === null) { exact = v; }
+			if (v.version_type === "release" && exactRelease === null) { exactRelease = v; }
+		}
+		return exactRelease || exact;
+	}
 	function pickModrinthVersion(versions) {
 		if (!versions || !versions.length) { return null; }
 		var exact = null, release = null, any = null;
@@ -44,23 +265,466 @@
 		for (var i = 0; i < version.files.length; i++) { if (version.files[i].primary) { return version.files[i]; } }
 		return version.files[0];
 	}
-	function installFromModrinth(project) {
-		var id = project.project_id || project.id || project.slug;
-		var vUrl = "https://api.modrinth.com/v2/project/" + encodeURIComponent(id) + "/version?loaders=" + encodeURIComponent('["fabric"]');
-		return fetch(vUrl, { headers: { Accept: "application/json" } }).then(function (r) {
-			if (!r.ok) { throw new Error("Modrinth versions HTTP " + r.status); }
-			return r.json();
+	function pickModpackVersion(versions) {
+		if (!versions || !versions.length) { return null; }
+		var rel = null, any = null;
+		for (var i = 0; i < versions.length; i++) {
+			var v = versions[i];
+			if (!versionFits263(v)) { continue; }
+			var f = modpackFile(v);
+			if (!f) { continue; }
+			if (any === null) { any = v; }
+			if (v.version_type === "release" && rel === null) { rel = v; }
+		}
+		return rel || any;
+	}
+	function modpackFile(v) {
+		if (!v || !v.files || !v.files.length) { return null; }
+		var first = null;
+		for (var i = 0; i < v.files.length; i++) {
+			var f = v.files[i];
+			if (!f || !/\.mrpack$/i.test(String(f.filename || ""))) { continue; }
+			if (f.primary) { return f; }
+			if (!first) { first = f; }
+		}
+		return first;
+	}
+	function jarDependencyKeys(bytes) {
+		return zipEntry(bytes, "fabric.mod.json").then(function (raw) {
+			if (!raw) { return []; }
+			var meta = null;
+			try { meta = JSON.parse(utf8Decode(raw)); } catch (e) { meta = null; }
+			if (!meta) { return []; }
+			var keys = [];
+			if (meta.depends && typeof meta.depends === "object") {
+				for (var k in meta.depends) { if (Object.prototype.hasOwnProperty.call(meta.depends, k)) { keys.push(String(k)); } }
+			}
+			return keys;
+		}).catch(function () { return []; });
+	}
+
+	/* ---------- sha1 (for .mrpack file checks) ---------- */
+	function sha1Fallback(bytes) {
+		bytes = toBytes(bytes);
+		function rotl(n, s) { return ((n << s) | (n >>> (32 - s))); }
+		var ml = bytes.length * 8;
+		var withPad = (((bytes.length + 8) >> 6) + 1) << 6;
+		var msg = new Uint8Array(withPad);
+		msg.set(bytes);
+		msg[bytes.length] = 0x80;
+		var dv = new DataView(msg.buffer);
+		dv.setUint32(withPad - 8, Math.floor(ml / 0x100000000), false);
+		dv.setUint32(withPad - 4, ml >>> 0, false);
+		var h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
+		var w = new Uint32Array(80);
+		for (var off = 0; off < withPad; off += 64) {
+			var i;
+			for (i = 0; i < 16; i++) { w[i] = dv.getUint32(off + i * 4, false); }
+			for (i = 16; i < 80; i++) { w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1) >>> 0; }
+			var a = h0, b = h1, c = h2, d = h3, e = h4;
+			for (i = 0; i < 80; i++) {
+				var f, k;
+				if (i < 20) { f = (b & c) | ((~b) & d); k = 0x5A827999; }
+				else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; }
+				else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
+				else { f = b ^ c ^ d; k = 0xCA62C1D6; }
+				var t = (rotl(a, 5) + f + e + k + w[i]) >>> 0;
+				e = d; d = c; c = rotl(b, 30) >>> 0; b = a; a = t;
+			}
+			h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
+		}
+		return [h0, h1, h2, h3, h4].map(function (x) { return ("00000000" + x.toString(16)).slice(-8); }).join("");
+	}
+	function sha1Hex(bytes) {
+		bytes = toBytes(bytes);
+		if (window.crypto && window.crypto.subtle && window.crypto.subtle.digest) {
+			return window.crypto.subtle.digest("SHA-1", bytes).then(function (buf) {
+				var a = new Uint8Array(buf), s = "";
+				for (var i = 0; i < a.length; i++) { s += (a[i] < 16 ? "0" : "") + a[i].toString(16); }
+				return s;
+			}, function () { return sha1Fallback(bytes); });
+		}
+		return Promise.resolve(sha1Fallback(bytes));
+	}
+
+	/* ---------- install: mods with recursive required dependencies ---------- */
+	function summarizeReport(report, kind) {
+		var notes = [];
+		var depNames = (report.installed || []).filter(function (x) { return x.dependency; }).map(function (x) { return x.title || x.file; });
+		if (depNames.length) { notes.push("Dependencies installed: " + depNames.join(", ") + "."); }
+		if (kind === "modpack") {
+			notes.push("Installed " + (report.mods || []).length + " mod files and " + (report.overrides || 0) + " override files.");
+			notes.push("The modpack " + (report.packName || "Modpack") + " is listed on the Mods and Resource Packs pages with a Remove button.");
+		}
+		if ((report.skipped || []).length) { notes.push("Skipped " + report.skipped.length + " item(s): " + report.skipped.slice(0, 4).join("; ") + (report.skipped.length > 4 ? "; ..." : "")); }
+		if ((report.failed || []).length) { notes.push("Failed " + report.failed.length + " item(s): " + report.failed.slice(0, 3).join("; ")); }
+		if (report.targetWarning) { notes.push(report.targetWarning); }
+		return notes;
+	}
+	function resolveDependencies(version, visited, depth, report) {
+		var deps = (version && Array.isArray(version.dependencies)) ? version.dependencies : [];
+		var chain = Promise.resolve();
+		deps.forEach(function (dep) {
+			if (!dep) { return; }
+			var dtype = String(dep.dependency_type || "").toLowerCase();
+			if (dtype !== "required") { return; }
+			chain = chain.then(function () {
+				var pid = dep.project_id ? String(dep.project_id) : "";
+				if (pid) { return processDependency(pid, dep.version_id || "", visited, depth, report); }
+				if (dep.version_id) {
+					return modrinthGet("https://api.modrinth.com/v2/version/" + encodeURIComponent(dep.version_id)).then(function (dv) {
+						if (!dv || !dv.project_id) { return null; }
+						return processDependency(String(dv.project_id), dep.version_id, visited, depth, report);
+					}).catch(function () { return null; });
+				}
+			});
+		});
+		return chain;
+	}
+	function processDependency(projectId, versionId, visited, depth, report) {
+		if (!projectId) { return Promise.resolve(); }
+		if (visited[projectId]) { return Promise.resolve(); }
+		visited[projectId] = true;
+		if (depth > 8) { report.skipped.push("Dependency chain too deep for " + projectId); return Promise.resolve(); }
+		return isProjectInstalled(projectId).then(function (installed) {
+			if (installed) { report.skippedInstalled.push(projectId); return null; }
+			return modrinthProject(projectId).then(function (proj) {
+				var title = proj ? (proj.title || proj.slug || projectId) : projectId;
+				if (proj && proj.project_type && proj.project_type !== "mod") { report.skipped.push(title + " is not a mod"); return null; }
+				var task = taskStart("Install dependency " + title);
+				axoLog("Installing dependency " + title + " (required)...");
+				var verP;
+				if (versionId) {
+					verP = modrinthGet("https://api.modrinth.com/v2/version/" + encodeURIComponent(versionId)).then(function (dv) {
+						if (!dv || !versionFits263(dv)) { return null; }
+						return dv;
+					}).catch(function () { return null; });
+				} else {
+					verP = modrinthProjectVersions(projectId, true).then(function (list) { return pickBestVersion(list); }).catch(function () { return null; });
+				}
+				return verP.then(function (depVer) {
+					if (!depVer) {
+						report.skipped.push(title + " has no " + MC_VERSION + " Fabric build");
+						taskFinish(task, true, "Skipped: no compatible build");
+						return null;
+					}
+					var file = modrinthFile(depVer);
+					if (!file || !file.url) {
+						report.skipped.push(title + " has no downloadable file");
+						taskFinish(task, true, "Skipped");
+						return null;
+					}
+					taskDetail(task, file.filename || "");
+					return fetch(file.url, { headers: { Accept: "application/java-archive" } }).then(function (r) {
+						if (!r.ok) { throw new Error("Download HTTP " + r.status); }
+						return r.arrayBuffer();
+					}).then(function (buf) {
+						var bytes = new Uint8Array(buf);
+						var fname = file.filename || (((proj && proj.slug) || projectId) + ".jar");
+						return installModBytes(fname, bytes).then(function (name) {
+							markInstalled(projectId, name);
+							report.installed.push({ title: title, file: name, dependency: true });
+							taskFinish(task, true, "Installed " + name);
+							axoLog("Installed dependency " + title + " (" + name + ")");
+							return resolveDependencies(depVer, visited, depth + 1, report);
+						});
+					});
+				}).catch(function (e) {
+					var msg = String(e && e.message ? e.message : e);
+					taskFinish(task, false, msg);
+					report.failed.push(title + ": " + msg);
+				});
+			});
+		});
+	}
+	function ensureFabricApi(visited, report) {
+		return isProjectInstalled(FABRIC_API_ID).then(function (installed) {
+			if (installed) { return null; }
+			return loadMods(false).then(function (st) {
+				for (var i = 0; i < st.mods.length; i++) { if (st.mods[i].id === "fabric-api") { return true; } }
+				return false;
+			}).then(function (present) {
+				if (present) { return null; }
+				if (visited[FABRIC_API_ID]) { return null; }
+				visited[FABRIC_API_ID] = true;
+				return modrinthProject(FABRIC_API_ID).then(function (proj) {
+					var title = proj ? (proj.title || "Fabric API") : "Fabric API";
+					var task = taskStart("Install Fabric API");
+					axoLog("Installing Fabric API (required by this mod)...");
+					return modrinthProjectVersions(FABRIC_API_ID, true).then(function (list) { return pickBestVersion(list); }).then(function (v) {
+						if (!v) {
+							report.skipped.push("Fabric API has no " + MC_VERSION + " Fabric build");
+							taskFinish(task, true, "Skipped: no compatible build");
+							return null;
+						}
+						var file = modrinthFile(v);
+						if (!file || !file.url) {
+							report.skipped.push("Fabric API has no downloadable file");
+							taskFinish(task, true, "Skipped");
+							return null;
+						}
+						taskDetail(task, file.filename || "");
+						return fetch(file.url, { headers: { Accept: "application/java-archive" } }).then(function (r) {
+							if (!r.ok) { throw new Error("Download HTTP " + r.status); }
+							return r.arrayBuffer();
+						}).then(function (buf) {
+							return installModBytes(file.filename || "fabric-api.jar", new Uint8Array(buf)).then(function (name) {
+								markInstalled(FABRIC_API_ID, name);
+								report.installed.push({ title: title, file: name, dependency: true });
+								taskFinish(task, true, "Installed " + name);
+								axoLog("Installed Fabric API (" + name + ")");
+								return resolveDependencies(v, visited, 1, report);
+							});
+						});
+					}).catch(function (e) {
+						var msg = String(e && e.message ? e.message : e);
+						taskFinish(task, false, msg);
+						report.failed.push(title + ": " + msg);
+					});
+				});
+			});
+		});
+	}
+	function installModProject(project, id) {
+		var title = project.title || project.slug || id;
+		var report = { installed: [], skipped: [], skippedInstalled: [], failed: [], notes: [], kind: "mod" };
+		var task = taskStart("Install " + title);
+		axoLog("Finding a Fabric file for " + title + "...");
+		return loadMods(true).then(function () {
+			return modrinthProjectVersions(id, false);
 		}).then(function (versions) {
 			var v = pickModrinthVersion(versions);
 			if (!v) { throw new Error("No Fabric file for this project"); }
 			var file = modrinthFile(v);
 			if (!file || !file.url) { throw new Error("No downloadable file"); }
+			taskDetail(task, file.filename || "");
+			axoLog("Downloading " + title + " (" + (file.filename || v.name || v.id) + ")...");
 			return fetch(file.url, { headers: { Accept: "application/java-archive" } }).then(function (r) {
 				if (!r.ok) { throw new Error("Download HTTP " + r.status); }
 				return r.arrayBuffer();
 			}).then(function (buf) {
-				return installModBytes(file.filename || ((project.slug || id) + ".jar"), new Uint8Array(buf));
+				var bytes = new Uint8Array(buf);
+				var fname = file.filename || ((project.slug || id) + ".jar");
+				return installModBytes(fname, bytes).then(function (name) {
+					var pid = String(project.project_id || project.id || id || (v.project_id || ""));
+					markInstalled(pid, name);
+					report.installed.push({ title: title, file: name, main: true });
+					taskFinish(task, true, "Installed " + name);
+					axoLog("Installed " + title + " (" + name + ")");
+					var visited = {};
+					visited[pid] = true;
+					// Load the freshly saved jar so the meta cache is fresh.
+					return jarDependencyKeys(bytes).then(function (keys) {
+						return resolveDependencies(v, visited, 0, report).then(function () {
+							var needsApi = keys.indexOf("fabric-api") >= 0;
+							var deps = Array.isArray(v.dependencies) ? v.dependencies : [];
+							for (var i = 0; i < deps.length; i++) {
+								if (deps[i] && String(deps[i].project_id || "") === FABRIC_API_ID) { needsApi = true; }
+							}
+							if (needsApi) { return ensureFabricApi(visited, report); }
+						});
+					});
+				});
 			});
+		}).then(function () {
+			report.notes = summarizeReport(report, "mod");
+			axoState.lastResult = { kind: "mod", title: title, report: report };
+			updateAxoProgress();
+			return loadMods(true).then(function () { return report; });
+		}).catch(function (e) {
+			taskFinish(task, false, String(e && e.message ? e.message : e));
+			throw e;
+		});
+	}
+
+	/* ---------- install: Modrinth modpacks (.mrpack) ---------- */
+	function mrpackSafePath(path) {
+		var p = String(path || "").replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
+		if (!p || p.indexOf("\u0000") >= 0) { return ""; }
+		var parts = p.split("/");
+		for (var i = 0; i < parts.length; i++) {
+			if (!parts[i] || parts[i] === "." || parts[i] === "..") { return ""; }
+		}
+		return p;
+	}
+	function mrpackDestKey(path) {
+		var p = mrpackSafePath(path);
+		if (!p) { return null; }
+		if (/^mods\//i.test(p)) {
+			var modName = sanitizeModName(p.slice(5).split("/").pop());
+			return "/config/mods/" + modName;
+		}
+		if (/^resourcepacks\//i.test(p)) {
+			var rp = p.slice("resourcepacks/".length).replace(/[\\\/]/g, "_").replace(/[\u0000-\u001f]/g, "");
+			if (!/\.zip$/i.test(rp)) { rp += ".zip"; }
+			return "/resourcepacks/" + rp;
+		}
+		if (/^shaderpacks\//i.test(p)) {
+			var sp = p.slice("shaderpacks/".length).replace(/[\\\/]/g, "_").replace(/[\u0000-\u001f]/g, "");
+			return "/shaderpacks/" + sp;
+		}
+		if (/^config\//i.test(p)) { return "/" + p; }
+		return "/config/" + p;
+	}
+	function overrideDestKey(rel) {
+		var p = mrpackSafePath(rel);
+		if (!p) { return null; }
+		if (/^config\//i.test(p)) { return "/" + p; }
+		if (/^resourcepacks\//i.test(p)) { return "/resourcepacks/" + p.slice("resourcepacks/".length).replace(/[\\\/]/g, "_"); }
+		if (/^shaderpacks\//i.test(p)) { return "/shaderpacks/" + p.slice("shaderpacks/".length).replace(/[\\\/]/g, "_"); }
+		if (/^mods\//i.test(p)) { return "/config/mods/" + sanitizeModName(p.slice(5).split("/").pop()); }
+		return "/config/" + p;
+	}
+	function installMrpackBytes(bytes, meta) {
+		meta = meta || {};
+		var report = { installed: [], skipped: [], skippedInstalled: [], failed: [], notes: [], kind: "modpack" };
+		var old = modpackInstalled(meta.projectId, meta.slug);
+		var start = old ? removeModpack(old).catch(function () { return false; }) : Promise.resolve(false);
+		return start.then(function () {
+			return zipEntry(bytes, "modrinth.index.json");
+		}).then(function (raw) {
+			if (!raw) { throw new Error("Not a Modrinth modpack: modrinth.index.json is missing"); }
+			var index = null;
+			try { index = JSON.parse(utf8Decode(raw)); } catch (e) { throw new Error("Invalid modrinth.index.json: " + e.message); }
+			if (!index || !Array.isArray(index.files)) { throw new Error("Invalid modrinth.index.json: no files list"); }
+			var deps = index.dependencies || {};
+			if (deps.minecraft && String(deps.minecraft) !== MC_VERSION) {
+				report.targetWarning = "This pack targets Minecraft " + deps.minecraft + " but this launcher runs " + MC_VERSION + ". Files were installed, but the pack may not work correctly.";
+			}
+			if (deps["quilt-loader"] && !deps["fabric-loader"]) {
+				report.targetWarning = (report.targetWarning ? report.targetWarning + " " : "") + "This pack is built for Quilt; Fabric may not run all of its mods.";
+			}
+			var entries = zipEntries(bytes);
+			var filesRecord = [], modsInstalled = [], overrides = 0;
+			var chain = Promise.resolve();
+			index.files.forEach(function (f) {
+				chain = chain.then(function () {
+					var path = mrpackSafePath(f && f.path);
+					if (!path) { report.failed.push("unsafe path in pack index"); return null; }
+					var env = (f && f.env) || {};
+					if (String(env.client || "").toLowerCase() === "unsupported" || String(env.server || "").toLowerCase() === "required" && String(env.client || "").toLowerCase() === "unsupported") {
+						report.skipped.push(path + " (client unsupported)");
+						return null;
+					}
+					var url = f.downloads && f.downloads[0];
+					if (!url) { report.failed.push(path + " (no download url)"); return null; }
+					var destKey = mrpackDestKey(path);
+					if (!destKey) { report.failed.push(path + " (unsafe path)"); return null; }
+					axoLog("Downloading pack file " + path + "...");
+					if (meta.task) { taskDetail(meta.task, path); }
+					return fetch(url, { headers: { Accept: "application/octet-stream" } }).then(function (r) {
+						if (!r.ok) { throw new Error("Download HTTP " + r.status); }
+						return r.arrayBuffer();
+					}).then(function (buf) {
+						var data = new Uint8Array(buf);
+						var wantSha = f.hashes && f.hashes.sha1 ? String(f.hashes.sha1).toLowerCase() : "";
+						return (wantSha ? sha1Hex(data).then(function (got) {
+							if (got !== wantSha) { throw new Error("sha1 mismatch"); }
+						}) : Promise.resolve()).then(function () {
+							if (/^\/config\/mods\//.test(destKey)) {
+								var modName = destKey.slice("/config/mods/".length);
+								return installModBytes(modName, data).then(function (name) {
+									modsInstalled.push(name);
+									filesRecord.push({ key: "/config/mods/" + name, path: path });
+									report.installed.push({ title: path, file: name });
+									axoLog("Installed mod " + name + " from pack");
+								});
+							}
+							return putFileBytes(destKey, data).then(function () {
+								filesRecord.push({ key: destKey, path: path });
+								report.installed.push({ title: path, file: destKey });
+							});
+						});
+					}).catch(function (e) {
+						report.failed.push(path + ": " + String(e && e.message ? e.message : e));
+					});
+				});
+			});
+			// Overrides go into /config so the file manager can see them.
+			entries.forEach(function (entry) {
+				var name = entry.name;
+				if (/\/$/.test(name)) { return; }
+				var rel = "";
+				if (name.indexOf("overrides/") === 0) { rel = name.slice("overrides/".length); }
+				else if (name.indexOf("client-overrides/") === 0) { rel = name.slice("client-overrides/".length); }
+				else { return; }
+				chain = chain.then(function () {
+					var destKey = overrideDestKey(rel);
+					if (!destKey) { report.failed.push("override " + rel + " (unsafe path)"); return null; }
+					return zipRead(bytes, entry).then(function (data) {
+						if (!data) { report.failed.push("override " + rel + " (could not read)"); return null; }
+						if (/^\/config\/mods\//.test(destKey)) {
+							return installModBytes(destKey.slice("/config/mods/".length), data).then(function (nm) {
+								modsInstalled.push(nm);
+								filesRecord.push({ key: "/config/mods/" + nm, path: "override/" + rel });
+								overrides++;
+							});
+						}
+						return putFileBytes(destKey, data).then(function () {
+							filesRecord.push({ key: destKey, path: "override/" + rel });
+							overrides++;
+						});
+					});
+				});
+			});
+			return chain.then(function () {
+				if (!filesRecord.length && !modsInstalled.length) {
+					throw new Error("Pack install failed: " + (report.failed[0] || "no usable client files were found"));
+				}
+				var packName = String(index.name || meta.title || "Modpack");
+				var packVersion = String(index.versionId || meta.versionNumber || "");
+				report.mods = modsInstalled;
+				report.overrides = overrides;
+				report.packName = packName;
+				var notes = summarizeReport(report, "modpack");
+				var rec = {
+					id: uid(), projectId: meta.projectId || "", slug: meta.slug || "",
+					name: packName, packVersion: packVersion, versionId: meta.versionId || "",
+					installedAt: Date.now(), files: filesRecord, mods: modsInstalled,
+					notes: notes.slice()
+				};
+				var list = modpackList();
+				list.push(rec);
+				saveModpackList(list);
+				markJavaMods();
+				report.notes = notes;
+				report.pack = rec;
+				axoState.lastResult = { kind: "modpack", title: packName + (packVersion ? " " + packVersion : ""), report: report };
+				updateAxoProgress();
+				return report;
+			});
+		});
+	}
+	function installModpackProject(project, id) {
+		var title = project.title || project.slug || id;
+		var task = taskStart("Install modpack " + title);
+		axoLog("Finding a Modrinth modpack for " + title + " (" + MC_VERSION + " / Fabric)...");
+		return modrinthProjectVersions(id, true).then(function (versions) {
+			var v = pickModpackVersion(versions);
+			if (!v) { throw new Error("No " + MC_VERSION + " Fabric .mrpack found for this modpack"); }
+			var file = modpackFile(v);
+			if (!file || !file.url) { throw new Error("No downloadable .mrpack file"); }
+			taskDetail(task, file.filename || "");
+			axoLog("Downloading " + (file.filename || "modpack.mrpack") + "...");
+			return fetch(file.url, { headers: { Accept: "application/octet-stream" } }).then(function (r) {
+				if (!r.ok) { throw new Error("Download HTTP " + r.status); }
+				return r.arrayBuffer();
+			}).then(function (buf) {
+				return installMrpackBytes(new Uint8Array(buf), {
+					projectId: project.project_id || project.id || id, slug: project.slug || id, title: title,
+					versionId: v.id, versionNumber: v.version_number || "", task: task
+				});
+			});
+		}).then(function (report) {
+			var summary = (report.mods || []).length + " mods, " + (report.overrides || 0) + " overrides";
+			taskFinish(task, true, "Installed " + summary);
+			toast("Installed modpack " + (report.packName || title) + " (" + summary + "). Relaunch the game to load it.");
+			loadMods(true);
+			return report;
+		}).catch(function (e) {
+			var msg = String(e && e.message ? e.message : e);
+			taskFinish(task, false, msg);
+			throw e;
 		});
 	}
 
@@ -70,12 +734,7 @@
 		return /\.(json|json5|txt|toml|cfg|conf|properties|mcmeta|yml|yaml|ini|log|md|js|mjs|csv)$/i.test(path);
 	}
 	function renderFiles(el) {
-		el.appendChild(h("div", { class: "ax-page-head" }, [
-			h("div", null, [
-				h("h1", { text: "File Manager" }),
-				h("p", { text: "Edit mod configs, add mods and manage files kept in this browser (/config). Relaunch the game to apply changes." })
-			])
-		]));
+		el.appendChild(pageIntro("Edit mod configs, add mods and manage files kept in this browser (/config, /resourcepacks, /saves). Relaunch the game to apply changes."));
 		var upInput = h("input", { type: "file", style: "display:none", multiple: true });
 		var pathInput = h("input", { type: "text", value: "/config/", placeholder: "/config/", "aria-label": "Upload folder", style: "width:190px" });
 		upInput.addEventListener("change", function () {
@@ -99,19 +758,26 @@
 			p.then(function () {
 				toast("Uploaded " + n + " file" + (n === 1 ? "" : "s") + ". Relaunch the game to apply.");
 				filesState.editing = null;
-				renderPage("files");
+				modsState.loaded = false;
+				refreshHomeData();
+				renderPanel("files");
 			}).catch(function (e) { toast("Upload failed: " + (e && e.message ? e.message : e)); });
 			upInput.value = "";
 		});
 		var filterInput = h("input", { type: "search", placeholder: "Filter files...", value: filesState.filter, "aria-label": "Filter files" });
 		filterInput.addEventListener("input", function () { filesState.filter = filterInput.value; drawFilesTable(el); });
+		el.appendChild(h("div", { class: "ax-row-actions", style: "margin-bottom:10px" }, [
+			h("button", { type: "button", class: "btn", text: "/config", onclick: function () { filesState.filter = "/config/"; renderPanel("files"); } }),
+			h("button", { type: "button", class: "btn", text: "/resourcepacks", onclick: function () { filesState.filter = "/resourcepacks/"; renderPanel("files"); } }),
+			h("button", { type: "button", class: "btn", text: "/mods", onclick: function () { filesState.filter = "/config/mods/"; renderPanel("files"); } })
+		]));
 		el.appendChild(h("div", { class: "ax-browse-top", style: "margin-top:6px" }, [
-			h("div", { class: "ax-browse-search" }, [iconEl("search"), filterInput]),
+			h("div", { class: "ax-browse-search" }, [iconEl("search", 18), filterInput]),
 			pathInput,
-			h("button", { type: "button", class: "ax-btn ax-primary", onclick: function () { upInput.click(); } }, [iconEl("upload"), "Upload"]),
+			h("button", { type: "button", class: "btn primary", onclick: function () { upInput.click(); } }, [iconEl("upload", 16), "Upload"]),
 			upInput
 		]));
-		el.appendChild(h("div", { id: "ax-files-table-wrap" }, [h("div", { class: "ax-empty", text: "Loading files..." })]));
+		el.appendChild(h("div", { id: "ax-files-table-wrap" }, [emptyEl("Loading files...")]));
 		el.appendChild(h("div", { id: "ax-files-editor" }));
 		drawFilesTable(el);
 	}
@@ -126,13 +792,13 @@
 			for (var i = 0; i < list.length; i++) {
 				var k = list[i].key.replace(/^\u0001/, "");
 				if (/\u0001\d+$/.test(k)) { continue; }
-				if (!/^\/config\//.test(k) && !/^\/saves\/|^\/resourcepacks\/|^\/shaderpacks\//.test(k)) { continue; }
+				if (!/^\/config\//.test(k) && !/^\/saves\/|^\/resourcepacks\/|^\/shaderpacks\//.test(k) && !/^\/(options\.txt|servers\.dat)$/.test(k)) { continue; }
 				if (f && k.toLowerCase().indexOf(f) < 0) { continue; }
 				shown.push({ key: k, rawKey: list[i].key, size: list[i].size });
 			}
 			shown.sort(function (a, b) { return a.key < b.key ? -1 : 1; });
 			if (!shown.length) {
-				wrap.appendChild(h("div", { class: "ax-empty", text: "No files found under /config. Mods you add are stored in /config/mods." }));
+				wrap.appendChild(emptyEl("No files found under /config. Mods you add are stored in /config/mods."));
 				return;
 			}
 			var table = h("table", { class: "ax-file-table" }, [
@@ -142,10 +808,15 @@
 			shown.forEach(function (item) {
 				var actions = h("td", null, [h("div", { class: "ax-row-actions" })]);
 				if (isTextPath(item.key) && item.size < 2097152) {
-					var edit = h("button", { type: "button", class: "ax-btn", title: "Edit " + item.key, onclick: function () { openFileEditor(el, item); } }, [iconEl("file"), "Edit"]);
+					var edit = h("button", { type: "button", class: "btn", title: "Edit " + item.key, onclick: function () { openFileEditor(el, item); } }, [iconEl("file", 14), "Edit"]);
 					actions.firstChild.appendChild(edit);
 				}
-				var del = h("button", { type: "button", class: "ax-btn ax-danger", title: "Delete " + item.key, onclick: function () {
+				var dl = h("button", { type: "button", class: "btn", title: "Download " + item.key, onclick: function () {
+					downloadStoredFile(item.rawKey, item.key.split("/").pop()).catch(function (e) { toast("Download failed: " + (e && e.message ? e.message : e)); });
+				} }, [iconEl("download", 14)]);
+				actions.firstChild.appendChild(dl);
+				var del = h("button", { type: "button", class: "btn danger", title: "Delete " + item.key, onclick: function () {
+					if (!window.confirm("Delete " + item.key + "?")) { return; }
 					deleteKey(item.rawKey).then(function () {
 						if (filesState.editing === item.key) { filesState.editing = null; }
 						toast("Deleted " + item.key);
@@ -153,8 +824,9 @@
 						drawFilesTable(el);
 						var ed = el.querySelector("#ax-files-editor");
 						if (ed) { clear(ed); }
+						refreshHomeData();
 					}).catch(function (e) { toast("Delete failed: " + (e && e.message ? e.message : e)); });
-				} }, [iconEl("trash")]);
+				} }, [iconEl("trash", 14)]);
 				actions.firstChild.appendChild(del);
 				tbody.appendChild(h("tr", null, [
 					h("td", { class: "ax-path", text: item.key }),
@@ -166,7 +838,7 @@
 			wrap.appendChild(table);
 		}).catch(function (e) {
 			clear(wrap);
-			wrap.appendChild(h("div", { class: "ax-empty", text: "Could not list files: " + (e && e.message ? e.message : e) }));
+			wrap.appendChild(emptyEl("Could not list files: " + (e && e.message ? e.message : e)));
 		});
 	}
 	function openFileEditor(el, item) {
@@ -179,7 +851,7 @@
 			clear(host);
 			var area = h("textarea", { spellcheck: "false", "aria-label": "File content" });
 			area.value = text;
-			var save = h("button", { type: "button", class: "ax-btn ax-primary", onclick: function () {
+			var save = h("button", { type: "button", class: "btn primary", onclick: function () {
 				var encoded = utf8Encode(area.value);
 				putFileBytes(item.rawKey, encoded).then(function () {
 					toast("Saved " + item.key + ". Relaunch the game to apply.");
@@ -187,10 +859,11 @@
 					drawFilesTable(el);
 				}).catch(function (e) { toast("Save failed: " + (e && e.message ? e.message : e)); });
 			} }, ["Save"]);
-			var close = h("button", { type: "button", class: "ax-btn", onclick: function () { clear(host); } }, ["Close"]);
-			var del = h("button", { type: "button", class: "ax-btn ax-danger", onclick: function () {
+			var close = h("button", { type: "button", class: "btn", onclick: function () { clear(host); } }, ["Close"]);
+			var del = h("button", { type: "button", class: "btn danger", onclick: function () {
+				if (!window.confirm("Delete " + item.key + "?")) { return; }
 				deleteKey(item.rawKey).then(function () { clear(host); toast("Deleted " + item.key); modsState.loaded = false; drawFilesTable(el); });
-			} }, [iconEl("trash"), "Delete"]);
+			} }, [iconEl("trash", 14), "Delete"]);
 			host.appendChild(h("div", { class: "ax-editor" }, [
 				h("div", { class: "ax-editor-head" }, [
 					h("strong", { text: item.key }),
@@ -201,19 +874,14 @@
 			try { area.focus(); } catch (e) {}
 		}).catch(function (e) {
 			clear(host);
-			host.appendChild(h("div", { class: "ax-empty", text: "Could not open file: " + (e && e.message ? e.message : e) }));
+			host.appendChild(emptyEl("Could not open file: " + (e && e.message ? e.message : e)));
 		});
 	}
 
 	/* ---------- settings ---------- */
 	function renderSettings(el) {
 		var cur = loadSettings();
-		el.appendChild(h("div", { class: "ax-page-head" }, [
-			h("div", null, [
-				h("h1", { text: "Settings" }),
-				h("p", { text: "Launcher and game options for this browser. They apply the next time the game launches." })
-			])
-		]));
+		el.appendChild(pageIntro("Launcher and game options for this browser. They apply the next time the game launches."));
 		var scaleSel = h("select", { "aria-label": "Render scale" }, [
 			h("option", { value: "", text: "Auto (recommended)" }),
 			h("option", { value: "0.5", text: "0.5x" }),
@@ -266,54 +934,30 @@
 			cNoMods.el,
 			cTouch.el
 		]));
-		var saveBtn = h("button", { type: "button", class: "ax-btn ax-primary", onclick: function () {
-			saveSettings({
-				scale: scaleSel.value,
-				renderScale: rsSel.value,
-				forceWebgl: gfxSel.value === "webgl2",
-				noShaderWarm: cNoWarm.input.checked,
-				nomods: cNoMods.input.checked,
-				touch: cTouch.input.checked
-			});
-			toast("Settings saved. They apply the next time the game launches.");
-		} }, ["Save settings"]);
-		var resetBtn = h("button", { type: "button", class: "ax-btn", onclick: function () {
-			saveSettings(defaultSettings());
-			toast("Settings reset to defaults.");
-			renderPage("settings");
-		} }, ["Reset to defaults"]);
-		var launchBtn = h("button", { type: "button", class: "ax-btn", onclick: function () {
+		var saveBtn = h("button", { type: "button", class: "btn primary", onclick: function () {
 			saveSettings({
 				scale: scaleSel.value, renderScale: rsSel.value, forceWebgl: gfxSel.value === "webgl2",
 				noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked, touch: cTouch.input.checked
 			});
-			launchGame();
-		} }, [iconEl("play"), "Save and launch"]);
+			toast("Settings saved. They apply the next time the game launches.");
+		} }, ["Save settings"]);
+		var resetBtn = h("button", { type: "button", class: "btn", onclick: function () {
+			saveSettings(defaultSettings());
+			toast("Settings reset to defaults.");
+			renderPanel("settings");
+		} }, ["Reset to defaults"]);
+		var launchBtn = h("button", { type: "button", class: "btn", onclick: function () {
+			saveSettings({
+				scale: scaleSel.value, renderScale: rsSel.value, forceWebgl: gfxSel.value === "webgl2",
+				noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked, touch: cTouch.input.checked
+			});
+			launchGame({});
+		} }, [iconEl("play", 16), "Save and launch"]);
 		el.appendChild(h("div", { class: "ax-actions" }, [saveBtn, launchBtn, resetBtn]));
-		el.appendChild(h("p", { class: "ax-note", style: "margin-top:16px", text: "Launcher version: Axolotl Client " + MC_VERSION + " · Fabric " + FABRIC_VERSION + ". Launches counted in this browser: " + getLaunches() + "." }));
-	}
-
-	/* ---------- simple pages ---------- */
-	function renderSimple(el, title, itemTitle, description, icon) {
-		el.appendChild(h("div", { class: "ax-page-head" }, [
-			h("div", null, [h("h1", { text: title }), h("p", { text: description })])
-		]));
-		el.appendChild(h("div", { class: "ax-grid", style: "grid-template-columns: repeat(2, minmax(0, 1fr))" }, [
-			h("div", { class: "ax-card" }, [
-				h("div", { class: "ax-card-head" }, [iconEl(icon), h("h3", { text: itemTitle })]),
-				h("p", { text: description }),
-				h("button", { type: "button", class: "ax-link", onclick: function () { launchGame(); }, text: "LAUNCH GAME" })
-			]),
-			h("div", { class: "ax-card" }, [
-				h("div", { class: "ax-card-head" }, [iconEl("folder"), h("h3", { text: "Files" })]),
-				h("p", { text: "Browse and edit files under /config with the file manager." }),
-				h("button", { type: "button", class: "ax-link", onclick: function () { go("files"); }, text: "OPEN FILE MANAGER" })
-			])
-		]));
+		el.appendChild(h("p", { class: "ax-note", style: "margin-top:16px;display:block", text: "Launcher version: Axolotl Client " + MC_VERSION + " \u00b7 Fabric " + FABRIC_VERSION + ". Launches counted for this profile: " + (curProfile().launches || 0) + "." }));
 	}
 
 	/* ---------- start ---------- */
-	buildShell();
 	buildGameStage();
-	renderPage("instance");
+	buildShell();
 })();

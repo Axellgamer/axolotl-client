@@ -1,5 +1,7 @@
-// Axolotl Client launcher: instance page, mod manager, Axolothrinth (Modrinth), file manager and settings.
+// Axolotl Client launcher v4 (build-30): Modrinth-style home, rail, panels, profiles, mods,
+// resource packs, saves, multiplayer, screenshots, account, tasks, help and settings.
 // The launcher is the page itself; the game runs in an iframe of this same HTML with ?game=1.
+// AXOLOTL_LAUNCHER_V4
 (function () {
 	"use strict";
 	var doc = document;
@@ -21,8 +23,29 @@
 	var LS_SETTINGS = "axolotl.launcher.settings";
 	var LS_LAUNCHES = "axolotl.launcher.launches";
 	var LS_LAST = "axolotl.launcher.lastPlayed";
+	var LS_PROFILES = "axolotl.launcher.profiles";
+	var LS_CURRENT = "axolotl.launcher.profile.current";
+	var LS_USER = "axolotl.launcher.username";
+	var LS_AVATAR = "axolotl.launcher.avatar";
+	var LS_SHOT = "axolotl.launcher.homeshot";
+	var LS_MODRINTH = "axolotl.launcher.modrinth.installed";
+	var LS_MODPACKS = "axolotl.launcher.modpacks";
+	var PACK_MODE_KEY = "axolotl.packs.mode";
+	var PACK_2D = "AxolochiSMP-ResourcePack-v13-Fixed.zip";
+	var PACK_3D = "AxolochiSMP-ResourcePack-v15-3D-Weapons.zip";
+	var BUNDLED_PACKS = [PACK_2D, PACK_3D];
+	var SERVER_NAME = "AXOLOCHI-SMP";
+	var SERVER_ADDR = "pl2.plugged.host37808";
 	var DB_NAME = "minecraft_web263";
 	var STORE = "files";
+	// Art from branding/ (copied to the site root and embedded in the offline HTML).
+	var ART = {
+		avatar: "icon.png",
+		bg: "launcher-bg.jpg",
+		camp: "shots-card.jpg",
+		banner: "server-banner.png",
+		logo: "title-logo.png"
+	};
 
 	/* ---------- tiny DOM helpers ---------- */
 	function h(tag, attrs, children) {
@@ -34,6 +57,8 @@
 				if (v === null || v === undefined || v === false) { continue; }
 				if (k === "class") { e.className = v; }
 				else if (k === "text") { e.textContent = v; }
+				else if (k === "html") { e.innerHTML = v; }
+				else if (k === "style") { e.setAttribute("style", v); }
 				else if (k.slice(0, 2) === "on" && typeof v === "function") { e.addEventListener(k.slice(2).toLowerCase(), v); }
 				else { e.setAttribute(k, v === true ? "" : v); }
 			}
@@ -48,68 +73,99 @@
 		return e;
 	}
 	function clear(node) {
-		while (node.firstChild) { node.removeChild(node.firstChild); }
+		while (node && node.firstChild) { node.removeChild(node.firstChild); }
 		return node;
 	}
-	function iconEl(name) {
-		var markup = ICONS[name];
-		if (!markup) { return doc.createElement("span"); }
-		try {
-			var xml = markup.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
-			var parsed = new window.DOMParser().parseFromString(xml, "image/svg+xml");
-			var node = doc.importNode(parsed.documentElement, true);
-			if (node.nodeName.toLowerCase() === "svg") { return node; }
-			return doc.createElement("span");
-		} catch (e) { return doc.createElement("span"); }
+	function esc(s) {
+		return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; });
 	}
+	function lsGet(key) {
+		try { return window.localStorage.getItem(key) || ""; } catch (e) { return ""; }
+	}
+	function lsSet(key, value) {
+		try { window.localStorage.setItem(key, String(value)); return true; } catch (e) { return false; }
+	}
+	function readJson(key, fallback) {
+		try { var raw = lsGet(key); if (!raw) { return fallback; } return JSON.parse(raw); } catch (e) { return fallback; }
+	}
+	function writeJson(key, value) {
+		try { return lsSet(key, JSON.stringify(value)); } catch (e) { return false; }
+	}
+	function emit(name, detail) {
+		try { window.dispatchEvent(new CustomEvent("launcher:" + name, { detail: detail })); } catch (e) {}
+	}
+	function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
-	/* ---------- icons (static markup, no user data) ---------- */
-	var ICONS = {
-		play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
-		refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>',
-		mods: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 3h4a1 1 0 0 1 1 1v2h3a1 1 0 0 1 1 1v3h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-2v3a1 1 0 0 1-1 1h-3v-2a1 1 0 0 1 1-1 1 1 0 1 0 0-2 1 1 0 0 1-1-1V3zM3 7h3v10H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/></svg>',
-		globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
-		folder: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6z"/></svg>',
-		image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5" fill="currentColor" stroke="none"/><path d="M4 18l5-5 3 3 3-4 5 6"/></svg>',
-		map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
-		users: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5H3zM15 20c0-2 1.4-3.6 3.3-3.9 1.8.2 2.7 1.2 2.7 2.4V20h-6z"/></svg>',
-		layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5M3 17l9 5 9-5"/></svg>',
-		gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/></svg>',
-		search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
-		clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
-		box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>',
-		cube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>',
-		launch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M9 10h6v4H9z"/></svg>',
-		bolt: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>',
-		download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg>',
-		trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
-		file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>',
-		back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
-		upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V8M7 12l5-5 5 5M4 4h16"/></svg>'
+	/* ---------- icons ---------- */
+	var I = {
+		files: "M2 4h7l2 2h11v14H2zm2 4v10h16V8zm5 3h2a1.5 1.5 0 013 0h2v2a1.5 1.5 0 000 3v1H9z",
+		music: "M9 3h11v13.5a3.5 3.5 0 11-2-3.2V7h-7v11.5a3.5 3.5 0 11-2-3.2z",
+		shirt: "M8 3 2 7l3 5 2-1v10h10V11l2 1 3-5-6-4c-1 3-7 3-8 0z",
+		store: "M4 4h16v2H4zM3 7h18l1 5h-2v8h-2v-8h-4v8H4v-8H2zm3 5v5h6v-5z",
+		plus: "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z",
+		net: "M9 2h6v6h-2v3h6v5h2v6h-6v-6h2v-3H7v3h2v6H3v-6h2v-5h6V8H9z",
+		gal: "M2 6h2v14h14v2H2zM6 2h16v16H6zm2 12h12l-4-5-3 4-2-2z",
+		news: "M2 4h20v16H2zm2 2v12h16V6zm2 2h6v5H6zm8 0h4v2h-4zm0 3h4v2h-4zm-8 4h12v1H6z",
+		gear: "M10 2h4l.5 3 2 1 2.8-1.7 2 3.4-2.3 2v2.6l2.3 2-2 3.4-2.8-1.7-2 1-.5 3h-4l-.5-3-2-1-2.8 1.7-2-3.4 2.3-2v-2.6l-2.3-2 2-3.4L7.5 6l2-1zm2 6.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z",
+		puzzle: "M9 4a2.5 2.5 0 015 0v2h5v5h-2a2.5 2.5 0 000 5h2v5h-5v-2a2.5 2.5 0 00-5 0v2H4v-5h2a2.5 2.5 0 000-5H4V6h5z",
+		palette: "M12 2a10 10 0 100 20c3 0 1-3 2-4s8 1 8-6c0-6-5-10-10-10zM6.5 13a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z",
+		map: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zm6 0v12l6 2V7z",
+		photo: "M3 3h18v18H3zm2 14h14l-4.5-6-3.5 4.5-2.5-3z",
+		multi: "M3 3h8v7H8v3h5v3h-2v-1H6v-5H3zm2 2v3h4V5zm8 9h8v7h-8zm2 2v3h4v-3z",
+		shader: "M3 3h18v18H3zm2 2v11L16 5zm3 14h11V8z",
+		share: "M18 2a3 3 0 11-2.2 5L9 11v2l6.8 4a3 3 0 11-1 1.8L8 15a3 3 0 110-6l7-4a3 3 0 013-3z",
+		tune: "M3 5h9V3h2v6h-2V7H3zm13 0h5v2h-5zM3 11h4V9h2v6H7v-2H3zm8 0h10v2H11zM3 17h10v-2h2v6h-2v-2H3zm14 0h4v2h-4z",
+		anvil: "M7 6h15v3c-3 0-5 2-5 4v2l3 2v2H8v-2l3-2v-3C6 12 3 9 2 7h5z",
+		count: "M2 4h20v16H2zm2 2v12h16V6zm3 2h2v8H7v-4H6zm7 0h2v5h1v1h-1v2h-2v-2h-3zm0 3-1 2h1z",
+		hist: "M13 3a9 9 0 11-8.5 12h2.2A7 7 0 106 9l3 3H2V5l2.5 2.5A9 9 0 0113 3zm-1 5h2v4l3 2-1 1.5-4-2.5z",
+		play: "M8 5l12 7-12 7z",
+		down: "M7 9h10l-5 6z",
+		task: "M5 3h4a3 3 0 016 0h4v18H5zm2 2v14h10V5zm2 4h6v2H9zm0 4h6v2H9z",
+		search: "M10 3a7 7 0 015.6 11.2l5.4 5.4-1.4 1.4-5.4-5.4A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z",
+		help: "M3 3h18v18H3zm9 3c-2 0-3.5 1.3-3.5 3.2h2C10.5 7.5 13.5 7.5 13.5 9.3c0 1.5-2.5 1.7-2.5 4.2h2c0-2 2.5-2 2.5-4.3C15.5 7.3 14 6 12 6zm-1 9v2h2v-2z",
+		swap: "M15 3l5 5-5 5V9H5V7h10zM9 11v4h10v2H9v4l-5-5z",
+		download: "M11 3h2v9l3-3 1.4 1.4L12 16 6.6 10.4 8 9l3 3zM4 19h16v2H4z",
+		trash: "M4 7h16v2H4zm5-3h6v2H9zM6 9h12l-1 12H7z",
+		file: "M6 3h8l4 4v14H6zm8 0v4h4z",
+		upload: "M11 8h2v9h-2zM7.4 12 12 7.4 16.6 12 15.2 13.4 13 11.2V17h-2v-5.8l-2.2 2.2zM4 4h16v2H4z",
+		back: "M15.4 4.6 8 12l7.4 7.4L16.8 18l-6-6 6-6z",
+		globe: "M12 2a10 10 0 100 20 10 10 0 000-20zm0 2c1.7 1.5 2.7 4.4 2.9 7H9.1C9.3 8.4 10.3 5.5 12 4zM4.3 11h2.8c.1-2.3.8-4.4 1.8-5.9A8 8 0 004.3 11zm0 2A8 8 0 008.9 18.9C7.9 17.4 7.2 15.3 7.1 13zm2.8 0h9.8c-.2 2.6-1.2 5.5-2.9 7-1.7-1.5-2.7-4.4-2.9-7h-4zm0-2h9.8c-.2-2.6-1.2-5.5-2.9-7-1.7 1.5-2.7 4.4-2.9 7zm5.1 9.9A8 8 0 0019.7 13h-2.8c-.1 2.3-.8 4.4-1.8 5.9zM16.9 11h2.8A8 8 0 0015.1 5.1c1 1.5 1.7 3.6 1.8 5.9z",
+		refresh: "M12 4a8 8 0 105.7 2.3L20 4v6h-6l2.1-2.1A6 6 0 1018 12h2a8 8 0 10-8-8z",
+		copy: "M8 3h11v14H8zm2 2v10h7V5zM5 7h2v12h9v2H5z"
 	};
+	function iconHtml(name, size) {
+		var d = I[name] || I.puzzle;
+		var s = size || 24;
+		return '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:' + s + 'px;height:' + s + 'px;display:block;fill:currentColor"><path fill-rule="evenodd" d="' + d + '"/></svg>';
+	}
+	function iconEl(name, size) {
+		var wrap = doc.createElement("span");
+		wrap.style.display = "inline-flex";
+		wrap.style.alignItems = "center";
+		wrap.style.justifyContent = "center";
+		wrap.innerHTML = iconHtml(name, size);
+		return wrap.firstChild;
+	}
 
 	/* ---------- settings + counters ---------- */
 	function defaultSettings() { return { scale: "", renderScale: "", forceWebgl: false, noShaderWarm: false, nomods: false, touch: false }; }
 	function loadSettings() {
 		var out = defaultSettings();
-		try {
-			var raw = window.localStorage.getItem(LS_SETTINGS);
-			if (raw) {
-				var obj = JSON.parse(raw);
-				for (var k in out) { if (Object.prototype.hasOwnProperty.call(out, k) && Object.prototype.hasOwnProperty.call(obj, k)) { out[k] = obj[k]; } }
-			}
-		} catch (e) {}
+		var obj = readJson(LS_SETTINGS, null);
+		if (obj && typeof obj === "object") {
+			for (var k in out) { if (Object.prototype.hasOwnProperty.call(out, k) && Object.prototype.hasOwnProperty.call(obj, k)) { out[k] = obj[k]; } }
+		}
 		return out;
 	}
 	function saveSettings(next) {
 		settings = next;
-		try { window.localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); } catch (e) {}
+		lsSet(LS_SETTINGS, JSON.stringify(settings));
 	}
 	function getLaunches() {
-		try { var n = parseInt(window.localStorage.getItem(LS_LAUNCHES) || "0", 10); return isFinite(n) && n > 0 ? n : 0; } catch (e) { return 0; }
+		try { var n = parseInt(lsGet(LS_LAUNCHES) || "0", 10); return isFinite(n) && n > 0 ? n : 0; } catch (e) { return 0; }
 	}
 	function getLastPlayed() {
-		try { var t = parseInt(window.localStorage.getItem(LS_LAST) || "0", 10); return isFinite(t) && t > 0 ? t : 0; } catch (e) { return 0; }
+		try { var t = parseInt(lsGet(LS_LAST) || "0", 10); return isFinite(t) && t > 0 ? t : 0; } catch (e) { return 0; }
 	}
 	function timeAgo(ts) {
 		if (!ts) { return "Never"; }
@@ -154,7 +210,37 @@
 		toastEl.textContent = msg;
 		toastEl.classList.add("ax-show");
 		if (toastTimer) { clearTimeout(toastTimer); }
-		toastTimer = setTimeout(function () { toastEl.classList.remove("ax-show"); }, ms || 3200);
+		toastTimer = setTimeout(function () { toastEl.classList.remove("ax-show"); }, ms || 3600);
+	}
+
+	/* ---------- tasks (downloads, installs, removals) ---------- */
+	var tasksState = [];
+	var taskSeq = 0;
+	function taskStart(label) {
+		var t = { id: ++taskSeq, label: String(label || "Task"), status: "running", started: Date.now(), detail: "" };
+		tasksState.push(t);
+		while (tasksState.length > 40) { tasksState.shift(); }
+		refreshTaskViews();
+		return t;
+	}
+	function taskDetail(task, detail) {
+		if (!task) { return; }
+		task.detail = String(detail || "");
+		refreshTaskViews();
+	}
+	function taskFinish(task, ok, detail) {
+		if (!task) { return; }
+		task.status = ok ? "done" : "failed";
+		if (detail) { task.detail = String(detail); }
+		task.ended = Date.now();
+		refreshTaskViews();
+	}
+	function refreshTaskViews() {
+		var running = 0;
+		for (var i = 0; i < tasksState.length; i++) { if (tasksState[i].status === "running") { running++; } }
+		var badges = doc.querySelectorAll("[data-ax-task-count]");
+		for (var j = 0; j < badges.length; j++) { badges[j].textContent = running ? running + " running" : "No Running Tasks"; }
+		if (page === "tasks") { renderPanel("tasks"); }
 	}
 
 	/* ---------- IndexedDB files (same store the game reads) ---------- */
@@ -177,11 +263,10 @@
 	function listFiles() {
 		return openDb().then(function (db) {
 			return new Promise(function (resolve, reject) {
-				var out = [], tx, os, cur;
+				var out = [], tx, cur;
 				try {
 					tx = db.transaction(STORE, "readonly");
-					os = tx.objectStore(STORE);
-					cur = os.openCursor();
+					cur = tx.objectStore(STORE).openCursor();
 				} catch (e) { reject(e); return; }
 				cur.onsuccess = function () {
 					var c = cur.result;
@@ -208,7 +293,14 @@
 			});
 		});
 	}
+	function getFileEither(key) {
+		return getFileBytes(key).then(function (b) {
+			if (b) { return b; }
+			return getFileBytes("\u0001" + key);
+		}).catch(function () { return null; });
+	}
 	function putFileBytes(key, bytes) {
+		bytes = toBytes(bytes);
 		var ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 		return openDb().then(function (db) {
 			return new Promise(function (resolve, reject) {
@@ -240,51 +332,80 @@
 			});
 		});
 	}
+	function deleteAllWithPrefix(prefix) {
+		var variants = [prefix, "\u0001" + prefix];
+		return listFiles().then(function (list) {
+			var keys = [];
+			for (var i = 0; i < list.length; i++) {
+				var k = list[i].key;
+				var bare = k.charAt(0) === "\u0001" ? k.slice(1) : k;
+				for (var j = 0; j < variants.length; j++) {
+					if (bare.indexOf(prefix) === 0) { keys.push(k); break; }
+				}
+			}
+			return deleteKeys(keys);
+		});
+	}
 
-	/* ---------- zip + jar metadata ---------- */
-	function zipEntry(bytes, wantedName) {
+	/* ---------- zip reader (mods, packs, .mrpack) ---------- */
+	function zipEntries(bytes) {
+		try {
+			bytes = toBytes(bytes);
+			var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+			var eocd = -1, i, min = Math.max(0, bytes.length - 65558);
+			for (i = bytes.length - 22; i >= min; i--) {
+				if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+			}
+			if (eocd < 0) { return []; }
+			var count = dv.getUint16(eocd + 10, true);
+			var p = dv.getUint32(eocd + 16, true);
+			var out = [];
+			for (var n = 0; n < count && p + 46 <= bytes.length; n++) {
+				if (dv.getUint32(p, true) !== 0x02014b50) { break; }
+				var flags = dv.getUint16(p + 8, true);
+				var method = dv.getUint16(p + 10, true);
+				var compSize = dv.getUint32(p + 20, true);
+				var nameLen = dv.getUint16(p + 28, true);
+				var extraLen = dv.getUint16(p + 30, true);
+				var commentLen = dv.getUint16(p + 32, true);
+				var localOff = dv.getUint32(p + 42, true);
+				var name = utf8Decode(bytes.subarray(p + 46, p + 46 + nameLen));
+				out.push({ name: name, method: method, compSize: compSize, localOff: localOff, flags: flags });
+				p += 46 + nameLen + extraLen + commentLen;
+			}
+			return out;
+		} catch (e) { return []; }
+	}
+	function zipRead(bytes, entry) {
 		return new Promise(function (resolve) {
 			try {
-				if (!(bytes instanceof Uint8Array)) { bytes = toBytes(bytes); }
+				bytes = toBytes(bytes);
 				var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-				var eocd = -1, i, min = Math.max(0, bytes.length - 65558);
-				for (i = bytes.length - 22; i >= min; i--) {
-					if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-				}
-				if (eocd < 0) { resolve(null); return; }
-				var count = dv.getUint16(eocd + 10, true);
-				var p = dv.getUint32(eocd + 16, true);
-				for (var n = 0; n < count && p + 46 <= bytes.length; n++) {
-					if (dv.getUint32(p, true) !== 0x02014b50) { break; }
-					var method = dv.getUint16(p + 10, true);
-					var compSize = dv.getUint32(p + 20, true);
-					var nameLen = dv.getUint16(p + 28, true);
-					var extraLen = dv.getUint16(p + 30, true);
-					var commentLen = dv.getUint16(p + 32, true);
-					var localOff = dv.getUint32(p + 42, true);
-					var name = utf8Decode(bytes.subarray(p + 46, p + 46 + nameLen));
-					if (name === wantedName) {
-						if (localOff + 30 > bytes.length) { resolve(null); return; }
-						var lnLen = dv.getUint16(localOff + 26, true);
-						var leLen = dv.getUint16(localOff + 28, true);
-						var start = localOff + 30 + lnLen + leLen;
-						var data = bytes.subarray(start, start + compSize);
-						if (method === 0) { resolve(data); return; }
-						if (method === 8 && typeof window.DecompressionStream === "function") {
-							var ds = new window.DecompressionStream("deflate-raw");
-							var w = ds.writable.getWriter();
-							w.write(data).catch(function () {});
-							w.close().catch(function () {});
-							new Response(ds.readable).arrayBuffer().then(function (ab) { resolve(new Uint8Array(ab)); }, function () { resolve(null); });
-							return;
-						}
-						resolve(null); return;
-					}
-					p += 46 + nameLen + extraLen + commentLen;
+				var localOff = entry.localOff;
+				if (localOff + 30 > bytes.length) { resolve(null); return; }
+				var lnLen = dv.getUint16(localOff + 26, true);
+				var leLen = dv.getUint16(localOff + 28, true);
+				var start = localOff + 30 + lnLen + leLen;
+				var data = bytes.subarray(start, start + entry.compSize);
+				if (entry.method === 0) { resolve(data); return; }
+				if (entry.method === 8 && typeof window.DecompressionStream === "function") {
+					var ds = new window.DecompressionStream("deflate-raw");
+					var w = ds.writable.getWriter();
+					w.write(data).catch(function () {});
+					w.close().catch(function () {});
+					new Response(ds.readable).arrayBuffer().then(function (ab) { resolve(new Uint8Array(ab)); }, function () { resolve(null); });
+					return;
 				}
 				resolve(null);
 			} catch (e) { resolve(null); }
 		});
+	}
+	function zipEntry(bytes, wantedName) {
+		var entries = zipEntries(bytes);
+		for (var i = 0; i < entries.length; i++) {
+			if (entries[i].name === wantedName) { return zipRead(bytes, entries[i]); }
+		}
+		return Promise.resolve(null);
 	}
 	var metaCache = {};
 	function readJarMeta(name, bytes) {
@@ -300,3 +421,185 @@
 			if (meta.version) { out.version = String(meta.version); }
 			if (meta.description) { out.description = String(meta.description); }
 			if (meta.authors && meta.authors.length) {
+				var names = [];
+				for (var i = 0; i < meta.authors.length; i++) {
+					var a = meta.authors[i];
+					if (typeof a === "string") { names.push(a); }
+					else if (a && a.name) { names.push(String(a.name)); }
+				}
+				out.authors = names.join(", ");
+			}
+			var icon = meta.icon;
+			if (icon && typeof icon === "object") { icon = icon["1"] || icon["2"] || icon["128"] || icon["64"] || ""; }
+			if (icon && typeof icon === "string") {
+				return zipEntry(bytes, icon.replace(/^\//, "")).then(function (img) {
+					if (img && img.length && typeof Blob === "function" && typeof URL !== "undefined" && URL.createObjectURL) {
+						try { out.iconUrl = URL.createObjectURL(new Blob([img], { type: "image/png" })); } catch (e) {}
+					}
+					metaCache[name] = out;
+					return out;
+				});
+			}
+			metaCache[name] = out;
+			return out;
+		}, function () { return out; });
+	}
+
+	/* ---------- mods ---------- */
+	var modsState = { mods: [], loaded: false };
+	function modKeyRe(name) {
+		var e = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		return new RegExp("^(?:\\u0001)?/config/mods/" + e + "(?:\\u0001\\d+)?$");
+	}
+	function sanitizeModName(name) {
+		var n = String(name || "").replace(/[\\\/]/g, "_").replace(/[\u0000-\u001f]/g, "").trim();
+		if (!n) { n = "mod.jar"; }
+		if (!/\.(jar|mjs|js|zip)$/i.test(n)) { n += ".jar"; }
+		return n;
+	}
+	function markJavaMods() {
+		try { window.localStorage.setItem("minecraft.webmods.hasJavaMods", "1"); } catch (e) {}
+	}
+	function parseStateDisabled(text) {
+		var off = {};
+		if (!text) { return off; }
+		var lines = String(text).split(/\r?\n/);
+		for (var i = 0; i < lines.length; i++) {
+			var l = lines[i].trim();
+			if (l.indexOf("disabled=") === 0) { off[l.slice(9).trim()] = true; }
+		}
+		return off;
+	}
+	function serializeState(disabledMap) {
+		var out = [];
+		for (var k in disabledMap) {
+			if (Object.prototype.hasOwnProperty.call(disabledMap, k) && disabledMap[k]) { out.push("disabled=" + k); }
+		}
+		return out.join("\n") + (out.length ? "\n" : "");
+	}
+	function loadMods(force) {
+		if (modsState.loaded && !force) { return Promise.resolve(modsState); }
+		return listFiles().then(function (list) {
+			var map = {}, i, m, f;
+			for (i = 0; i < list.length; i++) {
+				f = list[i];
+				m = /^(?:\u0001)?\/config\/mods\/([^\/\u0001]+)$/.exec(f.key);
+				if (m && /\.(jar|mjs|js|zip)$/i.test(m[1])) {
+					if (!map[m[1]]) { map[m[1]] = { file: m[1], size: 0 }; }
+					if (f.size > map[m[1]].size) { map[m[1]].size = f.size; }
+				}
+			}
+			var names = Object.keys(map).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+			return getFileEither("/config/mods/state.txt").then(function (stateBytes) {
+				var disabled = parseStateDisabled(stateBytes ? utf8Decode(stateBytes) : "");
+				var mods = [];
+				var jobs = names.map(function (n) {
+					var rec = { file: n, size: map[n].size, enabled: !disabled[n], id: "", name: n.replace(/\.[^.]+$/, ""), version: "", description: "", authors: "", iconUrl: "" };
+					mods.push(rec);
+					return getFileEither("/config/mods/" + n).then(function (b) {
+						if (!b || !/\.(jar|zip)$/i.test(n)) { return null; }
+						return readJarMeta(n, b).then(function (meta) {
+							rec.id = meta.id; rec.name = meta.name || rec.name; rec.version = meta.version;
+							rec.description = meta.description; rec.authors = meta.authors; rec.iconUrl = meta.iconUrl;
+						});
+					}).catch(function () {});
+				});
+				return Promise.all(jobs).then(function () { return mods; });
+			});
+		}).then(function (mods) {
+			modsState = { mods: mods, loaded: true };
+			return modsState;
+		});
+	}
+	function deleteModKeys(name) {
+		var re = modKeyRe(name);
+		return listFiles().then(function (list) {
+			var keys = [];
+			for (var i = 0; i < list.length; i++) { if (re.test(list[i].key)) { keys.push(list[i].key); } }
+			return deleteKeys(keys);
+		});
+	}
+	function installModBytes(filename, bytes) {
+		var name = sanitizeModName(filename);
+		return deleteModKeys(name).then(function () {
+			return putFileBytes("/config/mods/" + name, bytes);
+		}).then(function () {
+			markJavaMods();
+			modsState.loaded = false;
+			return name;
+		});
+	}
+	function removeMod(name) {
+		return deleteModKeys(name).then(function () {
+			modsState.loaded = false;
+			unmarkInstalledByFile(name);
+			return loadMods(true);
+		});
+	}
+	function setModEnabled(name, enabled) {
+		return Promise.all([
+			getFileBytes("/config/mods/state.txt").catch(function () { return null; }),
+			getFileBytes("\u0001/config/mods/state.txt").catch(function () { return null; })
+		]).then(function (res) {
+			var key = "/config/mods/state.txt";
+			var bytes = res[0] || res[1];
+			if (!res[0] && res[1]) { key = "\u0001/config/mods/state.txt"; }
+			var disabled = parseStateDisabled(bytes ? utf8Decode(bytes) : "");
+			if (enabled) { delete disabled[name]; } else { disabled[name] = true; }
+			var text = serializeState(disabled);
+			return putFileBytes(key, utf8Encode(text)).then(function () {
+				modsState.loaded = false;
+				return loadMods(true);
+			});
+		});
+	}
+	function toggleModFile(name) {
+		return loadMods(false).then(function (st) {
+			var mod = null;
+			for (var i = 0; i < st.mods.length; i++) { if (st.mods[i].file === name) { mod = st.mods[i]; break; } }
+			if (!mod) { throw new Error("Mod not found"); }
+			var next = !mod.enabled;
+			return setModEnabled(name, next).then(function () {
+				return loadMods(true).then(function (st2) {
+					var updated = null;
+					for (var j = 0; j < st2.mods.length; j++) { if (st2.mods[j].file === name) { updated = st2.mods[j]; break; } }
+					if (updated) { emit("toggle", { mod: updated, profile: curProfile() }); }
+					return next;
+				});
+			});
+		});
+	}
+	function isJarFile(file) { return /\.(jar|zip)$/i.test(file.name || ""); }
+	function addModsFromFiles(files) {
+		var arr = [], p = Promise.resolve();
+		for (var i = 0; i < files.length; i++) { if (isJarFile(files[i])) { arr.push(files[i]); } }
+		if (!arr.length) { toast("Choose a Fabric .jar mod file."); return Promise.resolve(0); }
+		var profile = curProfile();
+		arr.forEach(function (file) {
+			p = p.then(function () {
+				return file.arrayBuffer().then(function (buf) {
+					return installModBytes(file.name, new Uint8Array(buf)).then(function (name) {
+						emit("import", { file: file, profile: profile });
+						return name;
+					});
+				});
+			});
+		});
+		return p.then(function () {
+			toast("Added " + arr.length + (arr.length === 1 ? " mod. Relaunch the game to load it." : " mods. Relaunch the game to load them."));
+			return arr.length;
+		}).catch(function (e) { toast("Could not add mod: " + (e && e.message ? e.message : e)); return 0; });
+	}
+	// Give the launcher a file download for a stored mod (or any stored file).
+	function downloadStoredFile(key, filename) {
+		return getFileEither(key).then(function (bytes) {
+			if (!bytes || !bytes.length) { throw new Error("File not found in browser storage"); }
+			var blob = new Blob([bytes], { type: "application/octet-stream" });
+			var url = URL.createObjectURL(blob);
+			var a = doc.createElement("a");
+			a.href = url; a.download = filename || key.split("/").pop() || "file";
+			doc.body.appendChild(a); a.click(); doc.body.removeChild(a);
+			setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 2000);
+			return true;
+		});
+	}

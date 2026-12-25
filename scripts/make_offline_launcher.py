@@ -3,16 +3,22 @@
 
 This is a thin wrapper around scripts/make_offline.py. It adds the launcher
 markup, CSS and script (read from the staged index.html that
-apply_stage_brand.py already prepared), and it boots the game only inside the
-?game=1 frame. The launcher page itself stays idle until the player presses
-LAUNCH. All make_offline.py checks and options stay unchanged.
+apply_stage_brand.py already prepared), embeds the launcher art and the bundled
+AXOLOTCHISMP resource pack zips as data URIs so the single file also works
+offline, and boots the game only inside the ?game=1 frame. The launcher page
+itself stays idle until the player presses LAUNCH. All make_offline.py checks
+and options stay unchanged.
 
     python scripts/make_offline_launcher.py --web site --formats html \\
         --variants sound --profile fast --out dist/axolotl-client.html
 """
+import base64
+import json
+import mimetypes
 import os
 import re
 import sys
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -22,6 +28,11 @@ import make_offline as mo  # noqa: E402
 
 MODE_FLAG = ('<script>window.__axolotlLauncherMode = '
              '!/[?&]game=1(?:[&#]|$)/.test(location.search || "");</script>')
+
+LAUNCHER_ART = (
+    "icon.png", "launcher-bg.jpg", "shots-card.jpg", "server-banner.png",
+    "boot-bg.png", "title-logo.png",
+)
 
 _launcher = {"css": None, "js": None, "logo": None}
 _orig_page_parts = mo.page_parts
@@ -53,12 +64,53 @@ def _collect_launcher(site):
     return sm.group(1), jm.group(1)
 
 
+def _data_uri(path):
+    raw = Path(path).read_bytes()
+    mime = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+    return "data:%s;base64,%s" % (mime, base64.b64encode(raw).decode("ascii"))
+
+
+def _embed_art(source, site):
+    """Replace launcher asset file names with data URIs from the staged site."""
+    if not source:
+        return source
+    for name in LAUNCHER_ART:
+        path = os.path.join(site, name)
+        if not os.path.isfile(path):
+            continue
+        uri = _data_uri(path)
+        source = source.replace('"%s"' % name, '"%s"' % uri)
+        source = source.replace("'%s'" % name, "'%s'" % uri)
+        source = source.replace("url(%s)" % name, "url(%s)" % uri)
+    return source
+
+
+def _packs_script(site):
+    """Bundled pack zips as data URIs, so Add/ensureBundledPacks works from one file."""
+    packs_dir = os.path.join(site, "packs")
+    if not os.path.isdir(packs_dir):
+        return ""
+    packs = {}
+    for entry in sorted(os.listdir(packs_dir)):
+        if not entry.lower().endswith(".zip"):
+            continue
+        packs[entry] = _data_uri(os.path.join(packs_dir, entry))
+    if not packs:
+        return ""
+    payload = json.dumps(packs, separators=(",", ":")).replace("</", "<\\/")
+    return "<script>window.__AXOLOTL_BUNDLED_PACK_URLS=" + payload + ";</script>\n"
+
+
 def _inject(doc):
     css, js, logo = _launcher["css"], _launcher["js"], _launcher["logo"]
     if not css or not js:
         return doc
-    css = css.replace('url("boot-bg.png")', 'url("%s")' % logo)
-    js = js.replace('"boot-bg.png"', '"%s"' % logo)
+    css = _embed_art(css, mo.SRC)
+    js = _embed_art(js, mo.SRC)
+    if "boot-bg.png" in css and logo:
+        css = css.replace('url("boot-bg.png")', 'url("%s")' % logo)
+    if '"boot-bg.png"' in js and logo:
+        js = js.replace('"boot-bg.png"', '"%s"' % logo)
     if "</style" in css.lower() or "</script" in js.lower():
         raise ValueError("launcher assets contain a forbidden HTML sequence")
     doc = doc.replace("<title>webcraft</title>", "<title>Axolotl Client</title>")
@@ -72,7 +124,8 @@ def _inject(doc):
     if 'id="ax-launcher"' not in doc and "<body>" in doc:
         doc = doc.replace("<body>", '<body>\n<div id="ax-launcher"></div>', 1)
     if 'id="ax-launcher-script"' not in doc and "</body>" in doc:
-        doc = doc.replace("</body>", '<script id="ax-launcher-script">\n' + js + "\n</script>\n</body>", 1)
+        packs_js = _packs_script(mo.SRC)
+        doc = doc.replace("</body>", packs_js + '<script id="ax-launcher-script">\n' + js + "\n</script>\n</body>", 1)
     return doc
 
 

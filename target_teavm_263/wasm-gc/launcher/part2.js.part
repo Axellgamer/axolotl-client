@@ -1,161 +1,398 @@
-				var names = [];
-				for (var i = 0; i < meta.authors.length; i++) {
-					var a = meta.authors[i];
-					if (typeof a === "string") { names.push(a); }
-					else if (a && a.name) { names.push(String(a.name)); }
-				}
-				out.authors = names.join(", ");
-			}
-			var icon = meta.icon;
-			if (icon && typeof icon === "object") { icon = icon["1"] || icon["2"] || icon["128"] || icon["64"] || ""; }
-			if (icon && typeof icon === "string") {
-				return zipEntry(bytes, icon.replace(/^\//, "")).then(function (img) {
-					if (img && img.length && typeof Blob === "function" && typeof URL !== "undefined" && URL.createObjectURL) {
-						try { out.iconUrl = URL.createObjectURL(new Blob([img], { type: "image/png" })); } catch (e) {}
-					}
-					metaCache[name] = out;
-					return out;
-				});
-			}
-			metaCache[name] = out;
-			return out;
-		}, function () { return out; });
+	I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v-3zm6 1v2h8v-2z";
+
+	/* ---------- profiles (saved in this browser) ---------- */
+	var profilesState = null;
+	var currentProfileId = "";
+	function normalizePackMode(mode) { return mode === "2d" || mode === "3d" || mode === "off" ? mode : ""; }
+	function fillProfile(q) {
+		q = q || {};
+		var list = function (a) { return Array.isArray(a) ? a.map(String) : []; };
+		var mode = normalizePackMode(q.packsMode) || normalizePackMode(lsGet(PACK_MODE_KEY)) || "3d";
+		var prof = {
+			id: String(q.id || uid()),
+			name: String(q.name || "Profile"),
+			version: String(q.version || MC_VERSION),
+			fabric: String(q.fabric || FABRIC_VERSION),
+			launches: Number(q.launches) || 0,
+			last: Number(q.last) || 0,
+			packs: list(q.packs),
+			saves: list(q.saves),
+			servers: list(q.servers),
+			packsMode: mode
+		};
+		return prof;
+	}
+	function findProfile(id) {
+		if (!profilesState) { return null; }
+		for (var i = 0; i < profilesState.length; i++) { if (profilesState[i].id === id) { return profilesState[i]; } }
+		return null;
+	}
+	function persistProfiles() {
+		if (!profilesState) { return; }
+		writeJson(LS_PROFILES, profilesState);
+		lsSet(LS_CURRENT, currentProfileId);
+		var p = findProfile(currentProfileId);
+		if (p) {
+			lsSet(LS_LAUNCHES, String(p.launches || 0));
+			lsSet(LS_LAST, String(p.last || 0));
+			lsSet(PACK_MODE_KEY, normalizePackMode(p.packsMode) || "3d");
+		}
+	}
+	function loadProfiles() {
+		if (profilesState) { return profilesState; }
+		var arr = readJson(LS_PROFILES, null);
+		var cur = lsGet(LS_CURRENT);
+		if (!Array.isArray(arr) || !arr.length) {
+			arr = [fillProfile({
+				name: INSTANCE_NAME, version: MC_VERSION, fabric: FABRIC_VERSION,
+				launches: getLaunches(), last: getLastPlayed(),
+				packsMode: normalizePackMode(lsGet(PACK_MODE_KEY)) || "3d", servers: []
+			})];
+			cur = arr[0].id;
+		} else {
+			arr = arr.map(fillProfile);
+			var found = false;
+			for (var i = 0; i < arr.length; i++) { if (arr[i].id === cur) { found = true; } }
+			if (!found) { cur = arr[0].id; }
+		}
+		profilesState = arr;
+		currentProfileId = cur;
+		persistProfiles();
+		return arr;
+	}
+	function curProfile() {
+		loadProfiles();
+		var p = findProfile(currentProfileId);
+		return p || profilesState[0];
+	}
+	function curProfileIndex() {
+		loadProfiles();
+		for (var i = 0; i < profilesState.length; i++) { if (profilesState[i].id === currentProfileId) { return i; } }
+		return 0;
+	}
+	function setCurrentProfile(id) {
+		loadProfiles();
+		if (!findProfile(id)) { return false; }
+		currentProfileId = id;
+		persistProfiles();
+		return true;
+	}
+	function addProfile(seed) {
+		loadProfiles();
+		var p = fillProfile(seed || { name: "Profile " + (profilesState.length + 1), version: MC_VERSION, fabric: FABRIC_VERSION, packsMode: curProfile().packsMode });
+		profilesState.push(p);
+		currentProfileId = p.id;
+		persistProfiles();
+		return p;
+	}
+	function updateCurrentProfile(fields) {
+		var p = curProfile();
+		if (!p) { return; }
+		if (fields.name !== undefined) { p.name = String(fields.name).trim() || p.name; }
+		if (fields.version !== undefined) { p.version = String(fields.version).trim() || p.version; }
+		if (fields.fabric !== undefined) { p.fabric = String(fields.fabric).trim() || p.fabric; }
+		if (fields.packsMode !== undefined && normalizePackMode(fields.packsMode)) { p.packsMode = normalizePackMode(fields.packsMode); }
+		persistProfiles();
+	}
+	function deleteCurrentProfile() {
+		loadProfiles();
+		if (profilesState.length <= 1) { return false; }
+		var idx = curProfileIndex();
+		var p = profilesState[idx];
+		profilesState.splice(idx, 1);
+		currentProfileId = profilesState[0].id;
+		persistProfiles();
+		return p;
+	}
+	function duplicateCurrentProfile() {
+		var p = curProfile();
+		var copy = fillProfile({
+			name: p.name + " copy", version: p.version, fabric: p.fabric, launches: 0, last: 0,
+			packs: p.packs, saves: p.saves, servers: p.servers, packsMode: p.packsMode
+		});
+		loadProfiles();
+		profilesState.push(copy);
+		currentProfileId = copy.id;
+		persistProfiles();
+		return copy;
+	}
+	function exportProfileJson() {
+		var p = curProfile();
+		return JSON.stringify({ name: p.name, version: p.version, fabric: p.fabric, launches: p.launches, last: p.last, packs: p.packs, saves: p.saves, servers: p.servers, packsMode: p.packsMode, exportedBy: "Axolotl Client" }, null, 2);
+	}
+	function importProfileJson(text) {
+		var q = JSON.parse(text);
+		if (!q || typeof q !== "object" || Array.isArray(q)) { throw new Error("Not a profile file"); }
+		if (q.name === undefined && q.version === undefined && q.fabric === undefined && !Array.isArray(q.mods)) { throw new Error("Not a profile file"); }
+		var p = fillProfile({ name: q.name || "Imported profile", version: q.version, fabric: q.fabric, launches: q.launches, last: q.last, packs: q.packs, saves: q.saves, servers: q.servers, packsMode: q.packsMode });
+		loadProfiles();
+		profilesState.push(p);
+		currentProfileId = p.id;
+		persistProfiles();
+		return p;
 	}
 
-	/* ---------- mods ---------- */
-	var modsState = { mods: [], loaded: false };
-	function modKeyRe(name) {
-		var esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-		return new RegExp("^(?:\\u0001)?/config/mods/" + esc + "(?:\\u0001\\d+)?$");
+	/* ---------- account (launcher name + picture) ---------- */
+	function accountName() { return lsGet(LS_USER) || "Player"; }
+	function setAccountName(name) {
+		var v = String(name || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 32);
+		if (!v) { return false; }
+		lsSet(LS_USER, v);
+		return true;
 	}
-	function sanitizeModName(name) {
-		var n = String(name || "").replace(/[\\\/]/g, "_").replace(/[\u0000-\u001f]/g, "").trim();
-		if (!n) { n = "mod.jar"; }
-		if (!/\.(jar|mjs|js|zip)$/i.test(n)) { n += ".jar"; }
-		return n;
-	}
-	function markJavaMods() {
-		try { window.localStorage.setItem("minecraft.webmods.hasJavaMods", "1"); } catch (e) {}
-	}
-	function parseStateDisabled(text) {
-		var off = {};
-		if (!text) { return off; }
-		var lines = String(text).split(/\r?\n/);
-		for (var i = 0; i < lines.length; i++) {
-			var l = lines[i].trim();
-			if (l.indexOf("disabled=") === 0) { off[l.slice(9).trim()] = true; }
-		}
-		return off;
-	}
-	function serializeState(disabledMap) {
-		var out = [];
-		for (var k in disabledMap) {
-			if (Object.prototype.hasOwnProperty.call(disabledMap, k) && disabledMap[k]) { out.push("disabled=" + k); }
-		}
-		return out.join("\n") + (out.length ? "\n" : "");
-	}
-	function loadMods(force) {
-		if (modsState.loaded && !force) { return Promise.resolve(modsState); }
-		return listFiles().then(function (list) {
-			var map = {}, i, m, f;
-			for (i = 0; i < list.length; i++) {
-				f = list[i];
-				m = /^(?:\u0001)?\/config\/mods\/([^\/\u0001]+)$/.exec(f.key);
-				if (m && /\.(jar|mjs|js|zip)$/i.test(m[1])) {
-					if (!map[m[1]]) { map[m[1]] = { file: m[1], size: 0 }; }
-					if (f.size > map[m[1]].size) { map[m[1]].size = f.size; }
-				}
-			}
-			var names = Object.keys(map).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
-			var stateP = getFileBytes("/config/mods/state.txt").then(function (b) {
-				if (b) { return b; }
-				return getFileBytes("\u0001/config/mods/state.txt");
-			}).catch(function () { return null; });
-			return stateP.then(function (stateBytes) {
-				var disabled = parseStateDisabled(stateBytes ? utf8Decode(stateBytes) : "");
-				var mods = [];
-				var jobs = names.map(function (n) {
-					var rec = { file: n, size: map[n].size, enabled: !disabled[n], id: "", name: n.replace(/\.[^.]+$/, ""), version: "", description: "", authors: "", iconUrl: "" };
-					mods.push(rec);
-					return getFileBytes("/config/mods/" + n).then(function (b) {
-						if (!b) { return getFileBytes("\u0001/config/mods/" + n); }
-						return b;
-					}).then(function (b) {
-						if (!b || !/\.(jar|zip)$/i.test(n)) { return null; }
-						return readJarMeta(n, b).then(function (meta) {
-							rec.id = meta.id; rec.name = meta.name || rec.name; rec.version = meta.version;
-							rec.description = meta.description; rec.authors = meta.authors; rec.iconUrl = meta.iconUrl;
-						});
-					}).catch(function () {});
-				});
-				return Promise.all(jobs).then(function () { return mods; });
-			});
-		}).then(function (mods) {
-			modsState = { mods: mods, loaded: true };
-			return modsState;
+	function avatarSrc() { return lsGet(LS_AVATAR) || ART.avatar; }
+	function setAvatarFromFile(file) {
+		return new Promise(function (resolve, reject) {
+			if (!file || !/^image\//.test(file.type || "")) { reject(new Error("Choose an image file")); return; }
+			var reader = new FileReader();
+			reader.onerror = function () { reject(new Error("Could not read the image")); };
+			reader.onload = function () {
+				var img = new Image();
+				img.onerror = function () { reject(new Error("Could not read the image")); };
+				img.onload = function () {
+					try {
+						var size = 128;
+						var canvas = doc.createElement("canvas");
+						canvas.width = size; canvas.height = size;
+						var ctx = canvas.getContext("2d");
+						var side = Math.min(img.width || size, img.height || size);
+						var sx = ((img.width || side) - side) / 2, sy = ((img.height || side) - side) / 2;
+						ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+						var dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+						if (!lsSet(LS_AVATAR, dataUrl)) { reject(new Error("Browser storage is full")); return; }
+						resolve(true);
+					} catch (e) { reject(e); }
+				};
+				img.src = reader.result;
+			};
+			reader.readAsDataURL(file);
 		});
 	}
-	function deleteModKeys(name) {
-		var re = modKeyRe(name);
+	function clearAvatar() {
+		try { window.localStorage.removeItem(LS_AVATAR); } catch (e) {}
+	}
+
+	/* ---------- resource packs (AXOLOTCHISMP switch + browser packs) ---------- */
+	function packMode() {
+		var p = curProfile();
+		return normalizePackMode(p && p.packsMode) || normalizePackMode(lsGet(PACK_MODE_KEY)) || "3d";
+	}
+	function packModeLabel(mode) { return mode === "2d" ? "2D" : mode === "3d" ? "3D" : "Off"; }
+	function readOptionsText() {
+		return getFileBytes("/options.txt").then(function (b) {
+			return b ? utf8Decode(b) : "";
+		}).catch(function () { return ""; });
+	}
+	function optionsPackList(text) {
+		var lines = String(text || "").split(/\r?\n/);
+		for (var i = 0; i < lines.length; i++) {
+			if (lines[i].indexOf("resourcePacks:") === 0) {
+				try { var v = JSON.parse(lines[i].slice("resourcePacks:".length)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+			}
+		}
+		return [];
+	}
+	function withPackList(text, list) {
+		var line = "resourcePacks:" + JSON.stringify(list);
+		var lines = String(text || "").split(/\r?\n/);
+		var found = false;
+		for (var i = 0; i < lines.length; i++) {
+			if (lines[i].indexOf("resourcePacks:") === 0) { lines[i] = line; found = true; }
+		}
+		if (!found) { lines.push(line); }
+		return lines.join("\n").replace(/\n*$/, "\n");
+	}
+	function writeOptionsText(text) { return putFileBytes("/options.txt", utf8Encode(text)); }
+	function setPackEnabled(name, on) {
+		return readOptionsText().then(function (text) {
+			var list = optionsPackList(text);
+			var id = "file/" + name;
+			var at = list.indexOf(id);
+			if (on && at < 0) { list.push(id); }
+			if (!on && at >= 0) { list.splice(at, 1); }
+			return writeOptionsText(withPackList(text, list));
+		});
+	}
+	function applyPackMode(mode) {
+		mode = normalizePackMode(mode) || "3d";
+		var p = curProfile();
+		if (p) { p.packsMode = mode; }
+		lsSet(PACK_MODE_KEY, mode);
+		persistProfiles();
+		return readOptionsText().then(function (text) {
+			var list = optionsPackList(text);
+			list = list.filter(function (id) { return id !== "file/" + PACK_2D && id !== "file/" + PACK_3D; });
+			if (mode === "2d") { list.push("file/" + PACK_2D); }
+			if (mode === "3d") { list.push("file/" + PACK_3D); }
+			return writeOptionsText(withPackList(text, list));
+		});
+	}
+	function packFetchUrl(name) {
+		var map = window.__AXOLOTL_BUNDLED_PACK_URLS;
+		if (map && map[name]) { return map[name]; }
+		return "packs/" + encodeURIComponent(name);
+	}
+	function ensureBundledPacks() {
+		return listFiles().then(function (list) {
+			var present = {};
+			for (var i = 0; i < list.length; i++) {
+				var m = /^(?:\u0001)?\/resourcepacks\/([^\/\u0001]+)(?:\u0001\d+)?$/.exec(list[i].key);
+				if (m) { present[m[1]] = true; }
+			}
+			var chain = Promise.resolve();
+			BUNDLED_PACKS.forEach(function (name) {
+				if (present[name]) { return; }
+				chain = chain.then(function () {
+					return fetch(packFetchUrl(name)).then(function (r) {
+						if (!r.ok) { return null; }
+						return r.arrayBuffer();
+					}).then(function (buf) {
+						if (!buf) { return null; }
+						return putFileBytes("/resourcepacks/" + name, new Uint8Array(buf));
+					});
+				}).catch(function () {});
+			});
+			return chain;
+		});
+	}
+	function listPacks() {
+		return ensureBundledPacks().then(function () {
+			return listFiles();
+		}).then(function (list) {
+			var map = {};
+			for (var i = 0; i < list.length; i++) {
+				var m = /^(?:\u0001)?\/resourcepacks\/([^\/\u0001]+?)(?:\u0001\d+)?$/.exec(list[i].key);
+				if (!m || !/\.zip$/i.test(m[1])) { continue; }
+				var name = m[1];
+				if (!map[name]) { map[name] = 0; }
+				map[name] += list[i].size || 0;
+			}
+			return Object.keys(map).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }).map(function (n) {
+				return { name: n, size: map[n], bundled: BUNDLED_PACKS.indexOf(n) >= 0 };
+			});
+		});
+	}
+
+	/* ---------- saves ---------- */
+	function listSaves() {
+		return listFiles().then(function (list) {
+			var map = {};
+			for (var i = 0; i < list.length; i++) {
+				var m = /^(?:\u0001)?\/saves\/([^\/\u0001]+)\/(.+)$/.exec(list[i].key);
+				if (!m) { continue; }
+				var name = m[1];
+				if (!map[name]) { map[name] = { name: name, size: 0, files: 0, hasLevel: false }; }
+				if (!/\u0001\d+$/.test(list[i].key)) {
+					map[name].size += list[i].size || 0;
+					map[name].files += 1;
+					if (/(^|\/)level\.dat$/.test(m[2])) { map[name].hasLevel = true; }
+				}
+			}
+			return Object.keys(map).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }).map(function (k) { return map[k]; });
+		});
+	}
+	function removeSave(worldName) {
+		return deleteAllWithPrefix("/saves/" + worldName + "/").then(function () { return true; });
+	}
+
+	/* ---------- screenshots ---------- */
+	function listShots() {
+		return listFiles().then(function (list) {
+			var names = [];
+			for (var i = 0; i < list.length; i++) {
+				var m = /^(?:\u0001)?\/screenshots\/([^\/\u0001]+?)(?:\u0001\d+)?$/.exec(list[i].key);
+				if (m && /\.(png|jpe?g|webp)$/i.test(m[1])) { names.push(m[1]); }
+			}
+			names = names.filter(function (v, i, a) { return a.indexOf(v) === i; }).sort();
+			return names;
+		});
+	}
+	function getShotBytes(name) { return getFileEither("/screenshots/" + name); }
+	function removeShot(name) {
+		var prefix = "/screenshots/" + name;
 		return listFiles().then(function (list) {
 			var keys = [];
-			for (var i = 0; i < list.length; i++) { if (re.test(list[i].key)) { keys.push(list[i].key); } }
+			for (var i = 0; i < list.length; i++) {
+				var bare = list[i].key.charAt(0) === "\u0001" ? list[i].key.slice(1) : list[i].key;
+				var mm = /^\/screenshots\/([^\/\u0001]+?)(?:\u0001\d+)?$/.exec(bare);
+				var base = /^(?:\u0001)?(\/screenshots\/[^\/\u0001]+?)(?:\u0001\d+)?$/.exec(list[i].key);
+				if (base && base[1] === prefix) { keys.push(list[i].key); }
+				else if (mm && mm[1] === name) { keys.push(list[i].key); }
+			}
 			return deleteKeys(keys);
 		});
 	}
-	function installModBytes(filename, bytes) {
-		var name = sanitizeModName(filename);
-		return deleteModKeys(name).then(function () {
-			return putFileBytes("/config/mods/" + name, bytes);
+	function importShotFile(file) {
+		if (!file || !/^image\//.test(file.type || "")) { return Promise.reject(new Error("Choose an image file")); }
+		var ext = /\.jpe?g$/i.test(file.name || "") ? ".jpg" : /\.webp$/i.test(file.name || "") ? ".webp" : ".png";
+		var safe = String(file.name || "screenshot").replace(/[\\\/]/g, "_").replace(/[\u0000-\u001f]/g, "").replace(/\.[^.]+$/, "");
+		if (!safe) { safe = "screenshot"; }
+		var name = safe + "-" + Date.now().toString(36) + ext;
+		return file.arrayBuffer().then(function (buf) {
+			return putFileBytes("/screenshots/" + name, new Uint8Array(buf)).then(function () { return name; });
+		});
+	}
+
+	/* ---------- installed modpacks + Modrinth project map ---------- */
+	function modpackList() {
+		var a = readJson(LS_MODPACKS, []);
+		return Array.isArray(a) ? a : [];
+	}
+	function saveModpackList(a) { writeJson(LS_MODPACKS, a); }
+	function modpackInstalled(projectId, slug) {
+		var a = modpackList();
+		for (var i = 0; i < a.length; i++) {
+			if ((projectId && a[i].projectId === projectId) || (slug && a[i].slug === slug)) { return a[i]; }
+		}
+		return null;
+	}
+	function removeModpack(rec) {
+		if (!rec) { return Promise.resolve(false); }
+		var keys = [];
+		var files = rec.files || [];
+		for (var i = 0; i < files.length; i++) { if (files[i] && files[i].key) { keys.push(files[i].key); } }
+		return deleteKeys(keys).then(function () {
+			// Remove both plain and \u0001-prefixed variants too.
+			var extra = [];
+			for (var j = 0; j < keys.length; j++) { extra.push("\u0001" + keys[j]); }
+			return deleteKeys(extra);
 		}).then(function () {
-			markJavaMods();
+			var a = modpackList().filter(function (x) { return x.id !== rec.id; });
+			saveModpackList(a);
 			modsState.loaded = false;
-			return name;
+			return true;
 		});
 	}
-	function removeMod(name) {
-		return deleteModKeys(name).then(function () { modsState.loaded = false; return loadMods(true); });
+	function installedMap() {
+		var m = readJson(LS_MODRINTH, {});
+		return m && typeof m === "object" && !Array.isArray(m) ? m : {};
 	}
-	function setModEnabled(name, enabled) {
-		return Promise.all([
-			getFileBytes("/config/mods/state.txt").catch(function () { return null; }),
-			getFileBytes("\u0001/config/mods/state.txt").catch(function () { return null; })
-		]).then(function (res) {
-			var key = "/config/mods/state.txt";
-			var bytes = res[0] || res[1];
-			if (!res[0] && res[1]) { key = "\u0001/config/mods/state.txt"; }
-			var disabled = parseStateDisabled(bytes ? utf8Decode(bytes) : "");
-			if (enabled) { delete disabled[name]; } else { disabled[name] = true; }
-			var text = serializeState(disabled);
-			return putFileBytes(key, utf8Encode(text)).then(function () {
-				modsState.loaded = false;
-				return loadMods(true);
-			});
-		});
+	function saveInstalledMap(m) { writeJson(LS_MODRINTH, m); }
+	function markInstalled(projectId, fileName) {
+		if (!projectId || !fileName) { return; }
+		var m = installedMap();
+		m[String(projectId)] = String(fileName);
+		saveInstalledMap(m);
 	}
-	function isJarFile(file) { return /\.(jar|zip)$/i.test(file.name || ""); }
-	function addModsFromFiles(files) {
-		var arr = [], p = Promise.resolve();
-		for (var i = 0; i < files.length; i++) { if (isJarFile(files[i])) { arr.push(files[i]); } }
-		if (!arr.length) { toast("Choose a Fabric .jar mod file."); return Promise.resolve(0); }
-		arr.forEach(function (file) {
-			p = p.then(function () {
-				return file.arrayBuffer().then(function (buf) {
-					return installModBytes(file.name, new Uint8Array(buf));
-				});
-			});
-		});
-		return p.then(function () {
-			toast("Added " + arr.length + (arr.length === 1 ? " mod. Relaunch the game to load it." : " mods. Relaunch the game to load them."));
-			return arr.length;
-		}).catch(function (e) { toast("Could not add mod: " + (e && e.message ? e.message : e)); return 0; });
+	function unmarkInstalledByFile(fileName) {
+		var m = installedMap(), changed = false;
+		for (var k in m) {
+			if (Object.prototype.hasOwnProperty.call(m, k) && m[k] === fileName) { delete m[k]; changed = true; }
+		}
+		if (changed) { saveInstalledMap(m); }
+	}
+	function isProjectInstalled(projectId) {
+		var m = installedMap();
+		var f = m[String(projectId)];
+		if (!f) { return Promise.resolve(false); }
+		return getFileEither("/config/mods/" + f).then(function (b) { return !!b; });
 	}
 
 	/* ---------- launch / game iframe ---------- */
 	var settings = loadSettings();
 	var gameStage = null, gameFrame = null, gameBar = null, gameActive = false;
 	var page = "instance";
-	var pageHost = null, navButtons = {};
+	var launchExtra = {};
 
 	function buildGameStage() {
 		if (gameStage) { return; }
@@ -175,6 +412,9 @@
 		if (settings.noShaderWarm) { q.push("noshaderwarm=1"); }
 		if (settings.nomods) { q.push("nomods=1"); }
 		if (settings.touch) { q.push("touch=1"); }
+		if (launchExtra.offline) { q.push("offline=1"); }
+		if (launchExtra.server) { q.push("server=" + encodeURIComponent(launchExtra.server)); }
+		if (launchExtra.world) { q.push("world=" + encodeURIComponent(launchExtra.world)); }
 		q.push("game=1");
 		return q.join("&");
 	}
@@ -188,7 +428,18 @@
 		if (gameStage) { gameStage.hidden = true; }
 		if (gameBar) { gameBar.hidden = true; }
 	}
-	function launchGame() {
+	function launchGame(opts) {
+		opts = opts || {};
+		launchExtra = { offline: !!opts.offline, server: opts.server || "", world: opts.world || "" };
+		var p = curProfile();
+		p.launches = (Number(p.launches) || 0) + 1;
+		p.last = Date.now();
+		persistProfiles();
+		emit("launch", {
+			profile: JSON.parse(JSON.stringify(p)),
+			offline: !!opts.offline,
+			mods: modsState.loaded ? modsState.mods.filter(function (m) { return m.enabled; }) : []
+		});
 		buildGameStage();
 		hideLauncherRoot();
 		if (gameFrame) {
@@ -208,15 +459,10 @@
 		gameActive = true;
 		var base = location.pathname || "/";
 		gameFrame.src = base + "?" + playerUrl() + "&_=" + Date.now();
-		try {
-			window.localStorage.setItem(LS_LAUNCHES, String(getLaunches() + 1));
-			window.localStorage.setItem(LS_LAST, String(Date.now()));
-		} catch (e) {}
 		gameFrame.addEventListener("load", function () {
 			try { gameFrame.contentWindow.addEventListener("keydown", onGameKey, true); } catch (e) {}
 			try { gameFrame.contentWindow.focus(); } catch (e) {}
 		});
-		refreshInstanceSoon();
 	}
 	function onGameKey(e) {
 		if (!gameActive || !e) { return; }
@@ -229,24 +475,26 @@
 	function refreshGame() {
 		stopGame();
 		showLauncherRoot();
-		setTimeout(function () { launchGame(); }, 220);
+		setTimeout(function () { launchGame(launchExtra); }, 220);
 	}
 	function exitToLauncher() {
 		stopGame();
 		showLauncherRoot();
-		refreshInstanceSoon();
 	}
 	function hideLauncherRoot() { if (root) { root.hidden = true; } }
 	function showLauncherRoot() {
 		if (root) { root.hidden = false; }
-		renderPage(page);
+		renderPanel(page);
+		refreshHomeData();
 	}
 	window.AxolotlLauncher = {
-		launch: launchGame,
+		launch: function () { launchGame({}); },
+		launchOffline: function () { launchGame({ offline: true }); },
 		refresh: refreshGame,
 		exitToLauncher: exitToLauncher,
 		showLauncher: exitToLauncher,
-		settings: function () { return settings; }
+		settings: function () { return settings; },
+		profiles: function () { return loadProfiles(); }
 	};
 	window.addEventListener("message", function (e) {
 		var d = e && e.data;
@@ -256,100 +504,273 @@
 	});
 	window.addEventListener("keydown", onGameKey, true);
 
-	/* ---------- shell ---------- */
-	var NAV_ITEMS = [
-		{ id: "instance", icon: "cube", tip: "Instance" },
-		{ id: "mods", icon: "mods", tip: "Mods" },
-		{ id: "axolothrinth", icon: "globe", tip: "Axolothrinth" },
-		{ id: "files", icon: "folder", tip: "File manager" },
-		{ id: "resources", icon: "image", tip: "Resource packs" },
-		{ id: "saves", icon: "map", tip: "Saves" },
-		{ id: "multiplayer", icon: "users", tip: "Multiplayer" },
-		{ id: "shaders", icon: "layers", tip: "Shader pack" },
-		{ id: "settings", icon: "gear", tip: "Settings", bottom: true }
-	];
+	/* ---------- shell: home layer, panel layer, rail + top bar ---------- */
+	var homeHost = null, panelHost = null, railHost = null;
+	var fitEl = null;
+	var modInput = null;
+	var homeData = { mods: [], modsLoaded: false, packs: [], saves: [], shots: [], shotName: "", shotUrl: "" };
+	var homeShotUrl = null;
+
 	function buildShell() {
 		clear(root);
-		var side = h("aside", { class: "ax-side" });
-		var logo = h("div", { class: "ax-side-logo", title: "Axolotl Client" }, ["A"]);
-		side.appendChild(logo);
-		var topIds = ["instance", "mods", "axolothrinth", "files", "resources", "saves", "multiplayer", "shaders"];
-		var bottomIds = ["settings"];
-		function navBtn(id) {
-			var item = null;
-			for (var i = 0; i < NAV_ITEMS.length; i++) { if (NAV_ITEMS[i].id === id) { item = NAV_ITEMS[i]; } }
-			var b = h("button", { type: "button", class: "ax-nav", "data-tip": item.tip, "aria-label": item.tip, onclick: function () { go(id); } }, [iconEl(item.icon)]);
-			navButtons[id] = b;
-			return b;
+		root.innerHTML = '<div class="ax-fit" id="ax-fit"><div id="ax-home-host"></div><div id="ax-panel-host"></div><div id="ax-rail-host"></div></div>';
+		fitEl = doc.getElementById("ax-fit");
+		homeHost = doc.getElementById("ax-home-host");
+		panelHost = doc.getElementById("ax-panel-host");
+		railHost = doc.getElementById("ax-rail-host");
+		if (!modInput) {
+			modInput = h("input", { type: "file", id: "ax-mod-input", accept: ".jar,.zip,application/java-archive", multiple: true, style: "display:none" });
+			modInput.addEventListener("change", function () {
+				var files = Array.prototype.slice.call(modInput.files || []);
+				modInput.value = "";
+				if (!files.length) { return; }
+				addModsFromFiles(files).then(function () {
+					refreshHomeData();
+					if (page === "mods") { renderPanel("mods"); }
+				});
+			});
+			root.appendChild(modInput);
 		}
-		for (var i = 0; i < topIds.length; i++) { side.appendChild(navBtn(topIds[i])); }
-		side.appendChild(h("div", { class: "ax-side-spacer" }));
-		for (var j = 0; j < bottomIds.length; j++) { side.appendChild(navBtn(bottomIds[j])); }
-		pageHost = h("main", { class: "ax-main" });
-		root.appendChild(side);
-		root.appendChild(pageHost);
+		root.addEventListener("click", onRootClick);
+		root.addEventListener("dragover", function (e) { if (e.dataTransfer && e.dataTransfer.types && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") >= 0) { e.preventDefault(); } });
+		root.addEventListener("drop", function (e) {
+			var files = e.dataTransfer && e.dataTransfer.files;
+			if (!files || !files.length) { return; }
+			var mods = [];
+			for (var i = 0; i < files.length; i++) { if (isJarFile(files[i])) { mods.push(files[i]); } }
+			if (!mods.length) { return; }
+			e.preventDefault();
+			addModsFromFiles(mods).then(function () {
+				refreshHomeData();
+				if (page === "mods") { renderPanel("mods"); }
+			});
+		});
+		fit();
+		renderPanel("instance");
+		renderHomeAndRail();
+		refreshHomeData();
 	}
-	function go(id) {
-		page = id;
-		renderPage(id);
+	function fit() {
+		if (!fitEl) { return; }
+		var s = Math.min((window.innerWidth || 1276) / 1276, (window.innerHeight || 910) / 910);
+		if (!isFinite(s) || s <= 0) { s = 1; }
+		fitEl.style.transform = "translate(-50%, -50%) scale(" + s + ")";
 	}
-	function renderPage(id) {
-		if (!pageHost) { return; }
-		for (var k in navButtons) { if (Object.prototype.hasOwnProperty.call(navButtons, k)) { navButtons[k].classList.toggle("ax-active", k === id); } }
-		clear(pageHost);
-		var pageEl = h("div", { class: "ax-page" });
-		pageHost.appendChild(pageEl);
-		pageHost.scrollTop = 0;
-		try {
-			if (id === "instance") { renderInstance(pageEl); }
-			else if (id === "mods") { renderMods(pageEl); }
-			else if (id === "axolothrinth") { renderAxolothrinth(pageEl); }
-			else if (id === "files") { renderFiles(pageEl); }
-			else if (id === "settings") { renderSettings(pageEl); }
-			else if (id === "resources") { renderSimple(pageEl, "Resource Packs", "Resource packs", "Resource packs are added from the in-game options or copied to /config/resourcepacks with the file manager.", "image"); }
-			else if (id === "saves") { renderSimple(pageEl, "Saves", "Saves", "Worlds are saved in this browser. Start the game to create or open a world.", "map"); }
-			else if (id === "multiplayer") { renderSimple(pageEl, "Multiplayer", "Multiplayer", "Join Java servers with your Minecraft account through the in-game multiplayer screen.", "users"); }
-			else if (id === "shaders") { renderSimple(pageEl, "Shader Pack", "Shader pack", "Shaders aren't available in the browser build yet.", "layers"); }
-			else { renderInstance(pageEl); }
-		} catch (err) {
-			pageEl.appendChild(h("div", { class: "ax-empty", text: "Could not show this page: " + (err && err.message ? err.message : err) }));
+	window.addEventListener("resize", fit);
+
+	function onRootClick(e) {
+		var el = e.target && e.target.closest ? e.target.closest("[data-act]") : null;
+		if (!el || !root.contains(el)) { return; }
+		var act = el.getAttribute("data-act");
+		if (act === "launch") { launchGame({ offline: false }); }
+		else if (act === "offline") { launchGame({ offline: true }); }
+		else if (act === "open") {
+			var target = el.getAttribute("data-page") || "instance";
+			renderPanel(target === "instance" ? "" : target);
+			renderRailHost();
 		}
+		else if (act === "profiles") { renderPanel("profiles"); renderRailHost(); }
+		else if (act === "swap") { swapHomeShot(); }
+		else if (act === "import-mod") { if (modInput) { modInput.click(); } }
 	}
 
-	/* ---------- instance page ---------- */
-	function statChip(icon, label, value) {
-		return h("div", { class: "ax-stat" }, [
-			h("span", { class: "ax-stat-ico" }, [iconEl(icon)]),
-			h("span", null, [h("small", { text: label }), h("b", { text: value })])
-		]);
+	/* ---------- home ---------- */
+	function faceHtml(m, size) {
+		size = size || 30;
+		if (m && m.iconUrl) {
+			return '<img src="' + esc(m.iconUrl) + '" width="' + size + '" height="' + size + '" style="object-fit:cover;border-radius:50%;display:block" alt="">';
+		}
+		var letter = esc(String((m && (m.name || m.file)) || "?").slice(0, 1).toUpperCase());
+		return '<i style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:#555;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:' + Math.round(size * 0.4) + 'px;color:#fff;overflow:hidden">' + letter + '</i>';
 	}
-	var instanceRefs = null;
-	function renderInstance(el) {
-		instanceRefs = {};
-		el.appendChild(h("div", { class: "ax-head-row" }, [
-			h("div", null, [
-				h("div", { class: "ax-title-wrap" }, [
-					h("h1", { text: INSTANCE_NAME }),
-					h("span", { class: "ax-vers" }, [iconEl("box"), "Versions ", h("strong", { text: MC_VERSION + "-fabric-" + FABRIC_VERSION })])
-				]),
-				h("div", { class: "ax-stats", id: "ax-instance-stats" }, [
-					statChip("cube", "Minecraft", MC_VERSION),
-					statChip("mods", "Fabric", FABRIC_VERSION),
-					statChip("bolt", "Launches", String(getLaunches())),
-					statChip("clock", "Last Played", timeAgo(getLastPlayed()))
-				])
-			]),
-			h("div", { class: "ax-launch-wrap" }, [
-				h("button", { type: "button", class: "ax-launch", title: "Launch Minecraft with this instance", onclick: function () { launchGame(); } }, [iconEl("play"), "LAUNCH"]),
-				h("button", { type: "button", class: "ax-launch-ghost", title: "Relaunch from the launcher", onclick: function () { refreshGame(); } }, [iconEl("refresh")])
-			])
-		]));
+	function abs(x, y, content, cls, style) {
+		return '<div class="a ' + (cls || "") + '" style="left:' + x + 'px;top:' + y + 'px;' + (style || "") + '">' + content + '</div>';
+	}
+	function posBtn(act, x, y, content, title, cls, style) {
+		return '<button type="button" class="a ' + (cls || "") + '" data-act="' + act + '"' + (title ? ' aria-label="' + esc(title) + '" title="' + esc(title) + '"' : '') + ' style="left:' + x + 'px;top:' + y + 'px;' + (style || "") + '">' + content + '</button>';
+	}
+	function homeTile(x, y, w, h, icon, title, bodyHtml, linkLabel, act) {
+		var clickable = act ? ' data-act="open" data-page="' + esc(act) + '"' : "";
+		return '<div class="a tile' + (act ? " clickable" : "") + '" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px"' + clickable + '>' +
+			'<div class="tile-head">' + iconHtml(icon, 22) + '<span class="h">' + esc(title) + '</span></div>' +
+			'<div class="tile-body">' + bodyHtml + '</div>' +
+			(linkLabel ? '<button type="button" class="link tile-link"' + (act ? ' data-act="open" data-page="' + esc(act) + '"' : "") + '>' + esc(linkLabel) + '</button>' : "") +
+			'</div>';
+	}
+	function renderHomeHost() {
+		if (!homeHost) { return; }
+		var p = curProfile();
+		var mods = homeData.mods || [];
+		var enabledMods = mods.filter(function (m) { return m.enabled; });
+		var packs = homeData.packs || [];
+		var saves = homeData.saves || [];
+		var mode = packMode();
+		var packsLine = "AXOLOTCHISMP: " + packModeLabel(mode) + " \u00b7 " + packs.length + (packs.length === 1 ? " resource pack" : " resource packs") + " in browser";
+		var saveLine = saves.length ? saves.slice(0, 3).map(function (s) { return s.name; }).join(", ") : "No worlds yet. Start a world in the game.";
+		var html = "";
+		html += '<div class="a bg" style="background-image:linear-gradient(#121111 0,#121111a8 30%,#121111c8),url(\'' + esc(ART.bg) + '\')"></div>';
+		html += abs(113, 44,
+			'<span style="font-size:36px;max-width:560px;overflow:hidden;text-overflow:ellipsis">' + esc(p.name) + '</span>' +
+			'<button type="button" data-act="profiles" aria-label="Switch profile" title="Switch profile">' + iconHtml("list", 24) + '</button>' +
+			'<span><b>Versions</b><br><span class="s">' + esc(p.version) + '-fabric-' + esc(p.fabric) + '</span></span>',
+			"", "display:flex;align-items:center;gap:20px");
+		html += posBtn("open", 1137, 50, iconHtml("share", 24), "Share", "iconbtn", "") .replace('data-act="open"', 'data-act="open" data-page="share"');
+		html += posBtn("open", 1181, 50, iconHtml("store", 24), "Store", "iconbtn", "").replace('data-act="open"', 'data-act="open" data-page="store"');
+		html += posBtn("open", 1225, 50, iconHtml("tune", 24), "Profile settings", "iconbtn", "").replace('data-act="open"', 'data-act="open" data-page="profiles"');
 
-		var modsCard = h("div", { class: "ax-card ax-clickable", onclick: function () { go("mods"); } }, [
-			h("div", { class: "ax-card-head" }, [iconEl("mods"), h("h3", { text: "Mods" })]),
-			h("p", { id: "ax-mods-count", text: "Loading mods..." }),
-			h("div", { class: "ax-dots", id: "ax-mod-dots" }),
-			h("button", { type: "button", class: "ax-link", onclick: function (e) { e.stopPropagation(); go("mods"); }, text: "MANAGE MODS" })
-		]);
-		var resourcesCard = h("div", { class: "ax-card ax-clickable", onclick: function () { go("resources"); } }, [
-			h("div", { class: "ax-card-head" }, [iconEl("image"), h("h3", { text: "Resource Packs" })]),
+		var stats = [
+			[113, "puzzle", "Minecraft", esc(p.version), 161],
+			[255, "anvil", "Fabric", esc(p.fabric), 296],
+			[369, "count", "Launches", String(p.launches || 0), 410],
+			[504, "hist", "Last Played", esc(timeAgo(p.last)), 545]
+		];
+		for (var i = 0; i < stats.length; i++) {
+			var st = stats[i];
+			html += abs(st[0], 115, iconHtml(st[1], 30), "", "color:#fff");
+			html += abs(st[4], 115, "<b>" + esc(st[2]) + "</b>");
+			html += abs(st[4], 133, st[3], "g");
+		}
+		html += [237, 351, 487, 634].map(function (x) { return abs(x, 106, "", "v"); }).join("");
+		html += abs(113, 173, "", "line", "width:1144px");
+		html += '<button type="button" class="a launchbtn" data-act="launch" title="Launch Minecraft with this profile" style="left:1023px;top:107px;width:200px;height:52px">' + iconHtml("play", 24) + '<b>LAUNCH</b></button>';
+		html += '<button type="button" class="a offlinebtn" data-act="offline" title="Launch offline" aria-label="Launch offline" style="left:1223px;top:107px;width:48px;height:52px">' + iconHtml("down", 24) + '</button>';
+
+		var modBody = '<div class="g">' + (homeData.modsLoaded ? (enabledMods.length + (enabledMods.length === 1 ? " Mod enabled" : " Mods enabled") + (mods.length !== enabledMods.length ? " (" + mods.length + " installed)" : "")) : "Loading mods...") + '</div>';
+		modBody += '<div class="faces">' + mods.slice(0, 8).map(function (m) { return faceHtml(m, 30); }).join("") + '</div>';
+		html += homeTile(98, 186, 378, 180, "puzzle", "Mods", modBody, "MANAGE MODS", "mods");
+
+		var packBody = '<div class="g">' + esc(packsLine) + '</div><div class="faces">' + BUNDLED_PACKS.map(function (n) { return '<i class="packchip">' + (/v13/.test(n) ? "2D" : "3D") + '</i>'; }).join("") + '</div>';
+		html += homeTile(488, 186, 378, 180, "palette", "Resource Packs", packBody, "MANAGE RESOURCE PACKS", "packs");
+
+		html += homeTile(98, 378, 378, 166, "map", "Saves",
+			'<div class="g">You have ' + saves.length + (saves.length === 1 ? " world" : " worlds") + '</div><div class="s">' + esc(saveLine) + '</div>',
+			"MANAGE SAVES", "saves");
+
+		html += homeTile(488, 378, 378, 166, "multi", "Multiplayer",
+			'<div class="g">Join Java servers with your Microsoft account through Wisp.<br><b>' + esc(SERVER_NAME) + '</b> \u00b7 ' + (p.servers ? p.servers.length : 0) + ' saved ' + ((p.servers ? p.servers.length : 0) === 1 ? "server" : "servers") + '.</div>',
+			"PLAY MULTIPLAYER", "multiplayer");
+
+		html += homeTile(98, 556, 378, 166, "shader", "Shader Pack",
+			'<div class="g">Shaders aren\'t available in the browser build yet.</div>',
+			"", null);
+
+		// Screenshots tall card
+		var shotSrc = homeData.shotUrl || ART.camp;
+		var shotTitle = homeData.shotName ? homeData.shotName.replace(/\.[^.]+$/, "") : "Wilderness Bound";
+		var shotSub = homeData.shotName ? "Minecraft: Java Edition " + MC_VERSION : "Minecraft: Java Edition " + MC_VERSION;
+		html += '<div class="a tile screenshot-tile" style="left:878px;top:186px;width:378px;height:358px">' +
+			'<div class="tile-head">' + iconHtml("photo", 22) + '<span class="h">Screenshots</span></div>' +
+			'<button type="button" class="shotbig" data-act="open" data-page="screenshots" title="Open screenshots" style="background-image:linear-gradient(#0000 60%,#000b),url(\'' + esc(shotSrc) + '\')">' +
+			'<span class="shotcap"><b>' + esc(shotTitle) + '</b><span>' + esc(shotSub) + '</span></span></button>' +
+			'<button type="button" class="swapbtn" data-act="swap" title="Next screenshot" aria-label="Next screenshot">' + iconHtml("swap", 24) + '</button>' +
+			'</div>';
+
+		// Current Version release strip
+		html += abs(105, 728, "Current Version", "g");
+		html += '<div class="a tile release-tile" style="left:98px;top:752px;width:1159px;height:140px">' +
+			'<img src="' + esc(ART.camp) + '" width="180" height="104" style="object-fit:cover;border-radius:4px;flex:0 0 auto" alt="">' +
+			'<div style="flex:1 1 auto;min-width:0">' +
+			'<div style="font-size:17px;font-weight:700">Minecraft: Java Edition ' + MC_VERSION + ' \u2014 Wilderness Bound</div>' +
+			'<div class="g" style="margin-top:3px"><span style="color:#ffb300">Release</span> \u00b7 2026-09-15</div>' +
+			'<div class="g" style="margin-top:6px;white-space:normal;line-height:1.45">The third game drop of 2026: the Dappled Forest biome with poplar trees and their red, orange and yellow leaves, the poplar wood set, shelf mushrooms, red shrubs, wool stairs and slabs, straw beds, cushions, and abandoned camps to find in the wild.</div>' +
+			'<button type="button" class="link" style="margin-top:8px" data-act="open" data-page="news">FULL PATCH NOTES</button>' +
+			'</div></div>';
+		homeHost.innerHTML = html;
+	}
+
+	function renderRailHost() {
+		if (!railHost) { return; }
+		var p = curProfile();
+		var mods = homeData.mods || [];
+		var names = accountName();
+		var av = esc(avatarSrc());
+		var activePage = page;
+		function nav(act, icon, tip, pageName, style) {
+			var on = pageName && activePage === pageName ? " on" : "";
+			return '<button type="button" class="a railbtn' + on + '"' +
+				(pageName ? ' data-act="open" data-page="' + esc(pageName) + '"' : ' data-act="' + act + '"') +
+				' title="' + esc(tip) + '" aria-label="' + esc(tip) + '" style="' + (style || "") + '">' + icon + '</button>';
+		}
+		var html = '<div class="a rail" style="left:0;top:0;width:77px;height:910px">';
+		html += '<button type="button" class="a accountbtn" data-act="open" data-page="account" title="Account" aria-label="Account" style="left:23px;top:34px"><img src="' + av + '" width="32" height="32" style="object-fit:cover;border-radius:50%;display:block" alt=""></button>';
+		html += nav("open", iconHtml("shirt", 24), "Skins", "skins", "left:27px;top:86px;width:24px;height:24px;");
+		html += nav("open", iconHtml("store", 24), "Store", "store", "left:27px;top:132px;width:24px;height:24px;");
+		html += nav("open", iconHtml("globe", 24), "Axolothrinth", "axolothrinth", "left:27px;top:178px;width:24px;height:24px;");
+		html += abs(19, 222, "", "line", "width:40px");
+		html += '<div class="a modslots" style="left:0;top:232px;width:77px;height:290px">';
+		mods.forEach(function (m) {
+			html += '<button type="button" class="slotbox" data-act="open" data-page="mods" title="' + esc(m.name + (m.version ? " " + m.version : "")) + '" style="width:77px;height:50px">' + faceHtml(m, 40) + '</button>';
+		});
+		html += '<button type="button" class="slotbox plusbox" data-act="import-mod" title="Import mod" aria-label="Import mod" style="width:77px;height:50px"><span style="width:34px;height:34px;border-radius:8px;background:#ffffff14;display:grid;place-items:center">' + iconHtml("plus", 22) + '</span></button>';
+		html += '</div>';
+		html += abs(19, 534, "", "line", "width:40px");
+		var bottom = [["files", "Mod files", "files"], ["music", "Music", "music"], ["net", "Multiplayer", "multiplayer"], ["gal", "Screenshots", "screenshots"], ["news", "News", "news"], ["gear", "Settings", "settings"]];
+		for (var i = 0; i < bottom.length; i++) {
+			html += nav("open", iconHtml(bottom[i][0], 24), bottom[i][1], bottom[i][2], "left:27px;top:" + (556 + i * 54) + "px;width:24px;height:24px;");
+		}
+		html += "</div>";
+
+		// Top bar
+		html += '<div class="a topbar-item" style="left:800px;top:0;display:flex;align-items:center;gap:4px">' + iconHtml("task", 18) + '<button type="button" class="g" data-act="open" data-page="tasks" title="Tasks"><span data-ax-task-count>No Running Tasks</span></button></div>';
+		html += '<button type="button" class="a topbar-user" data-act="open" data-page="account" style="left:955px;top:0"><img src="' + av + '" width="22" height="22" style="object-fit:cover;border-radius:50%;display:block" alt=""><span>' + esc(names.slice(0, 18)) + '</span></button>';
+		html += '<button type="button" class="a topbar-link g" data-act="open" data-page="search" style="left:1120px;top:0">' + iconHtml("search", 18) + '<span>Search</span></button>';
+		html += '<button type="button" class="a topbar-link g" data-act="open" data-page="help" style="left:1210px;top:0">' + iconHtml("help", 18) + '<span>Help</span></button>';
+		railHost.innerHTML = html;
+	}
+	function renderHomeAndRail() {
+		renderHomeHost();
+		renderRailHost();
+	}
+
+	/* ---------- home data (mods, packs, saves, screenshots) ---------- */
+	function refreshHomeData() {
+		loadMods(false).then(function (st) {
+			homeData.mods = st.mods;
+			homeData.modsLoaded = true;
+			renderHomeHost();
+			renderRailHost();
+		}).catch(function () { homeData.modsLoaded = true; renderHomeHost(); });
+		listPacks().then(function (packs) {
+			homeData.packs = packs;
+			renderHomeHost();
+		}).catch(function () {});
+		listSaves().then(function (saves) {
+			homeData.saves = saves;
+			renderHomeHost();
+		}).catch(function () {});
+		listShots().then(function (shots) {
+			homeData.shots = shots;
+			var want = lsGet(LS_SHOT);
+			var pick = "";
+			if (want && shots.indexOf(want) >= 0) { pick = want; }
+			else if (shots.length) { pick = shots[shots.length - 1]; }
+			homeData.shotName = pick;
+			homeData.shotUrl = "";
+			if (!pick) { renderHomeHost(); return; }
+			return getShotBytes(pick).then(function (bytes) {
+				if (!bytes || !bytes.length) { renderHomeHost(); return; }
+				if (homeShotUrl) { try { URL.revokeObjectURL(homeShotUrl); } catch (e) {} }
+				homeShotUrl = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+				homeData.shotUrl = homeShotUrl;
+				renderHomeHost();
+			});
+		}).catch(function () {});
+	}
+	function swapHomeShot() {
+		var shots = homeData.shots || [];
+		if (!shots.length) { toast("No screenshots yet. Press F2 in the game to take one."); return; }
+		var cur = lsGet(LS_SHOT);
+		var at = shots.indexOf(cur);
+		var next = shots[(at + 1) % shots.length];
+		lsSet(LS_SHOT, next);
+		homeData.shotName = next;
+		homeData.shotUrl = "";
+		renderHomeHost();
+		getShotBytes(next).then(function (bytes) {
+			if (!bytes || !bytes.length) { return; }
+			if (homeShotUrl) { try { URL.revokeObjectURL(homeShotUrl); } catch (e) {} }
+			homeShotUrl = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+			homeData.shotUrl = homeShotUrl;
+			renderHomeHost();
+		}).catch(function () {});
+	}

@@ -125,14 +125,12 @@ def patch_auth_vault(text):
 
 
 LAUNCHER_ART_CSS = """
-/* Axolotl Client art: real pfp in the sidebar, key art behind the launcher */
-#ax-launcher {
-\tbackground: linear-gradient(180deg, rgba(11, 12, 16, 0.84), rgba(11, 12, 16, 0.95)), url("launcher-bg.jpg") center / cover no-repeat, var(--ax-bg);
-}
-#ax-launcher .ax-side-logo {
-\tbackground: url("icon.png") center / cover no-repeat;
-\tcolor: transparent;
-\tfont-size: 0;
+/* Axolotl Client art: key art behind the launcher home screen */
+#ax-launcher .ax-art-bg {
+	background-image: linear-gradient(#121111 0, #121111a8 30%, #121111c8), url("launcher-bg.jpg");
+	background-position: center;
+	background-size: cover;
+	background-repeat: no-repeat;
 }
 """
 

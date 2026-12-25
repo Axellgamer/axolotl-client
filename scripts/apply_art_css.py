@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Add the launcher art CSS to the staged index.html: axolotl pfp in the sidebar, key art background."""
+"""Add the launcher art CSS to the staged index.html: key art behind the home screen."""
 import argparse
 from pathlib import Path
 
 CSS = (
-    '\n/* Axolotl Client art: real pfp in the sidebar, key art behind the launcher */\n'
-    '#ax-launcher{background:linear-gradient(180deg,rgba(11,12,16,0.84),rgba(11,12,16,0.95)),'
-    'url("launcher-bg.jpg") center / cover no-repeat,var(--ax-bg)}\n'
-    '#ax-launcher .ax-side-logo{background:url("icon.png") center / cover no-repeat;'
-    'color:transparent;font-size:0}\n'
+    '\n/* Axolotl Client art: key art behind the launcher home screen */\n'
+    '#ax-launcher .ax-art-bg{background-image:linear-gradient(#121111 0,#121111a8 30%,#121111c8),'
+    'url("launcher-bg.jpg");background-position:center;background-size:cover;background-repeat:no-repeat}\n'
 )
 
 

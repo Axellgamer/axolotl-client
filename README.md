@@ -14,14 +14,18 @@ the class packs and stages the site with `--mod-engine`.
 
 ## Launcher
 
-The page opens on the Axolotl Client launcher. It embeds the game in the same HTML (`?game=1`), and has:
+The page opens on the Axolotl Client launcher (build-30). It embeds the game in the same HTML (`?game=1`), and has:
 
-- **Instance page:** Minecraft 26.3 + Fabric 0.19.5, launch counters, and shortcuts to every section.
-- **Mods:** add Fabric `.jar` files, switch mods on or off, and remove them. Mods are stored in the browser (`minecraft_web263` IndexedDB, `/config/mods/`).
-- **Axolothrinth:** a Modrinth browser in the launcher. Search Fabric mods and install them in one click.
+- **Home:** profiles, launch and launch offline buttons, profile cards for Mods, Resource Packs, Saves, Multiplayer, Shader Pack and Screenshots, and the current version strip.
+- **Mods:** list installed Fabric `.jar` mods (name, file size, icon), switch mods on or off, remove them, import `.jar`/`.zip` files (button or drag-and-drop), and download a stored mod file. Mods live in the browser (`minecraft_web263` IndexedDB, `/config/mods/`).
+- **Profiles:** create, switch, edit (name, Minecraft version, Fabric version), duplicate, delete, export and import profiles. Profiles are saved in this browser and keep launches and the AXOLOTCHISMP pack switch.
+- **Axolothrinth:** a Modrinth browser in the launcher. Search and install Fabric mods with their required dependencies (Minecraft 26.3, Fabric; Fabric API is added automatically), and browse and install Fabric Modrinth modpacks (`.mrpack`) with sha1 checks, overrides in `/config`, and a Remove button on the Mods and Resource Packs pages.
+- **Resource packs:** the bundled AXOLOTCHISMP packs switch (2D v13, 3D v15, Off), add and remove `.zip` packs, and enable or disable packs.
+- **Saves, Multiplayer, Screenshots:** list and remove worlds, launch with a world link, the AXOLOCHI-SMP server entry and saved servers, and real `/screenshots` files with home-screen selection and import.
 - **File manager:** browse and edit mod configs under `/config`, upload files, and delete files.
 - **Settings:** render scale, 3D scene scale, graphics API, shader warm-up, start without mods, and touch controls.
 - **Refresh:** the Refresh button (or F5 / Ctrl+R while the game runs) closes the game iframe, shows the launcher, and relaunches the game without reloading the page.
+- **Tasks, Account, Search, Help, News, Share:** real task list for downloads and installs, launcher account name/picture, local search, help, release notes, and profile JSON sharing. Store, Skins and Music show honest "not available yet" messages.
 
 ## Add a mod
 
