@@ -349,8 +349,22 @@ public final class WebWorkerNet {
 
 	static void announceWorkerFailed(final Throwable error) {
 		System.out.println("[26.3-server] worker boot failed: " + error);
-		for (Throwable cause = error.getCause(); cause != null && cause != cause.getCause(); cause = cause.getCause()) {
-			System.out.println("[26.3-server]   caused by: " + cause);
+		if (error != null) {
+			StackTraceElement[] trace = error.getStackTrace();
+			if (trace != null) {
+				for (StackTraceElement element : trace) {
+					System.out.println("[26.3-server]   at " + element);
+				}
+			}
+			for (Throwable cause = error.getCause(); cause != null && cause != cause.getCause(); cause = cause.getCause()) {
+				System.out.println("[26.3-server]   caused by: " + cause);
+				StackTraceElement[] causeTrace = cause.getStackTrace();
+				if (causeTrace != null) {
+					for (StackTraceElement element : causeTrace) {
+						System.out.println("[26.3-server]     at " + element);
+					}
+				}
+			}
 		}
 		WebWorkerTransport.selfSend(WebWorkerBoot.CHANNEL, WebWorkerBoot.failed(String.valueOf(error)));
 	}
