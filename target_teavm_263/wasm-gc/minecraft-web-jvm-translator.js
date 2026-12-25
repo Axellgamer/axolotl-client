@@ -29123,6 +29123,61 @@ staticMethods:withBare({
 "mathMultiplyHighS64(JJ)J"(x,y){return _I64((_I64(x)*_I64(y))>>64n);},
 "mathDivideUnsigned(JJ)J"(a,b){const bd=BigInt.asUintN(64,b);if(bd===0n)throw _mEx(_JL+"ArithmeticException","/ by zero");return _I64(BigInt.asUintN(64,a)/bd);},
 "mathRemainderUnsigned(JJ)J"(a,b){const bd=BigInt.asUintN(64,b);if(bd===0n)throw _mEx(_JL+"ArithmeticException","/ by zero");return _I64(BigInt.asUintN(64,a)%bd);}})});
+{
+let _stbiLastErr=null,_stbiFlip=false;
+const _stbiSetInt=function(buf,val){if(buf!=null)_iv(buf,"put","(II)Ljava/nio/IntBuffer;",[0,val|0]);};
+const _stbiLoad=function(buf,x,y,comp,req){
+if(buf==null){_stbiLastErr="null buffer";return null;}
+let img=null;
+try{
+img=_is("com/mojang/blaze3d/platform/NativeImage","read","(Ljava/nio/ByteBuffer;)Lcom/mojang/blaze3d/platform/NativeImage;",[buf]);
+const w=_iv(img,"getWidth","()I",_EA)|0,h=_iv(img,"getHeight","()I",_EA)|0;
+const abgr=_iv(img,"getPixelsABGR","()[I",_EA);
+const outCh=(req|0)>0?(req|0):4;
+const bytes=new Int8Array(w*h*outCh);bytes.__cls="[B";bytes.__elemType="B";
+let o=0;
+for(let row=0;row<h;row++){
+const sy=_stbiFlip?(h-1-row):row,base=sy*w;
+for(let col=0;col<w;col++){
+const p=abgr[base+col]|0;
+const r=p&0xFF,g=(p>>>8)&0xFF,b=(p>>>16)&0xFF,a=(p>>>24)&0xFF;
+if(outCh===1){bytes[o++]=(r===g&&g===b)?r:((r*77+g*150+b*29)>>8);}
+else if(outCh===2){bytes[o++]=(r===g&&g===b)?r:((r*77+g*150+b*29)>>8);bytes[o++]=a;}
+else if(outCh===3){bytes[o++]=r;bytes[o++]=g;bytes[o++]=b;}
+else{bytes[o++]=r;bytes[o++]=g;bytes[o++]=b;bytes[o++]=a;}}}
+const out=_is("org/lwjgl/system/MemoryUtil","memAlloc","(I)Ljava/nio/ByteBuffer;",[bytes.length]);
+_iv(out,"put","([B)Ljava/nio/ByteBuffer;",[bytes]);
+_iv(out,"flip","()Ljava/nio/Buffer;",_EA);
+_stbiSetInt(x,w);_stbiSetInt(y,h);_stbiSetInt(comp,4);
+_stbiLastErr=null;
+return out;
+}catch(e){
+_stbiLastErr=String((e&&(e.detailMessage||e.message))||e||"stbi_load_from_memory failed");
+return null;
+}finally{
+if(img!=null){try{_iv(img,"close","()V",_EA);}catch(_c){}}}};
+regNew("org/lwjgl/stb/STBImage",{
+staticMethods:withBare({
+"stbi_load_from_memory(Ljava/nio/ByteBuffer;Ljava/nio/IntBuffer;Ljava/nio/IntBuffer;Ljava/nio/IntBuffer;I)Ljava/nio/ByteBuffer;"(buf,x,y,comp,req){return _stbiLoad(buf,x,y,comp,req);},
+"stbi_info_from_memory(Ljava/nio/ByteBuffer;Ljava/nio/IntBuffer;Ljava/nio/IntBuffer;Ljava/nio/IntBuffer;)Z"(buf,x,y,comp){
+if(buf==null){_stbiLastErr="null buffer";return 0;}
+let img=null;
+try{
+img=_is("com/mojang/blaze3d/platform/NativeImage","read","(Ljava/nio/ByteBuffer;)Lcom/mojang/blaze3d/platform/NativeImage;",[buf]);
+_stbiSetInt(x,_iv(img,"getWidth","()I",_EA)|0);
+_stbiSetInt(y,_iv(img,"getHeight","()I",_EA)|0);
+_stbiSetInt(comp,4);
+_stbiLastErr=null;
+return 1;
+}catch(e){
+_stbiLastErr=String((e&&(e.detailMessage||e.message))||e||"stbi_info_from_memory failed");
+return 0;
+}finally{if(img!=null){try{_iv(img,"close","()V",_EA);}catch(_c){}}}},
+"stbi_image_free(Ljava/nio/ByteBuffer;)V"(buf){if(buf!=null)_is("org/lwjgl/system/MemoryUtil","memFree","(Ljava/nio/ByteBuffer;)V",[buf]);},
+"nstbi_image_free(J)V"(addr){if(addr&&addr!==0n)_is("org/lwjgl/system/MemoryUtil","nmemFree","(J)V",[addr]);},
+"stbi_failure_reason()Ljava/lang/String;"(){return _stbiLastErr==null?null:_js(_stbiLastErr);},
+"stbi_set_flip_vertically_on_load(Z)V"(v){_stbiFlip=!!v;}})});
+}
 const _p2w={Z:_JL+"Boolean",B:_JL+"Byte",C:_JL+"Character",S:_JL+"Short",I:_JL+"Integer",J:_JL+"Long",F:_JL+"Float",D:_JL+"Double",V:_JL+"Void",boolean:_JL+"Boolean",byte:_JL+"Byte",char:_JL+"Character",short:_JL+"Short",int:_JL+"Integer",long:_JL+"Long",float:_JL+"Float",double:_JL+"Double",void:_JL+"Void"};
 const _w2p={};_w2p[_JL+"Boolean"]="Z";_w2p[_JL+"Byte"]="B";_w2p[_JL+"Character"]="C";_w2p[_JL+"Short"]="S";_w2p[_JL+"Integer"]="I";_w2p[_JL+"Long"]="J";_w2p[_JL+"Float"]="F";_w2p[_JL+"Double"]="D";_w2p[_JL+"Void"]="V";
 const _cuP2W=function(c){if(!c)return null;const n=classObjInternalName(c);return _p2w[n]?_gco(_p2w[n]):c;};
@@ -79958,6 +80013,24 @@ if(ST[fl[i]]==="$assertionsDisabled"&&ST[fl[i+1]]==="Z"){
 const s=setterOf(fBase[shCi]+(i>>2),"I");
 if(s&&typeof s.f==="function")try{s.f(s.lo,null,1);}catch(_x){}
 break;}}}
+// TeaVM WASM lacks java.nio.channels.Channels, which Mojang's TextureUtil.readResource(InputStream)
+// calls via Channels.newChannel. Read the stream directly into MemoryUtil.memAlloc so mods like
+// Flywheel/Create Fly (NoiseTextures.readLuminance) do not fail initial resource reload.
+answer("com/mojang/blaze3d/platform/TextureUtil","readResource(Ljava/io/InputStream;)Ljava/nio/ByteBuffer;",function(r,inp){
+if(inp==null)throw r.makeException(_JL+"NullPointerException","inputStream");
+const parts=[];let total=0;
+const tmp=new Int8Array(8192);tmp.__cls="[B";tmp.__elemType="B";
+for(;;){
+const n=r.invokeVirtual(inp,"read","([BII)I",[tmp,0,8192])|0;
+if(n<0)break;
+if(n>0){parts.push(tmp.slice(0,n));total+=n;}}
+const all=new Int8Array(total);all.__cls="[B";all.__elemType="B";
+let off=0;
+for(let i=0;i<parts.length;i++){all.set(parts[i],off);off+=parts[i].length;}
+const out=r.invokeStatic("org/lwjgl/system/MemoryUtil","memAlloc","(I)Ljava/nio/ByteBuffer;",[Math.max(1,total)]);
+if(total>0)r.invokeVirtual(out,"put","([B)Ljava/nio/ByteBuffer;",[all]);
+r.invokeVirtual(out,"flip","()Ljava/nio/Buffer;",_EA);
+return out;});
 // From here on mods and the game have the same files; before the game starts, so that what it wraps its file
 // system in sits on top of the mod jars' place in it.
 if(typeof E.x_fsMount==="function"){
@@ -83831,6 +83904,92 @@ if(!rt._engine.restored(cls,key))return;
 try{rt.putStatic(cls,field,"Z",1);}catch(x){}};
 skip(_MC+"client/Minecraft","run()V","web263SkipRun");
 skip(_MC+"server/MinecraftServer","runServer()V","web263SkipRunServer");}
+/** When Mojang's MinecraftServer.runServer() had to be restored for a mod mixin, ownLoops() sets
+    web263SkipRunServer so the blocking while-loop never runs. Replay startup/shutdown mixin injections
+    woven into runServer() (such as Fabric API's SERVER_STARTING/SERVER_STARTED and mod shutdown hooks)
+    around Webcraft's startServerLoop() and exitServerLoop(). Returns how many handlers were wired. */
+function serverLoopHooks(rt,warn){
+const S=_MC+"server/MinecraftServer",K="runServer()V";
+if(!rt._engine.restored(S,K))return 0;
+const CI="org/spongepowered/asm/mixin/injection/callback/CallbackInfo",HD="(L"+CI+";)V";
+const c=rt._resolveClassNoInit(S),md=c&&c.methodDefs?c.methodDefs[K]:null,b=md&&md.code?md.code.bytes:null,at=b?insnStarts(b):null;
+if(!at||!c.cp)return 0;
+const beforeInit=[],afterInit=[],beforeStop=[],afterStop=[];
+const seen=new Set();
+let phase="beforeInit";
+for(let k=0;k+1<at.length;k++){
+const op=b[at[k]];
+if(op===0xB4){
+const r=c.cp[u2At(b,at[k]+1)];
+if(r&&r.name==="running"&&phase==="afterInit")phase="loop";
+continue;}
+if(op===0xB5){
+const r=c.cp[u2At(b,at[k]+1)];
+if(r&&r.name==="stopped")phase="beforeStop";
+continue;}
+if(op!==0xB6&&op!==0xB7&&op!==0xB8)continue;
+const r=c.cp[u2At(b,at[k]+1)];
+if(!r||typeof r.name!=="string")continue;
+if(r.name==="initServer"){if(phase==="beforeInit")phase="afterInit";continue;}
+if(r.name==="isPaused"||r.name==="processPacketsAndTick"||r.name==="tickServer"){
+if(phase==="afterInit")phase="loop";continue;}
+if(r.name==="stopServer"){if(phase==="beforeStop")phase="afterStop";continue;}
+if(r.name==="constructOrExtractCrashReport"||r.name==="onServerCrash"||r.name==="fillSystemReport"){
+phase="skip";continue;}
+if(r.owner!==S||!r.name.startsWith("handler$"))continue;
+if(phase==="loop"||phase==="skip"){
+const key=S+"."+r.name+r.descriptor;
+if(!seen.has(key)){seen.add(key);rt._engine.mixins.unhooked.push(key);warn("A mod's hook into the server loop did not run here: "+key);}
+continue;}
+if(seen.has(r.name))continue;
+seen.add(r.name);
+if(r.descriptor!==HD){
+const key=S+"."+r.name+r.descriptor;
+rt._engine.mixins.unhooked.push(key);
+warn("A mod's hook into the server lifecycle did not run here: "+key);
+continue;}
+const entry={name:r.name,isStatic:op===0xB8};
+if(phase==="beforeInit")beforeInit.push(entry);
+else if(phase==="afterInit")afterInit.push(entry);
+else if(phase==="beforeStop")beforeStop.push(entry);
+else afterStop.push(entry);}
+const total=beforeInit.length+afterInit.length+beforeStop.length+afterStop.length;
+if(total===0)return 0;
+const call=function(r,self,h){
+const ci=r.newInstance(CI);
+r.invokeSpecial(ci,CI,"<init>","(Ljava/lang/String;Z)V",["runServer",1]);
+if(h.isStatic)r.invokeStatic(S,h.name,HD,[ci]);
+else r.invokeSpecial(self,S,h.name,HD,[ci]);
+return ci;};
+if(beforeInit.length||afterInit.length){
+const startKey="startServerLoop()Z",ownStart=rt._engine.own(S,startKey);
+if(ownStart){
+const wrapStart=function(r,self){
+for(const h of beforeInit){
+try{
+const ci=call(r,self,h);
+if(r.invokeVirtual(ci,"isCancelled","()Z",_EA))return 0;
+}catch(x){warn("A mod's hook into server startup did not run here: "+h.name,x);}}
+const ok=ownStart(r,self)?1:0;
+if(ok){
+for(const h of afterInit){
+try{call(r,self,h);}catch(x){warn("A mod's hook into server startup did not run here: "+h.name,x);}}}
+return ok;};
+rt._engine.replace(S,startKey,wrapStart);
+rt._engine.answer(S,startKey,wrapStart);}}
+if(beforeStop.length||afterStop.length){
+const exitKey="exitServerLoop()V",ownExit=rt._engine.own(S,exitKey);
+if(ownExit){
+const wrapExit=function(r,self){
+for(const h of beforeStop){
+try{call(r,self,h);}catch(x){warn("A mod's hook into server shutdown did not run here: "+h.name,x);}}
+try{ownExit(r,self);}
+finally{
+for(const h of afterStop){
+try{call(r,self,h);}catch(x){warn("A mod's hook into server shutdown did not run here: "+h.name,x);}}}};
+rt._engine.replace(S,exitKey,wrapExit);
+rt._engine.answer(S,exitKey,wrapExit);}}
+return total;}
 /** In its worker the server is one that mods reach over a connection only, with no client beside it: to them it is
     a dedicated server. The game's own code keeps its own answer. */
 function serverAlone(rt){
@@ -85736,6 +85895,7 @@ records=loadEngineMods(rt,jars,{side,onError:parts.onError,mixinCache:parts.mixi
 if(rt._modLoader&&rt._modLoader.byId.size>0)try{modJarStreams(rt);}catch(x){warn("Files in mod jars cannot be opened by the game",x);}
 try{ownLoops(rt);if(side==="server")serverAlone(rt);}catch(x){warn("The start of the game's loops is not prepared for mods",x);}
 if(side==="server"&&rt._modLoader&&rt._modLoader.byId.size>0)try{const n=serverStart(rt,warn);if(n>0&&parts.log)parts.log("server start hooks of mods: "+n);}catch(x){warn("Hooks of mods into the start of the server are not in place",x);}
+if(side==="server"&&rt._modLoader&&rt._modLoader.byId.size>0)try{const n=serverLoopHooks(rt,warn);if(n>0&&parts.log)parts.log("server loop lifecycle hooks of mods: "+n);}catch(x){warn("Hooks of mods into the server loop lifecycle are not in place",x);}
 // Pump mod background fibers (e.g. ScheduledThreadPoolExecutor / SecondOrderDynamics) on client & server ticks.
 if(rt._engine&&typeof rt._engine.replace==="function"&&rt._modLoader&&rt._modLoader.byId.size>0){
 try{

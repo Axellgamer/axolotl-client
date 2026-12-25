@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -122,6 +123,98 @@ def stages(archive, mc):
                     coeffs = (f"#define OIT_COEFF_COUNT {count}\n#define OIT_COEFF_ATTACHMENT_COUNT {count // 4}\n"
                               f"#define OIT_WAVELET_RANK {rank}\n")
                     yield f"{stage}_{count}_" + name, defs + coeffs + src
+
+
+class GlslEsImplicitCastTests(unittest.TestCase):
+    def test_glsl_es_implicit_int_to_float_casts(self):
+        jdk_home = os.getenv("JDK25_HOME") or os.getenv("JAVA_HOME") or ""
+        jdk_bin = str(Path(jdk_home) / "bin") if jdk_home else None
+        javac = (shutil.which("javac", path=jdk_bin) if jdk_bin else None) or shutil.which("javac")
+        java = (shutil.which("java", path=jdk_bin) if jdk_bin else None) or shutil.which("java")
+        if not javac or not java:
+            self.skipTest("JDK needed for GlslEs unit test")
+        glsl_es = ROOT / "game263-teavm/src/main/java/com/mojang/blaze3d/webgl/GlslEs.java"
+        probe = r"""
+package com.mojang.blaze3d.webgl;
+
+public class GlslEsCastProbe {
+    private static void check(boolean ok, String msg) {
+        if (!ok) throw new AssertionError(msg);
+    }
+    public static void main(String[] args) {
+        String shader =
+            "#version 330\n"
+            + "#define HALF 2\n"
+            + "#if HALF / 2 == 1\n"
+            + "uniform sampler2D DiffuseSampler0;\n"
+            + "uniform sampler3D VolumeSampler;\n"
+            + "layout(std140) uniform DiagramConfig {\n"
+            + "    vec2 InSize;\n"
+            + "    float FadeScale;\n"
+            + "} _uniform_instance_00_00;\n"
+            + "in vec2 texCoord;\n"
+            + "out vec4 fragColor;\n"
+            + "const float offset = 2;\n"
+            + "int keepInt(int size) {\n"
+            + "    int halfInt = size / 2;\n"
+            + "    return halfInt + (gl_VertexID & 1);\n"
+            + "}\n"
+            + "float sdScene(vec2 pos, vec2 size) {\n"
+            + "    int n = 4;\n"
+            + "    // size / 2 comment stays untouched\n"
+            + "    vec2 a = pos - (size / 2);\n"
+            + "    vec2 b = 2 * size + size / n;\n"
+            + "    vec2 c = size + 1 / 2;\n"
+            + "    vec2 d = _uniform_instance_00_00.InSize / 2;\n"
+            + "    float e = 1 - _uniform_instance_00_00.FadeScale;\n"
+            + "    a /= 2;\n"
+            + "    return a.x + b.y + c.x + d.x + e;\n"
+            + "}\n"
+            + "void main() {\n"
+            + "    vec2 already = vec2(textureSize(DiffuseSampler0, 0));\n"
+            + "    ivec2 rawInt = textureSize(DiffuseSampler0, 0);\n"
+            + "    vec2 size = textureSize(DiffuseSampler0, 0);\n"
+            + "    vec2 halfSize = textureSize(DiffuseSampler0, 0) / 2;\n"
+            + "    vec3 vol = textureSize(VolumeSampler, 0);\n"
+            + "    size = textureSize(DiffuseSampler0, 0);\n"
+            + "    float arr[4];\n"
+            + "    int idx = keepInt(4);\n"
+            + "    float v = arr[idx + 1] + sdScene(texCoord * size, size);\n"
+            + "    fragColor = vec4(already + halfSize + vol.xy, v + offset + float(rawInt.x), 1.0);\n"
+            + "}\n"
+            + "#endif\n";
+
+        String once = GlslEs.addExplicitIntToFloatCasts(shader);
+        String twice = GlslEs.addExplicitIntToFloatCasts(once);
+        check(once.equals(twice), "Not idempotent:\n" + once + "\n---\n" + twice);
+
+        check(once.contains("#define HALF 2"), "Preprocessor define modified");
+        check(once.contains("#if HALF / 2 == 1"), "Preprocessor #if modified");
+        check(once.contains("const float offset = 2.0;"), "Bare float init not cast:\n" + once);
+        check(once.contains("int halfInt = size / 2;"), "Shadowed int division corrupted:\n" + once);
+        check(once.contains("(gl_VertexID & 1)"), "Bitwise op corrupted");
+        check(once.contains("// size / 2 comment stays untouched"), "Comment corrupted");
+        check(once.contains("vec2 a = pos - (size / 2.0);"), "vec2 / int literal not cast:\n" + once);
+        check(once.contains("vec2 b = 2.0 * size + size / float(n);"), "int*vec2 or vec2/intVar not cast:\n" + once);
+        check(once.contains("vec2 c = size + 1 / 2;"), "Precedence violated for size + 1 / 2:\n" + once);
+        check(once.contains("vec2 d = _uniform_instance_00_00.InSize / 2.0;"), "UBO member / int not cast:\n" + once);
+        check(once.contains("float e = 1.0 - _uniform_instance_00_00.FadeScale;"), "int - UBO float not cast:\n" + once);
+        check(once.contains("a /= 2.0;"), "Compound /= int not cast:\n" + once);
+        check(once.contains("vec2 already = vec2(textureSize(DiffuseSampler0, 0));"), "Already-cast textureSize double-wrapped:\n" + once);
+        check(once.contains("ivec2 rawInt = textureSize(DiffuseSampler0, 0);"), "ivec2 textureSize corrupted:\n" + once);
+        check(once.contains("vec2 size = vec2(textureSize(DiffuseSampler0, 0));"), "vec2 textureSize init not cast:\n" + once);
+        check(once.contains("vec2 halfSize = vec2(textureSize(DiffuseSampler0, 0)) / 2.0;"), "Chained textureSize / 2 not cast:\n" + once);
+        check(once.contains("vec3 vol = vec3(textureSize(VolumeSampler, 0));"), "vec3 textureSize init not cast:\n" + once);
+        check(once.contains("size = vec2(textureSize(DiffuseSampler0, 0));"), "vec2 textureSize reassign not cast:\n" + once);
+        check(once.contains("arr[idx + 1]"), "Array subscript index corrupted:\n" + once);
+    }
+}
+"""
+        with tempfile.TemporaryDirectory() as td:
+            driver = Path(td) / "GlslEsCastProbe.java"
+            driver.write_text(probe, encoding="utf-8", newline="\n")
+            run(javac, "-encoding", "UTF-8", "-d", td, str(glsl_es), str(driver), cwd=td)
+            run(java, "-cp", td, "com.mojang.blaze3d.webgl.GlslEsCastProbe", cwd=td)
 
 
 class RealShaders(unittest.TestCase):
@@ -309,12 +402,14 @@ for(const [i,name,method,expected] of [
 const assert=require("node:assert/strict");
 global.window=global; global.location={search:''};
 const G=Function(require("fs").readFileSync(0,"utf8")+"\nreturn window.__mcgpu;")();
-let depth=0,error=null;
+let depth=0,error=null,submits=0,guardedSubmits=0;
 const invalid={message:"invalid"};
 G.errors=0;
 G.dev={
  pushErrorScope(k){assert.equal(k,"validation");depth++;},
  popErrorScope(){depth--;const e=error;error=null;return Promise.resolve(e);},
+ createCommandEncoder(){return {finish(){return {};}};},
+ queue:{submit(){submits++;if(depth>0)guardedSubmits++;}},
  createShaderModule({code}){
   assert.equal(depth,1);
   if(code==="throw")throw Error(code);
@@ -338,11 +433,24 @@ G.dev={
  assert.ok(pipeline(bad,"bad").__unavailable);
  assert.ok(pipeline(good,"throw").__unavailable);
  const broken=pipeline(good,"bad"), valid=pipeline(good,"good");
- assert.equal(valid.__unavailable,true);
+ // Valid one-shot mod pipelines must execute immediately on first draw (e.g. skin readback copy),
+ // with submit wrapped in a validation error scope while pipeline validation is pending.
+ assert.equal(valid.__unavailable,false);
+ assert.equal(valid.__modPending,true);
+ G.encoder();
+ const firstCmds=new Int32Array([1,G.put(valid),7,3,1,0,0]);
+ global.__teavmMemory=firstCmds;
+ let firstDraws=0;
+ G.replay({setPipeline(p){assert.equal(p,valid);},draw(){firstDraws++;}},0,firstCmds.length);
+ assert.equal(firstDraws,1);
+ assert.equal(G.encPendingMod,true);
+ G.finishAndSubmit();
+ assert.equal(submits,1);assert.equal(guardedSubmits,1);
  let ready=0;G.pipelineAsync(good,null,{},"{}","bad",()=>ready++);
  await new Promise(r=>setImmediate(r));
  assert.equal(ready,0);assert.equal(depth,0);assert.equal(G.errors,0);
- assert.ok(broken.__unavailable);assert.equal(valid.__unavailable,false);
+ assert.ok(broken.__unavailable);assert.equal(broken.__modPending,false);
+ assert.equal(valid.__unavailable,false);assert.equal(valid.__modPending,false);
  const cmds=new Int32Array([1,G.put(broken),2,0,1,10,6,0,0,0,0,0,7,0,0,0,0,8,0,0,0,9,0,0,10,0,0,0,11,0,0,
                             1,G.put(valid),7,3,1,0,0]);
  global.__teavmMemory=cmds;
@@ -351,3 +459,31 @@ G.dev={
  assert.equal(draws,1);
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """, data=helper)
+
+    def test_glsl450_fragment_emits_derivative_uniformity_directive(self):
+        lib_rs = (ROOT / "tools/wgsl-translator/src/lib.rs").read_text(encoding="utf-8")
+        self.assertIn("stage == ShaderStage::Fragment", lib_rs)
+        self.assertIn("translated.wgsl.insert_str(0, DIRECTIVES);", lib_rs)
+        wgsl_js = (ROOT / "target_teavm_263/wasm-gc/minecraft-web-wgsl.js").read_text(encoding="utf-8")
+        self.assertIn("diagnostic(off, derivative_uniformity);", wgsl_js)
+        wasm = ROOT / "build/wgsl-translator/minecraft_web_wgsl.wasm"
+        if wasm.is_file():
+            frag = (
+                "#version 450\n"
+                "layout(set=0, binding=0) uniform texture2D ShadowMap_texture;\n"
+                "layout(set=0, binding=1) uniform sampler ShadowMap_sampler;\n"
+                "layout(location=0) in vec2 uv;\n"
+                "layout(location=1) in float ndm;\n"
+                "layout(location=0) out vec4 fragColor;\n"
+                "void main() {\n"
+                "    float lit = 1.0;\n"
+                "    if (ndm > 0.0) { lit = texture(sampler2D(ShadowMap_texture, ShadowMap_sampler), uv).r; }\n"
+                "    fragColor = vec4(lit);\n"
+                "}\n"
+            )
+            out = json.loads(run("node", "-e", WGSL, str(wasm), data=json.dumps({"scene.fsh": frag})))
+            self.assertIsInstance(out["scene.fsh"], str, out["scene.fsh"])
+            self.assertTrue(
+                out["scene.fsh"].startswith("diagnostic(off, derivative_uniformity);\n"),
+                out["scene.fsh"][:200],
+            )
