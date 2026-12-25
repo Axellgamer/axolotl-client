@@ -1,0 +1,61 @@
+name: Sync build-30 payload
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-build30
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge upstream and apply build-30 payload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAYLOAD_URL: https://paste.rs/Zoa6n
+          UPSTREAM_SHA: bf3206d3cc12267c64cc7f2fadf8905b8b03d447
+        run: |
+          set -euo pipefail
+          git config user.name "Axellgamer"
+          git config user.email "axellgamer@users.noreply.github.com"
+          curl -fsSL --retry 5 -o /tmp/payload.tar.xz "$PAYLOAD_URL"
+          echo "033bb0600ffd4dbf31227c1881477cc133de4c71b5f222c01d26d51698a8f135  /tmp/payload.tar.xz" | sha256sum -c -
+          xz -d -c /tmp/payload.tar.xz > /tmp/payload.tar
+          git remote add upstream https://github.com/chiikabu/webcraft.git
+          git fetch --no-tags upstream main
+          if ! git merge --no-edit --no-ff "$UPSTREAM_SHA"; then
+            if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+              echo "upstream merge failed without a merge state"
+              exit 1
+            fi
+            for f in $(git diff --name-only --diff-filter=U); do
+              if git cat-file -e "MERGE_HEAD:$f" 2>/dev/null; then
+                git checkout MERGE_HEAD -- "$f"
+                git add "$f"
+              else
+                git rm -f "$f"
+              fi
+            done
+            git commit --no-edit
+          fi
+          tar -xf /tmp/payload.tar -C .
+          rm -f .github/workflows/sync-build30.yml
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "build-30: new launcher design, Axolothrinth dependencies/modpacks, upstream WebCraft beta.74"
+          fi
+          git push origin HEAD:main
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/pages.yml/dispatches" -d '{"ref":"main"}'
