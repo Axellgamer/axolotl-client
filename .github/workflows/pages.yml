@@ -1,1 +1,170 @@
-__PAGES_YML__
+name: Build and deploy Axolotl Client
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+env:
+  JDK17_HOME: ${{ github.workspace }}/.jdks/17
+  JDK25_HOME: ${{ github.workspace }}/.jdks/25
+  MC_DIR: ${{ github.workspace }}/.minecraft
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          architecture: x64
+
+      - name: Install JDK 25 next to JDK 17
+        run: |
+          set -euo pipefail
+          mkdir -p "$JDK17_HOME" "$JDK25_HOME"
+          cp -a "$JAVA_HOME/." "$JDK17_HOME/"
+          url="https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse"
+          curl -fsSL "$url" -o /tmp/jdk25.tgz
+          tar xzf /tmp/jdk25.tgz -C "$JDK25_HOME" --strip-components=1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Python packages
+        run: python -m pip install --upgrade pip && python -m pip install -r scripts/requirements-ci.txt brotli
+
+      - name: Cache Minecraft files and build outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            .minecraft
+            build/teavm
+            build/engine-cache
+            build/stage-cache
+          key: axolotl-${{ hashFiles('port_version.json', 'patches/manifest.json') }}
+          restore-keys: axolotl-
+
+      - name: Fetch Minecraft 26.3 files
+        run: |
+          python scripts/fetch_minecraft.py --minecraft-dir "$MC_DIR" \
+            --mixin-libs .mixin-libs --fabric-api build/fabric-api.jar
+          mkdir -p build/gamelibs
+          find "$MC_DIR/libraries" -name '*.jar' -exec ln -sf {} build/gamelibs/ \;
+
+      - name: Decompile and patch the game sources
+        run: python build.py sources --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 2
+
+      - name: Apply the Axolotl title screen layout
+        run: python tools/brand/patch_title_screen.py
+
+      - name: Add the AXOLOCHI-SMP server
+        run: python tools/brand/patch_axolotl_game.py
+
+      - name: Compile the patched game jar
+        run: python build.py jar --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
+      - name: Build the patched TeaVM compiler
+        run: python build.py compiler --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
+      - name: Link the plain client
+        run: python build.py link --fast --no-wasm-opt --link-memory-mb 8192 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
+      - name: Link the Java mod engine
+        env:
+          JAVA_HOME: ${{ env.JDK17_HOME }}
+          JAVA_TOOL_OPTIONS: -Xss32m
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs=-Xmx2G \
+            "-Dmaven.repo.local=$PWD/build/teavm/maven" \
+            "-Porg.gradle.java.installations.paths=$JDK17_HOME,$JDK25_HOME" \
+            "-Pgame263.reconstructedJar=$PWD/build/client-26.3-patched.jar" \
+            "-Pweb263.modEngine=true" "-Pweb263.linkMemoryMb=6144" \
+            :target_teavm_263:generateWasmGC
+
+      - name: Prepare the mod engine class packs
+        run: |
+          set -euo pipefail
+          PATH="$JDK25_HOME/bin:$PATH" python -I scripts/mod_engine/prepare.py \
+            --jdk "$JDK25_HOME" \
+            --jar "$MC_DIR/versions/26.3/26.3.jar" \
+            --libraries build/gamelibs \
+            --mixin-libs .mixin-libs \
+            --fabric-api build/fabric-api.jar \
+            --out build/mod-engine --no-wasm-opt
+          PATH="$JDK25_HOME/bin:$PATH" node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-classes.zip
+
+      - name: Build the brand images
+        run: python scripts/apply_brand.py
+
+      - name: Stage the playable site with the mod engine
+        env:
+          PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
+        run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
+      - name: Apply the launcher design and pack manager
+        run: python tools/brand/patch_launcher.py
+
+      - name: Add the touch layout launcher option
+        run: python tools/brand/patch_launcher_touch.py
+
+      - name: Apply the page branding
+        run: python scripts/apply_stage_brand.py --web site
+
+      - name: Add the launcher art styles
+        run: python scripts/apply_art_css.py --web site
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Pack the single-file download
+        id: pack
+        continue-on-error: true
+        run: |
+          python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html
+          ls -lh dist/
+
+      - name: Publish the single-file download
+        if: steps.pack.outcome == 'success'
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-29
+          name: Axolotl Client build-29
+          body: Single-file Axolotl Client HTML (build-29) with the live Fabric mod engine and Bedrock touch controls.
+          files: dist/axolotl-client.html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
