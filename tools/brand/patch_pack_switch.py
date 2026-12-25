@@ -6,9 +6,13 @@ The screen lives in the JVM port, where the browser helper class is not on the
 class path, so the screen gets two small hooks and the web pack manager fills
 them in at boot.
 """
+import hashlib
+import json
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+MANIFEST = REPO / "patches" / "manifest.json"
+CLASS = "net/minecraft/client/gui/screens/packs/PackSelectionScreen"
 SCREEN = REPO / "port263" / "java" / "net" / "minecraft" / "client" / "gui" / "screens" / "packs" / "PackSelectionScreen.java"
 WEB_PACKS = REPO / "target_teavm_263" / "src" / "main" / "java" / "net" / "minecraft" / "client" / "web" / "WebPacks.java"
 
@@ -87,6 +91,22 @@ def patch_screen(path=SCREEN):
     return True
 
 
+def update_manifest(path=SCREEN, manifest_path=MANIFEST):
+    """Keep the patch manifest hash in sync with the rewritten screen source."""
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entry = manifest["classes"][CLASS]
+    rel = path.resolve().relative_to(REPO.resolve()).as_posix()
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    changed = False
+    for output in entry["outputs"]:
+        if output["path"] == rel and output["sha256"] != digest:
+            output["sha256"] = digest
+            changed = True
+    if changed:
+        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return changed
+
+
 def wire_web_packs(path=WEB_PACKS):
     """Fill the hooks from the web pack manager, which sits next to AxolotlSmp."""
     text = path.read_text(encoding="utf-8")
@@ -108,9 +128,12 @@ def wire_web_packs(path=WEB_PACKS):
 
 def main():
     screen = patch_screen()
+    manifest = update_manifest()
     wire = wire_web_packs()
-    print("pack switch screen %s, web hooks %s" % ("patched" if screen else "already patched",
-                                                   "wired" if wire else "already wired"))
+    print("pack switch screen %s, manifest %s, web hooks %s" % (
+        "patched" if screen else "already patched",
+        "updated" if manifest else "in sync",
+        "wired" if wire else "already wired"))
 
 
 if __name__ == "__main__":
