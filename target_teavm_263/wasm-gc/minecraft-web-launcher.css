@@ -1,4 +1,4 @@
-/* Axolotl Client launcher UI (build-30): Modrinth-style home, rail and panels */
+/* Axolotl Client launcher UI (build-35): Modrinth-style home, rail, panels and file manager */
 #ax-launcher {
 	--ax-bg: #121111;
 	--ax-panel: #0f0d0d;
@@ -257,15 +257,78 @@
 #ax-launcher .ax-result-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 8px; }
 #ax-launcher .ax-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; color: #bbb; font-size: 13px; }
 
-/* File manager */
-#ax-launcher .ax-file-table { width: 100%; border-collapse: collapse; background: #222; border: 1px solid #2a2626; border-radius: 6px; overflow: hidden; }
-#ax-launcher .ax-file-table th, #ax-launcher .ax-file-table td { text-align: left; padding: 10px 14px; font-size: 13px; border-bottom: 1px solid #2a2626; }
-#ax-launcher .ax-file-table th { color: #bbb; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; background: #1b1919; }
-#ax-launcher .ax-file-table tr:last-child td { border-bottom: 0; }
-#ax-launcher .ax-file-table td.ax-path { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
-#ax-launcher .ax-editor { background: #222; border: 1px solid #2a2626; border-radius: 6px; padding: 14px; margin-top: 14px; }
-#ax-launcher .ax-editor textarea { width: 100%; min-height: 280px; font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.5; resize: vertical; white-space: pre; margin-top: 10px; }
-#ax-launcher .ax-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+/* File manager (desktop style) */
+#ax-launcher .ax-fm { display: flex; gap: 16px; align-items: flex-start; }
+#ax-launcher .ax-fm-side { flex: 0 0 228px; width: 228px; background: #1b1919; border: 1px solid #2a2626; border-radius: 8px; padding: 10px 8px; max-height: 640px; overflow: auto; }
+#ax-launcher .ax-fm-side::-webkit-scrollbar { width: 6px; }
+#ax-launcher .ax-fm-side::-webkit-scrollbar-thumb { background: #ffffff22; border-radius: 6px; }
+#ax-launcher .ax-fm-side-title { color: #bbb; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; font-weight: 600; padding: 4px 8px 6px; }
+#ax-launcher .ax-fm-quick { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+#ax-launcher .ax-fm-quickbtn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 6px; color: #ddd; font-size: 13px; cursor: pointer; }
+#ax-launcher .ax-fm-quickbtn svg { color: #1de9b6; flex: 0 0 auto; }
+#ax-launcher .ax-fm-quickbtn:hover { background: #ffffff12; color: #fff; }
+#ax-launcher .ax-fm-quickbtn.on { background: #123b32; color: #fff; }
+#ax-launcher .ax-fm-quickbtn span:nth-child(2) { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+#ax-launcher .ax-fm-node-count { color: #8f8a8a; font-size: 11px; flex: 0 0 auto; }
+#ax-launcher .ax-fm-tree { display: flex; flex-direction: column; gap: 1px; }
+#ax-launcher .ax-fm-node-row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; cursor: pointer; color: #ddd; font-size: 13px; }
+#ax-launcher .ax-fm-node-row:hover { background: #ffffff12; color: #fff; }
+#ax-launcher .ax-fm-node-row.on { background: #123b32; color: #fff; }
+#ax-launcher .ax-fm-node-row svg { color: #1de9b6; flex: 0 0 auto; }
+#ax-launcher .ax-fm-node-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ax-launcher .ax-fm-twisty { width: 14px; height: 16px; padding: 0; color: #8f8a8a; font-size: 11px; line-height: 16px; text-align: center; cursor: pointer; flex: 0 0 auto; }
+#ax-launcher .ax-fm-twisty.leaf { visibility: hidden; }
+#ax-launcher .ax-fm-main { flex: 1 1 auto; min-width: 0; }
+#ax-launcher .ax-fm-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+#ax-launcher .ax-fm-acts { padding-top: 2px; }
+#ax-launcher .ax-fm-selcount { color: #bbb; font-size: 12.5px; margin-left: 4px; }
+#ax-launcher .ax-fm-search { margin-top: 2px; }
+#ax-launcher .ax-fm-check { display: inline-flex; align-items: center; gap: 6px; color: #bbb; font-size: 12.5px; cursor: pointer; }
+#ax-launcher .ax-fm-crumbs { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 13px; }
+#ax-launcher .ax-fm-crumb { color: #1de9b6; padding: 3px 6px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+#ax-launcher .ax-fm-crumb:hover { background: #ffffff12; }
+#ax-launcher .ax-fm-crumb.cur { color: #fff; cursor: default; font-weight: 600; }
+#ax-launcher .ax-fm-crumb.cur:hover { background: transparent; }
+#ax-launcher .ax-fm-sep { color: #6f6a6a; }
+#ax-launcher .ax-fm-storage { margin-bottom: 10px; }
+#ax-launcher .ax-fm-storage-label { color: #bbb; font-size: 12px; margin-bottom: 5px; }
+#ax-launcher .ax-fm-bar { height: 6px; background: #2a2626; border-radius: 6px; overflow: hidden; }
+#ax-launcher .ax-fm-bar-fill { height: 100%; width: 2%; background: linear-gradient(90deg, #14c79a, #1de9b6); border-radius: 6px; transition: width .2s ease; }
+#ax-launcher .ax-fm-list { border: 1px solid #2a2626; border-radius: 8px; overflow: hidden; background: #1b1919; }
+#ax-launcher .ax-fm-list.drag { border-color: #1de9b6; box-shadow: 0 0 0 2px #1de9b633 inset; }
+#ax-launcher .ax-fm-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 96px 112px; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid #241f1f; cursor: pointer; font-size: 13px; color: #e6e6e6; }
+#ax-launcher .ax-fm-row:last-child { border-bottom: 0; }
+#ax-launcher .ax-fm-row:hover { background: #232020; }
+#ax-launcher .ax-fm-row.sel { background: #123b32; color: #fff; }
+#ax-launcher .ax-fm-headrow { cursor: default; background: #151313; color: #bbb; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; padding: 8px 12px; }
+#ax-launcher .ax-fm-headrow:hover { background: #151313; }
+#ax-launcher .ax-fm-box { display: inline-flex; align-items: center; justify-content: center; }
+#ax-launcher .ax-fm-box input { margin: 0; cursor: pointer; }
+#ax-launcher .ax-fm-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#ax-launcher .ax-fm-name svg { color: #1de9b6; flex: 0 0 auto; }
+#ax-launcher .ax-fm-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ax-launcher .ax-fm-size, #ax-launcher .ax-fm-when { color: #a9a4a4; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ax-launcher .ax-fm-row.sel .ax-fm-size, #ax-launcher .ax-fm-row.sel .ax-fm-when { color: #cfe9e2; }
+#ax-launcher .ax-fm-drop { margin-top: 8px; border: 1px dashed #3a3434; border-radius: 8px; padding: 10px; text-align: center; color: #8f8a8a; font-size: 12px; }
+#ax-launcher .ax-fm-editor { margin-top: 4px; }
+#ax-launcher .ax-fm-editor .ax-editor-head { background: #222; border: 1px solid #2a2626; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
+#ax-launcher .ax-fm-ed-head { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+#ax-launcher .ax-fm-ed-head svg { color: #1de9b6; flex: 0 0 auto; }
+#ax-launcher .ax-fm-ed-path { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+#ax-launcher .ax-fm-dirty { color: #ffb35c; font-size: 12px; font-weight: 600; }
+#ax-launcher .ax-fm-clean { color: #1de9b6; font-size: 12px; }
+#ax-launcher .ax-fm-text { width: 100%; min-height: 430px; font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; resize: vertical; white-space: pre; tab-size: 4; }
+#ax-launcher .ax-fm-meta { color: #bbb; font-size: 12px; margin-top: 6px; }
+#ax-launcher .ax-fm-image-wrap { background: repeating-conic-gradient(#1b1919 0% 25%, #222 0% 50%) 50% / 20px 20px; border: 1px solid #2a2626; border-radius: 8px; padding: 14px; text-align: center; }
+#ax-launcher .ax-fm-image { max-width: 100%; max-height: 460px; image-rendering: auto; border-radius: 4px; }
+#ax-launcher .ax-fm-zip { border: 1px solid #2a2626; border-radius: 8px; background: #1b1919; max-height: 260px; overflow: auto; margin-top: 8px; }
+#ax-launcher .ax-fm-ziprow { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid #241f1f; font-size: 12.5px; cursor: pointer; }
+#ax-launcher .ax-fm-ziprow:last-child { border-bottom: 0; }
+#ax-launcher .ax-fm-ziprow:hover { background: #232020; }
+#ax-launcher .ax-fm-ziprow svg { color: #1de9b6; flex: 0 0 auto; }
+#ax-launcher .ax-fm-ziprow .ax-fm-label { flex: 1 1 auto; }
+#ax-launcher .ax-fm-zip-preview { margin-top: 10px; }
+#ax-launcher .ax-fm-pre { background: #1b1919; border: 1px solid #2a2626; border-radius: 8px; padding: 12px; font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; margin: 6px 0 0; }
 
 /* Game view */
 #ax-game-stage { position: fixed; inset: 0; z-index: 100001; background: #000; }
