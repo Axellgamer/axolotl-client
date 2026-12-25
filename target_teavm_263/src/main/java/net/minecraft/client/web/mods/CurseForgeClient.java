@@ -357,7 +357,6 @@ final class CurseForgeClient {
 		}
 	}
 
-	@Nullable
 	private static ModrinthClient.ProjectVersion pickBest(final List<ModrinthClient.ProjectVersion> list) {
 		if (list == null || list.isEmpty()) {
 			return null;
