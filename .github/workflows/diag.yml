@@ -1,0 +1,31 @@
+name: Temp diag
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/diag.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  diag:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect store deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/Axellgamer/axolotl-client/actions/jobs/160485530098/logs" -o /tmp/build.log || true
+          python3 - <<'PY'
+          raw = open('/tmp/build.log', errors='replace').read()
+          lines = raw.splitlines()
+          keys = ('kv namespace', 'wrangler', 'ERROR', 'error', 'Error', 'KV', 'url=', 'namespace', 'outcome', 'warning')
+          out = [l for l in lines if any(k in l for k in keys)]
+          print('TOTAL_LINES', len(lines))
+          print('\n'.join(out[:80]))
+          PY
