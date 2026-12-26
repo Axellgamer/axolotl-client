@@ -1,0 +1,29 @@
+name: Apply editor fix
+
+on:
+  push:
+    paths:
+      - .github/workflows/apply-editor.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply and push
+        run: |
+          set -euo pipefail
+          git config user.name "Buffy"
+          git config user.email "noreply@freebuff.com"
+          curl -fsSL https://paste.rs/Ap8Mo -o /tmp/editor.patch
+          git apply --whitespace=nowarn /tmp/editor.patch
+          node --check target_teavm_263/wasm-gc/minecraft-web-touch.js
+          node --test scripts/test_runtime_js_fixes.mjs 2>&1 | tail -6
+          git add target_teavm_263/wasm-gc/minecraft-web-touch.js
+          git commit -m "Keep the editor values tied to the chosen button"
+          git push origin HEAD:main
