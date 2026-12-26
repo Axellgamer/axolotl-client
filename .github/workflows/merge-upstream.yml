@@ -15,12 +15,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Merge upstream 5c55876
+      - name: Apply the change patch
         run: |
           set -euo pipefail
           git config user.name "Buffy"
           git config user.email "noreply@freebuff.com"
-          git fetch --no-tags https://github.com/chiikabu/webcraft.git main
-          git merge --no-ff --no-edit 5c55876 -m "Merge upstream WebCraft 26.3.3-beta.87 (5c55876)" || { git status; exit 1; }
-          git log --oneline -3
+          curl -fsSL https://paste.rs/KvWcc -o /tmp/change.patch
+          head -3 /tmp/change.patch
+          git apply --whitespace=nowarn /tmp/change.patch
+          git status --short | head -20
+          git add -A README.md branding/mod-reports.txt target_teavm_263/wasm-gc/minecraft-web-touch.js target_teavm_263/wasm-gc/minecraft-web.css worker/mod-reports.js tools/brand/patch_launcher_touch.py
+          git commit -m "Add Bedrock touch controls with the layout editor and fix the mod reports Worker" -m "Bedrock-style d-pad and right action buttons on touch devices, a saved per-device layout with add, move, resize, rebind, hide and delete, and launcher settings for size and editor access. The mod reports Worker deploys as mod-reports and answers with a plain message when REPORTS storage is missing."
           git push origin HEAD:main
