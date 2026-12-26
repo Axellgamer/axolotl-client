@@ -5,6 +5,132 @@
 (function () {
 	"use strict";
 	var doc = document;
+
+	/* ---------- mod report helper: shared by the launcher page and the game frame ---------- */
+	(function () {
+		var MP_KEY = "axolotl.modreports.status";
+		var MP_META = "axolotl-mod-reports";
+		var MP_MAP = {};
+		var MP_LIST = [];
+		var MP_REFRESHING = null;
+		function mpBase() {
+			var u = "";
+			try {
+				var m = doc.querySelector('meta[name="' + MP_META + '"]');
+				if (m) { u = String(m.getAttribute("content") || ""); }
+			} catch (e) {}
+			if (!u && window.__AXOLOTL_MOD_REPORTS_URL) { u = String(window.__AXOLOTL_MOD_REPORTS_URL); }
+			return String(u || "").replace(/^\s+|\s+$/g, "").replace(/\/+$/, "");
+		}
+		function mpNorm(value) {
+			var s = String(value === null || value === undefined ? "" : value).toLowerCase();
+			if (s.indexOf("cf:") === 0) { s = s.slice(3); }
+			return s.replace(/[^a-z0-9]+/g, "").slice(0, 64);
+		}
+		function mpKeys(parts) {
+			var list = [];
+			if (typeof parts === "string") { list = parts.split("|"); }
+			else if (Array.isArray(parts)) { list = parts; }
+			var out = [], seen = {};
+			for (var i = 0; i < list.length; i++) {
+				var key = mpNorm(list[i]);
+				if (key.length < 3 || seen[key]) { continue; }
+				seen[key] = true;
+				out.push(key);
+			}
+			return out;
+		}
+		function mpApply(data) {
+			MP_MAP = {};
+			MP_LIST = [];
+			var mods = data && Array.isArray(data.mods) ? data.mods : (Array.isArray(data) ? data : []);
+			for (var i = 0; i < mods.length; i++) {
+				var m = mods[i];
+				if (!m || (m.status !== "working" && m.status !== "broken")) { continue; }
+				var item = {
+					name: String(m.name || m.slug || ""),
+					slug: String(m.slug || ""),
+					status: m.status,
+					updated: Number(m.updated || 0),
+					aliases: Array.isArray(m.aliases) ? m.aliases : []
+				};
+				MP_LIST.push(item);
+				var keys = mpKeys([item.name, item.slug].concat(item.aliases));
+				for (var k = 0; k < keys.length; k++) { MP_MAP[keys[k]] = item; }
+			}
+			try { window.localStorage.setItem(MP_KEY, JSON.stringify({ mods: MP_LIST })); } catch (e) {}
+		}
+		function mpLoadCache() {
+			try {
+				var raw = window.localStorage.getItem(MP_KEY);
+				if (raw) { mpApply(JSON.parse(raw)); }
+			} catch (e) {}
+		}
+		function mpInfo(parts) {
+			var keys = mpKeys(parts);
+			for (var i = 0; i < keys.length; i++) {
+				if (MP_MAP[keys[i]]) { return MP_MAP[keys[i]]; }
+			}
+			return null;
+		}
+		function mpLookup(parts) {
+			var info = mpInfo(parts);
+			return info ? info.status : "";
+		}
+		function mpFetchJson(method, path, body, password) {
+			var base = mpBase();
+			if (!base) { return Promise.reject(new Error("Mod reports are not configured")); }
+			var headers = { Accept: "application/json" };
+			var opts = { method: method || "GET", headers: headers };
+			if (body !== null && body !== undefined) {
+				headers["Content-Type"] = "application/json";
+				opts.body = JSON.stringify(body);
+			}
+			if (password) { headers["X-Admin-Password"] = String(password); }
+			return fetch(base + path, opts).then(function (r) {
+				return r.text().then(function (text) {
+					var data = {};
+					try { data = text ? JSON.parse(text) : {}; } catch (e) { data = {}; }
+					if (!r.ok) { throw new Error(data && data.error ? String(data.error) : ("HTTP " + r.status)); }
+					return data;
+				});
+			});
+		}
+		function mpRefresh() {
+			if (MP_REFRESHING) { return MP_REFRESHING; }
+			if (!mpBase()) { return Promise.resolve({ mods: MP_LIST.slice() }); }
+			MP_REFRESHING = mpFetchJson("GET", "/status", null, "").then(function (data) {
+				mpApply(data);
+				MP_REFRESHING = null;
+				try { window.dispatchEvent(new CustomEvent("axolotl:modreports")); } catch (e) {}
+				return data;
+			}, function (err) {
+				MP_REFRESHING = null;
+				throw err;
+			});
+			return MP_REFRESHING;
+		}
+		var MP = {
+			url: mpBase,
+			norm: mpNorm,
+			keysFor: mpKeys,
+			lookup: mpLookup,
+			info: mpInfo,
+			statuses: function () { return MP_LIST.slice(); },
+			cachedJson: function () { return JSON.stringify({ mods: MP_LIST }); },
+			refresh: mpRefresh,
+			report: function (payload) { return mpFetchJson("POST", "/reports", payload || {}, ""); },
+			listReports: function (password) { return mpFetchJson("GET", "/reports", null, password); },
+			checkPassword: function (password) { return mpFetchJson("POST", "/admin/check", { password: String(password || "") }, ""); },
+			confirm: function (password, id, action, verdict) {
+				return mpFetchJson("POST", "/reports/confirm", { password: String(password || ""), id: id, action: action, verdict: verdict || "" }, "");
+			}
+		};
+		window.__axolotlModReports = MP;
+		mpLoadCache();
+		setTimeout(function () { try { mpRefresh().then(null, function () {}); } catch (e) {} }, 0);
+	})();
+
 	if (!window.__axolotlLauncherMode) {
 		// Inside the game frame (?game=1): remove the launcher overlay so the game has the page.
 		var gameRoot = doc.getElementById("ax-launcher");

@@ -86,6 +86,7 @@ public class ModrinthProjectScreen extends Screen {
 	private @Nullable ModpackContentsList contentsList;
 	private @Nullable DescriptionList descriptionList;
 	private @Nullable Button installButton;
+	private @Nullable Button reportButton;
 	private @Nullable CycleButton<Boolean> loaderFilterButton;
 	private @Nullable CycleButton<ViewMode> viewModeButton;
 	private @Nullable Button backButton;
@@ -117,7 +118,9 @@ public class ModrinthProjectScreen extends Screen {
 		this.contentsList = null;
 		this.descriptionList = null;
 		this.installButton = null;
+		this.reportButton = null;
 		this.loaderFilterButton = null;
+		ModReports.ensureLoaded();
 		this.viewModeButton = null;
 		this.backButton = null;
 
@@ -146,9 +149,12 @@ public class ModrinthProjectScreen extends Screen {
 			s -> s.paddingTop(18).alignHorizontallyCenter());
 
 		if (showLoaderBtn) {
-			int bw = Math.min(96, Math.max(58, (this.width - 40) / 4));
+			int bw = Math.min(86, Math.max(46, (this.width - 48) / 5));
 			this.installButton = footer.addChild(
 				Button.builder(Component.literal("Install"), b -> this.onInstallButtonClicked())
+					.width(bw).build());
+			this.reportButton = footer.addChild(
+				Button.builder(Component.literal("Broken or Work"), b -> this.openReportScreen())
 					.width(bw).build());
 			this.loaderFilterButton = footer.addChild(
 				CycleButton.<Boolean>builder(v -> Component.literal(v ? "Compat" : "All"), this.fabricOnly)
@@ -173,9 +179,12 @@ public class ModrinthProjectScreen extends Screen {
 				Button.builder(CommonComponents.GUI_BACK, b -> this.onClose())
 					.width(bw).build());
 		} else {
-			int bw = Math.min(106, Math.max(66, (this.width - 32) / 3));
+			int bw = Math.min(102, Math.max(52, (this.width - 40) / 4));
 			this.installButton = footer.addChild(
 				Button.builder(Component.literal("Install"), b -> this.onInstallButtonClicked())
+					.width(bw).build());
+			this.reportButton = footer.addChild(
+				Button.builder(Component.literal("Broken or Work"), b -> this.openReportScreen())
 					.width(bw).build());
 			this.viewModeButton = footer.addChild(
 				CycleButton.<ViewMode>builder(v -> Component.literal(v.label), this.viewMode)
@@ -213,9 +222,10 @@ public class ModrinthProjectScreen extends Screen {
 	protected void repositionElements() {
 		boolean showLoaderBtn = this.loaderFilterButton != null;
 		int bw = showLoaderBtn
-			? Math.min(96, Math.max(58, (this.width - 40) / 4))
-			: Math.min(106, Math.max(66, (this.width - 32) / 3));
+			? Math.min(86, Math.max(46, (this.width - 48) / 5))
+			: Math.min(102, Math.max(52, (this.width - 40) / 4));
 		if (this.installButton != null) this.installButton.setWidth(bw);
+		if (this.reportButton != null) this.reportButton.setWidth(bw);
 		if (this.loaderFilterButton != null) this.loaderFilterButton.setWidth(bw);
 		if (this.viewModeButton != null) this.viewModeButton.setWidth(bw);
 		if (this.backButton != null) this.backButton.setWidth(bw);
@@ -540,9 +550,21 @@ public class ModrinthProjectScreen extends Screen {
 				this.installButton.active = sel != null;
 			}
 		}
+		if (this.reportButton != null) {
+			this.reportButton.active = !this.isModpack() && !busyInstall;
+		}
 		if (this.loaderFilterButton != null) {
 			this.loaderFilterButton.active = !busyInstall && !this.loadingVersions && this.viewMode == ViewMode.VERSIONS;
 		}
+	}
+
+	private void openReportScreen() {
+		if (this.isModpack()) {
+			return;
+		}
+		String title = this.hit.title.isEmpty() ? this.hit.slug : this.hit.title;
+		String source = ModReports.isCurseForgeHit(this.hit) ? "curseforge" : "modrinth";
+		this.minecraft.gui.setScreen(new ModReportScreen(this, title, this.hit.slug, this.hit.id, source));
 	}
 
 	private void playClickSound() {
@@ -594,6 +616,20 @@ public class ModrinthProjectScreen extends Screen {
 		} else {
 			graphics.fill(thumbX, thumbY, thumbX + thumbSize, thumbY + thumbSize, this.hit.accentColor());
 			graphics.centeredText(this.font, this.hit.monogram(), thumbX + thumbSize / 2, thumbY + thumbSize / 2 - 4, COLOR_WHITE);
+		}
+
+		String reportStatus = ModReports.statusFor(this.hit);
+		if (!reportStatus.isEmpty()) {
+			boolean reportBroken = "broken".equals(reportStatus);
+			String reportLabel = reportBroken ? "Broken" : "Working";
+			int badgeW = this.font.width(reportLabel) + 10;
+			int badgeH = 13;
+			int badgeX = panelR - badgeW - 2;
+			int badgeY = 6;
+			graphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, reportBroken ? 0xE6B52424 : 0xE61F8F4A);
+			graphics.outline(badgeX, badgeY, badgeW, badgeH, reportBroken ? 0xFFFF5C5C : 0xFF66E58A);
+			graphics.text(this.font, reportLabel, badgeX + 5, badgeY + 2, COLOR_WHITE);
+			graphics.fill(thumbX, thumbY, thumbX + thumbSize, thumbY + thumbSize, reportBroken ? 0x55FF2020 : 0x5520FF20);
 		}
 
 		int tx = thumbX + thumbSize + 10;

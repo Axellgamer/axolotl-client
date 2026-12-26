@@ -145,6 +145,15 @@
 		el.appendChild(pager);
 		updateAxoProgress();
 		axoRun(el);
+		var MP = window.__axolotlModReports;
+		if (MP && MP.url()) {
+			MP.refresh().then(function () {
+				if (page === "axolothrinth" && axoState.results) {
+					var freshHost = el.querySelector("#ax-axo-results");
+					if (freshHost) { drawAxoResults(freshHost); }
+				}
+			}, function () {});
+		}
 	}
 	function axoFetchSearch() {
 		var offset = axoState.pageIndex * 20;
@@ -198,6 +207,8 @@
 		}
 		axoState.results.forEach(function (p) {
 			var slug = String(p.slug || p.project_id || "");
+			var reportInfo = window.__axolotlModReports ? window.__axolotlModReports.info([p.slug, p.project_id, p.title, p.id]) : null;
+			var reportStatus = reportInfo && reportInfo.status ? reportInfo.status : "";
 			var iconBox = h("div", { class: "ax-result-icon" });
 			if (p.icon_url) { iconBox.appendChild(h("img", { src: p.icon_url, alt: "", loading: "lazy" })); } else { iconBox.appendChild(iconEl("puzzle", 30)); }
 			var tags = h("div", { class: "ax-result-tags" });
@@ -248,7 +259,16 @@
 				});
 			});
 			var author = (p.author || "").toString();
-			host.appendChild(h("div", { class: "ax-result" }, [
+			var reportBtn = isPack ? null : btnEl("Report", function () {
+				openModReportDialog({
+					title: String(p.title || slug),
+					slug: slug,
+					modId: String(p.project_id || p.id || slug),
+					source: p._source === "curseforge" ? "curseforge" : "modrinth"
+				});
+			}, "", "help");
+			var resultCard = h("div", { class: "ax-result" + (reportStatus ? " ax-mod-" + reportStatus : "") }, [
+				reportStatus ? h("span", { class: "ax-mod-overlay " + reportStatus, text: reportStatus === "broken" ? "Broken" : "Working" }) : null,
 				iconBox,
 				h("div", { class: "ax-result-body" }, [
 					h("div", { class: "ax-result-top" }, [
@@ -265,8 +285,9 @@
 					h("div", { class: "ax-result-desc", text: String(p.description || "") }),
 					tags
 				]),
-				h("div", { class: "ax-result-side" }, [installBtn])
-			]));
+				h("div", { class: "ax-result-side" }, [installBtn, reportBtn])
+			]);
+			host.appendChild(resultCard);
 		});
 	}
 	function drawAxoPager(pager) {
@@ -1285,6 +1306,14 @@
 		});
 	}
 
+	/* ---------- mod report redraw when the status list changes ---------- */
+	window.addEventListener("axolotl:modreports", function () {
+		if (page === "axolothrinth" && axoState.results) {
+			var host = doc.getElementById("ax-axo-results");
+			if (host) { drawAxoResults(host); }
+		}
+	});
+
 	/* ---------- settings ---------- */
 	function renderSettings(el) {
 		var cur = loadSettings();
@@ -1361,6 +1390,36 @@
 			launchGame({});
 		} }, [iconEl("play", 16), "Save and launch"]);
 		el.appendChild(h("div", { class: "ax-actions" }, [saveBtn, launchBtn, resetBtn]));
+		var pwUnlocked = !!devPassword();
+		var pwInput = h("input", { type: "password", id: "ax-set-devpw", value: "", placeholder: "Dev password", "aria-label": "Dev password", style: "width:240px" });
+		el.appendChild(h("h3", { text: "Dev tools" }));
+		el.appendChild(h("div", { class: "ax-field" }, [
+			h("label", { for: "ax-set-devpw", text: "Dev password" }),
+			h("div", { class: "formline" }, [
+				pwInput,
+				h("button", { type: "button", class: "btn primary", onclick: function () {
+					var pw = String(pwInput.value || "").trim();
+					if (!pw) { toast("Type the dev password first."); return; }
+					var MP = window.__axolotlModReports;
+					if (!MP || !MP.url()) { toast("Mod reports are not configured."); return; }
+					MP.checkPassword(pw).then(function () {
+						lsSet(DEV_PW_KEY, pw);
+						toast("Dev tools unlocked. Open Mod Reports to confirm reports.");
+						renderPanel("settings");
+					}, function () {
+						lsSet(DEV_PW_KEY, "");
+						toast("Wrong dev password.");
+					});
+				} }, ["Unlock"])
+			]),
+			h("small", { text: pwUnlocked ? "Dev tools are unlocked. Mod Reports can confirm Working or Broken mods." : "Unlock Mod Reports to confirm reported mods. Only the dev should know this password." })
+		]));
+		if (pwUnlocked) {
+			el.appendChild(h("div", { class: "ax-row-actions", style: "margin-top:8px" }, [
+				btnEl("Open Mod Reports", function () { renderPanel("modreports"); }, "", "help"),
+				btnEl("Lock dev tools", function () { lsSet(DEV_PW_KEY, ""); toast("Dev tools locked."); renderPanel("settings"); }, "", "gear")
+			]));
+		}
 		el.appendChild(h("p", { class: "ax-note", style: "margin-top:16px;display:block", text: "Launcher version: Axolotl Client " + MC_VERSION + " \u00b7 Fabric " + FABRIC_VERSION + ". Launches counted for this profile: " + (curProfile().launches || 0) + "." }));
 	}
 

@@ -101,6 +101,25 @@ def patch_layout_store(text):
     return text
 
 
+def mod_reports_url():
+    """Public mod report Worker URL (never a secret)."""
+    url = os.environ.get("MOD_REPORTS_URL", "").strip()
+    if not url:
+        cfg = REPO / "branding" / "mod-reports.txt"
+        if cfg.is_file():
+            url = cfg.read_text(encoding="utf-8").strip().splitlines()[0].strip() if cfg.read_text(encoding="utf-8").strip() else ""
+    return url.rstrip("/")
+
+
+def patch_mod_reports(text):
+    url = mod_reports_url()
+    text = re.sub(r'\s*<meta name="axolotl-mod-reports" content="[^"]*"\s*/?>', "", text)
+    if url and "</head>" in text:
+        meta = '<meta name="axolotl-mod-reports" content="%s" />' % html_lib.escape(url, quote=True)
+        text = text.replace("</head>", meta + "\n</head>", 1)
+    return text
+
+
 def patch_html(text):
     pairs = [
         ("<title>webcraft</title>", "<title>Axolotl Client</title>"),
@@ -288,6 +307,7 @@ def main():
     index_text = patch_html(index.read_text(encoding="utf-8"))
     index_text = patch_curseforge_proxy(index_text)
     index_text = patch_layout_store(index_text)
+    index_text = patch_mod_reports(index_text)
     index.write_text(rename(inject_launcher(index_text)), encoding="utf-8")
 
     css = site / "minecraft-web.css"

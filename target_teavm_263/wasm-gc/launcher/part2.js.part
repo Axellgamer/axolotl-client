@@ -481,6 +481,18 @@
 		stopGame();
 		showLauncherRoot();
 	}
+	// Launcher-only Refresh: fetch fresh mod report statuses and redraw without reloading the page.
+	function refreshLauncher() {
+		try {
+			if (window.__axolotlModReports) {
+				window.__axolotlModReports.refresh().then(null, function () {});
+			}
+		} catch (e) {}
+		renderPanel(page);
+		refreshHomeData();
+		renderRailHost();
+		toast("Launcher refreshed.");
+	}
 	function hideLauncherRoot() { if (root) { root.hidden = true; } }
 	function showLauncherRoot() {
 		if (root) { root.hidden = false; }
@@ -570,6 +582,7 @@
 			renderRailHost();
 		}
 		else if (act === "profiles") { renderPanel("profiles"); renderRailHost(); }
+		else if (act === "refresh-launcher") { refreshLauncher(); }
 		else if (act === "swap") { swapHomeShot(); }
 		else if (act === "import-mod") { if (modInput) { modInput.click(); } }
 	}
@@ -713,6 +726,7 @@
 		// Top bar
 		html += '<div class="a topbar-item" style="left:800px;top:0;display:flex;align-items:center;gap:4px">' + iconHtml("task", 18) + '<button type="button" class="g" data-act="open" data-page="tasks" title="Tasks"><span data-ax-task-count>No Running Tasks</span></button></div>';
 		html += '<button type="button" class="a topbar-user" data-act="open" data-page="account" style="left:955px;top:0"><img src="' + av + '" width="22" height="22" style="object-fit:cover;border-radius:50%;display:block" alt=""><span>' + esc(names.slice(0, 18)) + '</span></button>';
+		html += '<button type="button" class="a topbar-link g" data-act="refresh-launcher" title="Refresh the launcher without reloading the page" style="left:1036px;top:0">' + iconHtml("refresh", 18) + '<span>Refresh</span></button>';
 		html += '<button type="button" class="a topbar-link g" data-act="open" data-page="search" style="left:1120px;top:0">' + iconHtml("search", 18) + '<span>Search</span></button>';
 		html += '<button type="button" class="a topbar-link g" data-act="open" data-page="help" style="left:1210px;top:0">' + iconHtml("help", 18) + '<span>Help</span></button>';
 		railHost.innerHTML = html;

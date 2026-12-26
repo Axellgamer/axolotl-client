@@ -3,7 +3,7 @@
 		profiles: "Profiles", mods: "Mods", packs: "Resource Packs", saves: "Saves", multiplayer: "Multiplayer",
 		screenshots: "Screenshots", music: "Music", account: "Account", news: "News", tasks: "Tasks",
 		help: "Help", store: "Store", skins: "Skins", share: "Share Profile", search: "Search",
-		settings: "Settings", files: "File Manager", axolothrinth: "Axolothrinth", shaders: "Shader Pack"
+		settings: "Settings", files: "File Manager", axolothrinth: "Axolothrinth", shaders: "Shader Pack", modreports: "Mod Reports"
 	};
 	function renderPanel(tab) {
 		page = tab || "instance";
@@ -36,6 +36,7 @@
 			else if (page === "settings") { renderSettings(content); }
 			else if (page === "files") { renderFiles(content); }
 			else if (page === "axolothrinth") { renderAxolothrinth(content); }
+			else if (page === "modreports") { renderModReports(content); }
 			else { renderUnavailablePage(content, PANEL_TITLES[page] || page, "This page is not connected to the launcher yet."); }
 		} catch (err) {
 			content.appendChild(h("div", { class: "ax-empty", text: "Could not show this page: " + (err && err.message ? err.message : err) }));
@@ -176,6 +177,7 @@
 	function renderModsPage(el) {
 		el.appendChild(pageIntro("Fabric " + MC_VERSION + " mods installed in this browser (/config/mods). Switch a mod off or on, or remove it, then relaunch the game.", [
 			btnEl("Axolothrinth", function () { renderPanel("axolothrinth"); }, "", "globe"),
+			btnEl("Mod Reports", function () { renderPanel("modreports"); }, "", "help"),
 			btnEl("Add Mod", function () { if (modInput) { modInput.click(); } }, "primary", "upload")
 		]));
 		var list = h("div", { class: "ax-list" }, [emptyEl("Loading mods...")]);
@@ -734,6 +736,157 @@
 				list.appendChild(emptyEl("Could not load the store: " + (e && e.message ? e.message : e)));
 			});
 		}
+	}
+	/* ---------- mod reports: flag a mod, dev confirmation, working/broken lists ---------- */
+	var DEV_PW_KEY = "axolotl.launcher.devpassword";
+	function devPassword() { return lsGet(DEV_PW_KEY); }
+	function openModReportDialog(mod) {
+		mod = mod || {};
+		var old = doc.getElementById("ax-report-dialog");
+		if (old && old.parentNode) { old.parentNode.removeChild(old); }
+		var verdict = mod.verdict === "working" ? "working" : "broken";
+		var title = String(mod.title || mod.name || mod.slug || "this mod");
+		var brokenBtn = h("button", { type: "button", class: "btn", text: "Broken" });
+		var workingBtn = h("button", { type: "button", class: "btn", text: "Working" });
+		function paint() {
+			brokenBtn.className = "btn" + (verdict === "broken" ? " primary" : "");
+			workingBtn.className = "btn" + (verdict === "working" ? " primary" : "");
+		}
+		brokenBtn.addEventListener("click", function () { verdict = "broken"; paint(); });
+		workingBtn.addEventListener("click", function () { verdict = "working"; paint(); });
+		paint();
+		var area = h("textarea", { class: "ax-report-text", placeholder: "Explain what went wrong...", "aria-label": "Report details" });
+		var sendBtn = h("button", { type: "button", class: "btn primary", text: "Send Report" });
+		var cancelBtn = h("button", { type: "button", class: "btn", text: "Cancel" });
+		var box = h("div", { class: "ax-report-box" }, [
+			h("h3", { text: "Report " + title }),
+			h("p", { class: "ax-note", text: "Pick Working or Broken and explain what happened. The dev confirms each report before it shows in lists." }),
+			h("div", { class: "ax-row-actions", style: "margin:8px 0" }, [brokenBtn, workingBtn]),
+			area,
+			h("div", { class: "ax-row-actions", style: "margin-top:10px;justify-content:flex-end" }, [cancelBtn, sendBtn])
+		]);
+		var wrap = h("div", { id: "ax-report-dialog", class: "ax-report-dialog" }, [box]);
+		function close() {
+			if (wrap.parentNode) { wrap.parentNode.removeChild(wrap); }
+		}
+		cancelBtn.addEventListener("click", close);
+		wrap.addEventListener("click", function (e) { if (e.target === wrap) { close(); } });
+		sendBtn.addEventListener("click", function () {
+			var text = String(area.value || "").trim();
+			if (text.length < 4) { toast("Write a short report first."); return; }
+			var MP = window.__axolotlModReports;
+			if (!MP || !MP.url()) { toast("Mod reports are not configured."); return; }
+			sendBtn.disabled = true;
+			MP.report({
+				title: String(mod.title || mod.name || mod.slug || ""),
+				slug: String(mod.slug || ""),
+				modId: String(mod.modId || mod.id || ""),
+				source: String(mod.source || ""),
+				verdict: verdict,
+				report: text
+			}).then(function () {
+				close();
+				toast("Report sent to the dev. It will show after the dev confirms it.");
+			}, function (e) {
+				sendBtn.disabled = false;
+				toast("Could not send the report: " + (e && e.message ? e.message : e));
+			});
+		});
+		root.appendChild(wrap);
+		try { area.focus(); } catch (e) {}
+	}
+	function renderModReports(el) {
+		el.appendChild(pageIntro("Mods flagged as Working or Broken from the launcher or the game. Only reports confirmed by the dev show the green or red overlay in Axolothrinth and in the game. Enter the dev password in Settings to confirm reports."));
+		var MP = window.__axolotlModReports;
+		if (!MP || !MP.url()) {
+			el.appendChild(emptyEl("Mod reports are not configured yet. Deploy the mod reports Worker or set the MOD_REPORTS_URL repository variable."));
+			return;
+		}
+		var pw = devPassword();
+		if (!pw) {
+			el.appendChild(emptyEl("Enter the dev password in Settings to unlock report confirmation."));
+			el.appendChild(h("div", { class: "ax-row-actions", style: "margin-top:12px" }, [btnEl("Open Settings", function () { renderPanel("settings"); }, "primary", "gear")]));
+			return;
+		}
+		var list = h("div", { id: "ax-modreports-list" }, [emptyEl("Loading reports...")]);
+		el.appendChild(h("div", { class: "ax-row-actions", style: "margin-bottom:12px" }, [btnEl("Refresh", function () { load(); }, "", "refresh")]));
+		el.appendChild(list);
+		function statusSection(title, items, status) {
+			var wrap = h("div", { class: "ax-mod-section" });
+			wrap.appendChild(h("h3", { text: title + " (" + items.length + ")" }));
+			if (!items.length) {
+				wrap.appendChild(emptyEl("No confirmed " + (status === "working" ? "working" : "broken") + " mods yet."));
+				return wrap;
+			}
+			var box = h("div", { class: "ax-list" });
+			items.forEach(function (s) {
+				var badge = h("span", { class: "ax-mod-badge " + status, text: status === "working" ? "Working" : "Broken" });
+				var sub = (s.slug ? "Slug: " + s.slug + " \u00b7 " : "") + "Confirmed " + timeAgo(s.updated);
+				box.appendChild(rowEl(s.name || s.slug || "Mod", sub, [badge], h("div", { class: "ax-icon-box" }, [iconEl(status === "working" ? "task" : "help", 20)])));
+			});
+			wrap.appendChild(box);
+			return wrap;
+		}
+		function decide(id, action, verdict) {
+			MP.confirm(pw, id, action, verdict).then(function () {
+				toast(action === "reject" ? "Report rejected." : ("Mod confirmed as " + verdict + ". The overlay updates now."));
+				return MP.refresh().then(null, function () {});
+			}).then(function () {
+				if (page === "modreports") { load(); }
+			}).catch(function (e) {
+				var msg = String(e && e.message ? e.message : e);
+				if (msg.indexOf("password") >= 0) {
+					lsSet(DEV_PW_KEY, "");
+					toast("Wrong dev password. Enter it again in Settings.");
+					if (page === "modreports") { renderPanel("modreports"); }
+					return;
+				}
+				toast("Could not update the report: " + msg);
+			});
+		}
+		function load() {
+			clear(list);
+			list.appendChild(emptyEl("Loading reports..."));
+			Promise.all([MP.refresh().then(null, function () { return null; }), MP.listReports(pw)]).then(function (res) {
+				if (page !== "modreports" || !doc.body.contains(list)) { return; }
+				clear(list);
+				var data = res[1] || {};
+				var reports = Array.isArray(data.reports) ? data.reports : [];
+				var pending = reports.filter(function (r) { return r && r.status !== "confirmed"; });
+				list.appendChild(h("h3", { text: "Pending reports (" + pending.length + ")" }));
+				if (!pending.length) { list.appendChild(emptyEl("No pending reports.")); }
+				pending.forEach(function (r) {
+					var card = h("div", { class: "ax-report-card" });
+					var badge = h("span", { class: "ax-mod-badge " + (r.verdict === "working" ? "working" : "broken"), text: "Reported " + (r.verdict === "working" ? "Working" : "Broken") });
+					card.appendChild(h("div", { class: "ax-report-head" }, [
+						h("strong", { text: (r.title || r.slug || "Mod") + (r.slug ? " (" + r.slug + ")" : "") }),
+						badge,
+						h("span", { class: "ax-note", text: (r.source || "unknown") + " \u00b7 " + timeAgo(r.created) })
+					]));
+					card.appendChild(h("div", { class: "ax-report-body", text: r.report || "" }));
+					if (r.log) { card.appendChild(h("pre", { class: "ax-report-log", text: r.log })); }
+					card.appendChild(h("div", { class: "ax-row-actions", style: "margin-top:8px" }, [
+						btnEl("Confirm Working", function () { decide(r.id, "confirm", "working"); }, "primary"),
+						btnEl("Confirm Broken", function () { decide(r.id, "confirm", "broken"); }, "danger"),
+						btnEl("Reject", function () { decide(r.id, "reject", ""); }, "")
+					]));
+					list.appendChild(card);
+				});
+				var statuses = MP.statuses();
+				list.appendChild(statusSection("Working mods", statuses.filter(function (s) { return s.status === "working"; }), "working"));
+				list.appendChild(statusSection("Broken mods", statuses.filter(function (s) { return s.status === "broken"; }), "broken"));
+			}).catch(function (e) {
+				clear(list);
+				var msg = String(e && e.message ? e.message : e);
+				if (msg.indexOf("password") >= 0) {
+					lsSet(DEV_PW_KEY, "");
+					list.appendChild(emptyEl("Wrong dev password. Enter it again in Settings."));
+					return;
+				}
+				list.appendChild(emptyEl("Could not load reports: " + msg));
+			});
+		}
+		load();
 	}
 	function renderUnavailablePage(el, title, text) {
 		el.appendChild(pageIntro("This page is shown so the layout stays complete, but the launcher does not have this feature yet."));

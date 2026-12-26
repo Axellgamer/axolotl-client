@@ -23,8 +23,9 @@ The page opens on the Axolotl Client launcher (build-38). It embeds the game in 
 - **Resource packs:** the bundled AXOLOTCHISMP packs switch (2D v13, 3D v15, Off), add and remove `.zip` packs, and enable or disable packs.
 - **Saves, Multiplayer, Screenshots:** list and remove worlds, launch with a world link, the AXOLOCHI-SMP server entry and saved servers, and real `/screenshots` files with home-screen selection and import.
 - **File manager:** browse and edit mod configs under `/config`, upload files, and delete files.
-- **Settings:** render scale, 3D scene scale, graphics API, shader warm-up, start without mods, and touch controls.
-- **Refresh:** the Refresh button (or F5 / Ctrl+R while the game runs) closes the game iframe, shows the launcher, and relaunches the game without reloading the page.
+- **Settings:** render scale, 3D scene scale, graphics API, shader warm-up, start without mods, touch controls, and the **Dev password** field that unlocks dev tools (Mod Reports).
+- **Refresh:** the top bar **Refresh** button fetches fresh data (mod report statuses, mods, packs, saves) and redraws the current launcher page without reloading. While the game runs, the game bar Refresh button (or F5 / Ctrl+R) closes the game iframe and relaunches the game without reloading the page.
+- **Mod reports:** **Axolothrinth** has a **Report** button on each mod, and confirmed mods show a green **Working** or red **Broken** overlay. The **Mod Reports** page (Mods page button, or dev tools in Settings) lists pending reports with their text and startup error log; the dev can **Confirm Working**, **Confirm Broken** or **Reject**. Confirmed mods appear under **Working mods** and **Broken mods**. In the game's Mods screen (Modrinth and CurseForge tabs) select a mod and press **Broken or Work** (also on the mod details screen) to send the same report; the overlay shows in the list and on the details header. Matching uses the mod slug, title and ID, so the same mod on Modrinth and CurseForge gets the same overlay. No new build is needed: the game and launcher fetch the latest confirmed list.
 - **Customize (in game):** the title screen **Customize** button opens a FancyMenu-style layout editor. Drag the logo, title, buttons, text, images and shapes to move them. Edit the background (default, solid, gradient and colors), title text and color, hide, resize, duplicate or reorder elements, add animations (float, pulse, sway), and add custom buttons that open a URL or a game screen. The layout is saved in this browser (`axolotl.layout`) and applies to the title screen. **Export to Store** uploads it with a name, author and description.
 - **Store:** lists the shared title-screen layouts from the layout store with a live preview. **Apply** sets the layout for this browser (it shows on the next title screen), and **Download** saves the layout JSON. The store shows a clear message when no store Worker is configured.
 - **Tasks, Account, Search, Help, News, Share:** real task list for downloads and installs, launcher account name/picture, local search, help, release notes, and profile JSON sharing. Skins and Music show honest "not available yet" messages.
@@ -54,6 +55,16 @@ The layout store is a second Cloudflare Worker (`worker/layout-store.js`) with a
 If the deploy is skipped, the Store page stays visible but says the store is not configured. To use a fixed Worker URL instead, add a repository **Variable** named `LAYOUT_STORE_URL` with the public Worker URL (for example `https://axolotl-layout-store.<your-subdomain>.workers.dev`).
 
 The Worker accepts `POST /layouts` with a layout JSON object (64 KB limit) and `GET /layouts` returns the latest layouts. No API key is stored in the browser or the single-file download.
+
+## Mod report store
+
+The mod report store is a third Cloudflare Worker (`worker/mod-reports.js`) with a KV namespace named `axolotl-mod-reports` (`REPORTS` binding). The build job creates the namespace, deploys the Worker and writes the URL into the staged site and the single-file HTML as `axolotl-mod-reports`. You can also set a repository **Variable** named `MOD_REPORTS_URL`.
+
+- `POST /reports` sends a report: `title`, `slug`, `modId`, `source`, `verdict` (`working` or `broken`), `report` text and optional `log` (the startup error log).
+- `GET /status` returns the confirmed working and broken mods (public, used by the launcher and the game overlay).
+- `GET /reports`, `POST /admin/check` and `POST /reports/confirm` need the dev password in the `X-Admin-Password` header or the request body. The default dev password is the one in the launcher Settings page (`axolochiandfriends`). Set the Worker secret `ADMIN_PASSWORD` to change it.
+
+The Worker holds pending reports until the dev confirms or rejects them. A confirmed report writes alias keys for the mod slug, title and ID, so both Modrinth and CurseForge listings show the overlay.
 
 ## Turn on CurseForge
 

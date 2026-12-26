@@ -47,10 +47,14 @@ REQUIRED_JS = [
     "function renderStorePage(",
     "function layoutStoreUrl(",
     "function layoutPreview(",
+    "window.__axolotlModReports",
+    "function renderModReports(",
+    "function openModReportDialog(",
 ]
 REQUIRED_CSS = ["#ax-launcher .ax-fit", "#ax-launcher .panel", "#ax-launcher .launchbtn",
                 "#ax-launcher .ax-fm-side", "#ax-launcher .ax-fm-row", "#ax-launcher .ax-fm-text",
-                "#ax-launcher .ax-store-grid", "#ax-launcher .ax-layout-preview"]
+                "#ax-launcher .ax-store-grid", "#ax-launcher .ax-layout-preview",
+                "#ax-launcher .ax-mod-overlay", "#ax-launcher .ax-report-dialog"]
 
 
 def verify_launcher():

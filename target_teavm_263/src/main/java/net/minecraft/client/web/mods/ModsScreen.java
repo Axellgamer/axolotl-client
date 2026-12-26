@@ -297,6 +297,7 @@ public class ModsScreen extends Screen {
 	private @Nullable ModrinthList modrinthList;
 	private @Nullable Button mrInstallButton;
 	private @Nullable Button mrDetailsButton;
+	private @Nullable Button mrReportButton;
 	private @Nullable Button mrAddPackButton;
 	private @Nullable Button mrRefreshButton;
 	private @Nullable Button mrDoneButton;
@@ -341,6 +342,9 @@ public class ModsScreen extends Screen {
 	protected void init() {
 		int footerH = this.activeTab == TAB_INSTALLED ? FOOTER_H_INSTALLED : FOOTER_H_MODRINTH;
 		this.layout = new HeaderAndFooterLayout(this, HEADER_H, footerH);
+		if (this.activeTab != TAB_INSTALLED) {
+			ModReports.ensureLoaded();
+		}
 
 		this.installedSearchBox = null;
 		this.installedFilterButton = null;
@@ -358,6 +362,7 @@ public class ModsScreen extends Screen {
 		this.modrinthList = null;
 		this.mrInstallButton = null;
 		this.mrDetailsButton = null;
+		this.mrReportButton = null;
 		this.mrAddPackButton = null;
 		this.mrRefreshButton = null;
 		this.mrDoneButton = null;
@@ -526,7 +531,7 @@ public class ModsScreen extends Screen {
 		int btnGap = isPacks ? 6 : 8;
 		int bw = isPacks
 			? Math.min(82, Math.max(48, (this.width - 44) / 5))
-			: Math.min(92, Math.max(58, (this.width - 40) / 4));
+			: Math.min(92, Math.max(46, (this.width - 48) / 5));
 		LinearLayout footer = this.layout.addToFooter(
 			LinearLayout.horizontal().spacing(btnGap),
 			s -> s.paddingTop(18).alignHorizontallyCenter());
@@ -537,6 +542,11 @@ public class ModsScreen extends Screen {
 		this.mrDetailsButton = footer.addChild(
 			Button.builder(Component.literal("Details..."), b -> this.openSelectedDetails())
 				.width(bw).build());
+		if (!isPacks) {
+			this.mrReportButton = footer.addChild(
+				Button.builder(Component.literal("Broken or Work"), b -> this.openReportSelected())
+					.width(bw).build());
+		}
 		if (isPacks) {
 			this.mrAddPackButton = footer.addChild(
 				Button.builder(Component.literal("Add .mrpack"), b -> this.chooseMod())
@@ -598,9 +608,10 @@ public class ModsScreen extends Screen {
 
 		int bwBrowse = this.mrAddPackButton != null
 			? Math.min(82, Math.max(48, (this.width - 44) / 5))
-			: Math.min(92, Math.max(58, (this.width - 40) / 4));
+			: Math.min(92, Math.max(46, (this.width - 48) / 5));
 		if (this.mrInstallButton != null) this.mrInstallButton.setWidth(bwBrowse);
 		if (this.mrDetailsButton != null) this.mrDetailsButton.setWidth(bwBrowse);
+		if (this.mrReportButton != null) this.mrReportButton.setWidth(bwBrowse);
 		if (this.mrAddPackButton != null) this.mrAddPackButton.setWidth(bwBrowse);
 		if (this.mrRefreshButton != null) this.mrRefreshButton.setWidth(bwBrowse);
 		if (this.mrDoneButton != null) this.mrDoneButton.setWidth(bwBrowse);
@@ -1287,6 +1298,16 @@ public class ModsScreen extends Screen {
 		this.minecraft.gui.setScreen(new ModrinthProjectScreen(this, hit));
 	}
 
+	private void openReportSelected() {
+		ModrinthClient.ProjectHit hit = this.selectedHit();
+		if (hit == null || hit.isModpack()) {
+			return;
+		}
+		String title = hit.title.isEmpty() ? hit.slug : hit.title;
+		String source = ModReports.isCurseForgeHit(hit) ? "curseforge" : "modrinth";
+		this.minecraft.gui.setScreen(new ModReportScreen(this, title, hit.slug, hit.id, source));
+	}
+
 	private void quickInstallHit(final ModrinthClient.@Nullable ProjectHit hit) {
 		if (this.mrInstalling || ModrinthClient.isInstallInProgress() || hit == null) {
 			return;
@@ -1349,6 +1370,9 @@ public class ModsScreen extends Screen {
 		}
 		if (this.mrDetailsButton != null) {
 			this.mrDetailsButton.active = hit != null && !busyInstall;
+		}
+		if (this.mrReportButton != null) {
+			this.mrReportButton.active = hit != null && !busyInstall && !hit.isModpack();
 		}
 		if (this.mrAddPackButton != null) {
 			this.mrAddPackButton.active = !busyInstall;
@@ -2062,7 +2086,23 @@ public class ModsScreen extends Screen {
 					return;
 				}
 
+				String reportStatus = ModReports.statusFor(this.hit);
+				int reportBadgeW = 0;
+				if (!reportStatus.isEmpty()) {
+					boolean reportBroken = "broken".equals(reportStatus);
+					String reportLabel = reportBroken ? "Broken" : "Working";
+					reportBadgeW = ModsScreen.this.font.width(reportLabel) + 8;
+					int reportBadgeX = rightEdge - reportBadgeW;
+					graphics.fill(reportBadgeX, y + 1, reportBadgeX + reportBadgeW, y + 13, reportBroken ? 0xE6B52424 : 0xE61F8F4A);
+					graphics.outline(reportBadgeX, y + 1, reportBadgeW, 12, reportBroken ? 0xFFFF5C5C : 0xFF66E58A);
+					graphics.text(ModsScreen.this.font, reportLabel, reportBadgeX + 4, y + 3, COLOR_WHITE);
+					graphics.fill(thumbX, thumbY, thumbX + 32, thumbY + 32, reportBroken ? 0x55FF2020 : 0x5520FF20);
+				}
+
 				int rx = rightEdge;
+				if (reportBadgeW > 0) {
+					rx -= reportBadgeW + 6;
+				}
 				if (this.isInstalledCached()) {
 					String inst = "Installed";
 					int iw = ModsScreen.this.font.width(inst);

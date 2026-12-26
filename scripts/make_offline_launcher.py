@@ -109,7 +109,7 @@ def _meta_tags(site):
     with open(index_path, "r", encoding="utf-8") as handle:
         doc = handle.read()
     found = []
-    for name in ("axolotl-curseforge-proxy", "axolotl-layout-store"):
+    for name in ("axolotl-curseforge-proxy", "axolotl-layout-store", "axolotl-mod-reports"):
         m = re.search(r'<meta name="' + re.escape(name) + r'" content="[^"]*"\s*/?>', doc)
         if m:
             found.append(m.group(0))
