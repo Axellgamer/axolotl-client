@@ -1,0 +1,98 @@
+Checking patch target_teavm_263/src/main/java/net/minecraft/client/web/WebPacks.java...
+error: while searching for:
+	private static final String FILE_PACK_PREFIX = "file/";
+	private static final List<String> pendingInstalledPackIds = new ArrayList<>();
+
+	private static final Map<String, Long> modified = new HashMap<>();
+	private static long revision;
+	private static boolean writing;
+	private static java.util.function.Supplier<String> saveFailure = () -> "Check browser storage and free space.";
+
+error: patch failed: target_teavm_263/src/main/java/net/minecraft/client/web/WebPacks.java:49
+error: target_teavm_263/src/main/java/net/minecraft/client/web/WebPacks.java: patch does not apply
+Checking patch tools/brand/patch_pack_recovery.py...
+error: tools/brand/patch_pack_recovery.py: already exists in working directory
+===
+2:PASS  py-compile                 0.85s
+3:PASS  js-syntax                  0.57s
+4:PASS  patches-composition        0.62s
+5:PASS  java-es5-audit             1.22s
+6:PASS  webgpu-selfcheck           0.41s
+7:PASS  translator-wiring          1.00s
+8:PASS  relay-privacy              1.01s
+9:FAIL  python-unit-tests         29.68s
+53:test_failure_exit_and_output_with_untracked_syntax_error (scripts.test_dev_check.DevCheckTests.test_failure_exit_and_output_with_untracked_syntax_error) ... ok
+89:FAIL: test_transaction_rollback_priority_revision_and_removal (scripts.test_resource_packs.ResourcePackTests.test_transaction_rollback_priority_revision_and_removal)
+91:Traceback (most recent call last):
+95:    raise AssertionError((result.stdout + result.stderr)[-4500:])
+96:AssertionError: /tmp/tmptgel_igs/Harness.java:12: error: package org.slf4j does not exist
+99:/tmp/tmptgel_igs/Harness.java:12: error: package org.slf4j does not exist
+102:/tmp/tmptgel_igs/Harness.java:173: error: cannot find symbol
+107:/tmp/tmptgel_igs/Harness.java:209: error: cannot find symbol
+112:4 errors
+113:error: compilation failed
+119:FAILED (failures=1, skipped=3)
+120:PASS  offline-selfchecks         0.67s
+121:PASS  node-selfchecks            2.12s
+122:PASS  mod-engine-node-tests     30.14s
+===
+test_dedup_shrinks_repeated_keys (scripts.test_offline_lang.OfflineLangUnitTest.test_dedup_shrinks_repeated_keys) ... ok
+test_js_es5_and_html_safety (scripts.test_offline_lang.OfflineLangUnitTest.test_js_es5_and_html_safety) ... ok
+test_loader_mod_capture_and_memory_growth_guard (scripts.test_offline_lang.OfflineLangUnitTest.test_loader_mod_capture_and_memory_growth_guard) ... ok
+test_node_decoder_roundtrip_and_boot_syntax (scripts.test_offline_lang.OfflineLangUnitTest.test_node_decoder_roundtrip_and_boot_syntax) ... ok
+test_object_pack_preserves_popular_langs_and_excludes_others (scripts.test_offline_lang.OfflineLangUnitTest.test_object_pack_preserves_popular_langs_and_excludes_others) ... ok
+test_python_roundtrip_all_containers (scripts.test_offline_lang.OfflineLangUnitTest.test_python_roundtrip_all_containers) ... ok
+test_without_en_us_bytes (scripts.test_offline_lang.OfflineLangUnitTest.test_without_en_us_bytes) ... ok
+test_audio_winner_cache_invalidation_and_resize (scripts.test_resource_packs.ResourcePackTests.test_audio_winner_cache_invalidation_and_resize) ... ok
+test_bootstrapped_metadata_overlays_and_file_pack_lookup (scripts.test_resource_packs.ResourcePackTests.test_bootstrapped_metadata_overlays_and_file_pack_lookup) ... skipped 'Requires the compiled client and launcher libraries'
+test_entity_features_offline_disabled_and_running (scripts.test_resource_packs.ResourcePackTests.test_entity_features_offline_disabled_and_running) ... ok
+test_modrinth_dependency_reporting_and_version_selection (scripts.test_resource_packs.ResourcePackTests.test_modrinth_dependency_reporting_and_version_selection) ... ok
+test_options_compatibility_and_recovery (scripts.test_resource_packs.ResourcePackTests.test_options_compatibility_and_recovery) ... skipped 'Options runtime test requires reconstructed sources'
+test_shader_winner_and_nested_include_override (scripts.test_resource_packs.ResourcePackTests.test_shader_winner_and_nested_include_override) ... ok
+test_transaction_rollback_priority_revision_and_removal (scripts.test_resource_packs.ResourcePackTests.test_transaction_rollback_priority_revision_and_removal) ... FAIL
+test_zip_integrity_windows_nested_roots_and_capabilities (scripts.test_resource_packs.ResourcePackTests.test_zip_integrity_windows_nested_roots_and_capabilities) ... ok
+test_26_3_world_import (scripts.test_world_import_epk_rar.JavaTests.test_26_3_world_import) ... skipped 'Bootstrapped Webcraft client unavailable'
+test_archive_readers (scripts.test_world_import_epk_rar.JavaTests.test_archive_readers) ... ok
+test_archive_layouts (scripts.test_world_import_epk_rar.SourceTests.test_archive_layouts) ... ok
+test_numeric_mapping (scripts.test_world_import_epk_rar.SourceTests.test_numeric_mapping) ... ok
+test_single_picker_and_worker_contract (scripts.test_world_import_epk_rar.SourceTests.test_single_picker_and_worker_contract) ... ok
+
+======================================================================
+FAIL: test_transaction_rollback_priority_revision_and_removal (scripts.test_resource_packs.ResourcePackTests.test_transaction_rollback_priority_revision_and_removal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/axolotl-client/axolotl-client/scripts/test_resource_packs.py", line 257, in test_transaction_rollback_priority_revision_and_removal
+    run_java(harness, Path(tmp))
+  File "/home/runner/work/axolotl-client/axolotl-client/scripts/test_resource_packs.py", line 45, in run_java
+    raise AssertionError((result.stdout + result.stderr)[-4500:])
+AssertionError: /tmp/tmptgel_igs/Harness.java:12: error: package org.slf4j does not exist
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("AxolotlClient");
+	                              ^
+/tmp/tmptgel_igs/Harness.java:12: error: package org.slf4j does not exist
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("AxolotlClient");
+	                                                        ^
+/tmp/tmptgel_igs/Harness.java:173: error: cannot find symbol
+				log("Could not deselect " + filename + ": " + failure.getMessage());
+				^
+  symbol:   method log(String)
+  location: class Harness
+/tmp/tmptgel_igs/Harness.java:209: error: cannot find symbol
+						log("Could not refresh the pack list after removing " + filename + ": " + failure.getMessage());
+						^
+  symbol:   method log(String)
+  location: class Harness
+4 errors
+error: compilation failed
+
+
+----------------------------------------------------------------------
+Ran 56 tests in 28.592s
+
+FAILED (failures=1, skipped=3)
+PASS  offline-selfchecks         0.67s
+PASS  node-selfchecks            2.12s
+PASS  mod-engine-node-tests     30.14s
+      SKIP 1 x ok 46 - MaLiLib FileOpener resolves the jail and launches its directory # SKIP
+      SKIP 2 x Set WORLDEDIT_JAR for local WorldEdit integration
+      SKIP 1 x Requires the staged engine class pack or reconstructed client JAR
+10/11 checks passed in 39.79s
