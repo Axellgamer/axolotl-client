@@ -356,7 +356,7 @@
 		node.style.left = button.x + "%";
 		node.style.top = button.y + "%";
 		setSize(node, button.size);
-		node.style.display = button.hidden && !editing ? "none" : "flex";
+		node.style.display = button.hidden && !editing ? "none" : "";
 	}
 
 	function buttonElement(button) {
@@ -374,7 +374,7 @@
 		node.style.left = button.x + "%";
 		node.style.top = button.y + "%";
 		setSize(node, button.size);
-		node.style.display = button.hidden ? "none" : "flex";
+		if (button.hidden) { node.style.display = "none"; }
 		bindButton(node, button);
 		return node;
 	}
@@ -762,7 +762,7 @@
 			node.style.left = button.x + "%";
 			node.style.top = button.y + "%";
 			setSize(node, button.size);
-			node.style.display = button.hidden && !editing ? "none" : "flex";
+			node.style.display = button.hidden && !editing ? "none" : "";
 		}
 		var old = node && node.querySelector("svg");
 		if (old) { node.replaceChild(icon(button.glyph), old); }
@@ -833,7 +833,7 @@
 		ed.panel.classList.add("open");
 		document.documentElement.classList.add("tc-editing");
 		if (!selectedId) { selectedId = buttons.length ? buttons[0].id : null; }
-		buttons.forEach(function (button) { placeButton(button); if (ui[button.id]) { ui[button.id].style.display = "flex"; } });
+		buttons.forEach(function (button) { placeButton(button); if (ui[button.id]) { ui[button.id].style.display = button.hidden ? "none" : ""; } });
 		syncEditor();
 		try { localStorage.removeItem(EDIT_STORE); } catch (e) {}
 	}
