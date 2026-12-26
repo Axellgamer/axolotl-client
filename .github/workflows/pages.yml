@@ -92,7 +92,9 @@ jobs:
             true
           fi
           NS_ID=$(cat /tmp/ns_id.txt)
-          if [ -z "$NS_ID" ]; then
+          if [ -n "$NS_ID" ]; then
+            echo "Using existing layout store KV namespace."
+          else
             npx --yes wrangler@4 kv namespace create axolotl-layout-store > /tmp/kv-create.txt 2>&1 || true
             cat /tmp/kv-create.txt
             python3 - <<'PY' > /tmp/ns_id.txt
@@ -109,8 +111,13 @@ jobs:
             echo "Could not find or create the layout store KV namespace."
             exit 1
           fi
-          printf 'name = "axolotl-layout-store"\nmain = "worker/layout-store.js"\ncompatibility_date = "2026-01-01"\n\n[[kv_namespaces]]\nbinding = "LAYOUTS"\nid = "%s"\n' "$NS_ID" > /tmp/layout-store.wrangler.toml
-          npx --yes wrangler@4 deploy --config /tmp/layout-store.wrangler.toml > /tmp/store-deploy.txt 2>&1 || { cat /tmp/store-deploy.txt; exit 1; }
+          printf 'name = "axolotl-layout-store"\nmain = "worker/layout-store.js"\ncompatibility_date = "2026-01-01"\n\n[[kv_namespaces]]\nbinding = "LAYOUTS"\nid = "%s"\n' "$NS_ID" > .layout-store.wrangler.toml
+          if ! npx --yes wrangler@4 deploy --config .layout-store.wrangler.toml > /tmp/store-deploy.txt 2>&1; then
+            cat /tmp/store-deploy.txt
+            rm -f .layout-store.wrangler.toml
+            exit 1
+          fi
+          rm -f .layout-store.wrangler.toml
           cat /tmp/store-deploy.txt
           URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/store-deploy.txt | head -1 || true)
           echo "url=$URL" >> "$GITHUB_OUTPUT"
