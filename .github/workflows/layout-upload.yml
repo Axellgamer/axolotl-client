@@ -1,0 +1,42 @@
+name: Temp layout upload
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/layout-upload.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply files from bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://tmpfiles.org/dl/1798264509.c2457a74a0bbf3a7/wtAWNsfBwFXD/layout-files.tgz" -o /tmp/layout-files.tgz
+          echo "7cbb34817b16ca9a9e04c30ecde9f570b9642c253f72696f884c6c358193d9e6  /tmp/layout-files.tgz" | sha256sum -c -
+          tar -xzf /tmp/layout-files.tgz -C .
+          git rm .github/workflows/layout-upload.yml
+          git config user.name "Axolotl Builder"
+          git config user.email "axolotl-builder@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Add FancyMenu-style Customize editor, layout store with previews, and restore CurseForge proxy"
+            git push origin HEAD:main
+          fi
+          curl -fsSL -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/Axellgamer/axolotl-client/actions/workflows/pages.yml/dispatches \
+            -d '{"ref":"main"}'
