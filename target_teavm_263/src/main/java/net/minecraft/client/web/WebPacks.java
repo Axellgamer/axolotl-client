@@ -214,7 +214,7 @@ public final class WebPacks {
 				repo.setSelected(keep);
 				mc.options.resourcePacks.remove(id);
 			} catch (RuntimeException failure) {
-				log("Could not deselect " + filename + ": " + failure.getMessage());
+				System.out.println("[axolotl] Could not deselect " + filename + ": " + failure.getMessage());
 			}
 		}
 		if (existed && !deleteRecursive(target)) {
@@ -250,7 +250,7 @@ public final class WebPacks {
 						repo.reload();
 						if (wasSelected) mc.options.updateResourcePacks(repo);
 					} catch (RuntimeException failure) {
-						log("Could not refresh the pack list after removing " + filename + ": " + failure.getMessage());
+						System.out.println("[axolotl] Could not refresh the pack list after removing " + filename + ": " + failure.getMessage());
 					}
 				}
 				PackSelectionScreen screen = openPackScreen();
