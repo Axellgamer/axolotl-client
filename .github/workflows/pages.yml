@@ -21,6 +21,7 @@ env:
   PYTHONUNBUFFERED: "1"
   CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
   LAYOUT_STORE_URL: ${{ vars.LAYOUT_STORE_URL }}
+  MOD_REPORTS_URL: ${{ vars.MOD_REPORTS_URL }}
 
 jobs:
   build:
@@ -121,6 +122,58 @@ jobs:
           cat /tmp/store-deploy.txt
           URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/store-deploy.txt | head -1 || true)
           echo "url=$URL" >> "$GITHUB_OUTPUT"
+          npx --yes wrangler@4 kv namespace list > /tmp/kv-list2.json
+          if python3 - <<'PY' > /tmp/ns2_id.txt
+          import json, re
+          raw = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', open('/tmp/kv-list2.json').read())
+          data = []
+          start = raw.find('[')
+          if start >= 0:
+              try:
+                  data = json.loads(raw[start:])
+              except Exception:
+                  data = []
+          if not data:
+              for m in re.finditer(r'\{[^{}]*\}', raw):
+                  try:
+                      obj = json.loads(m.group(0))
+                      if isinstance(obj, dict):
+                          data.append(obj)
+                  except Exception:
+                      pass
+          print(next((str(x.get('id', '')) for x in data if isinstance(x, dict) and x.get('title') == 'axolotl-mod-reports'), ''))
+          PY
+          then
+            true
+          fi
+          NS2_ID=$(cat /tmp/ns2_id.txt)
+          if [ -z "$NS2_ID" ]; then
+            npx --yes wrangler@4 kv namespace create axolotl-mod-reports > /tmp/kv2-create.txt 2>&1 || true
+            cat /tmp/kv2-create.txt
+            python3 - <<'PY' > /tmp/ns2_id.txt
+          import re
+          raw = open('/tmp/kv2-create.txt').read()
+          m = re.search(r'id\s*=\s*"([0-9a-f]{32})"', raw)
+          if not m:
+              m = re.search(r'([0-9a-f]{32})', raw)
+          print(m.group(1) if m else '')
+          PY
+            NS2_ID=$(cat /tmp/ns2_id.txt)
+          fi
+          if [ -z "$NS2_ID" ]; then
+            echo "Could not find or create the mod reports KV namespace."
+            exit 1
+          fi
+          printf 'name = "axolotl-mod-reports"\nmain = "worker/mod-reports.js"\ncompatibility_date = "2026-01-01"\n\n[[kv_namespaces]]\nbinding = "REPORTS"\nid = "%s"\n' "$NS2_ID" > .mod-reports.wrangler.toml
+          if ! npx --yes wrangler@4 deploy --config .mod-reports.wrangler.toml > /tmp/reports-deploy.txt 2>&1; then
+            cat /tmp/reports-deploy.txt
+            rm -f .mod-reports.wrangler.toml
+            exit 1
+          fi
+          rm -f .mod-reports.wrangler.toml
+          cat /tmp/reports-deploy.txt
+          REPORTS_URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/reports-deploy.txt | head -1 || true)
+          echo "modreports_url=$REPORTS_URL" >> "$GITHUB_OUTPUT"
 
       - name: Cache Minecraft files and build outputs
         uses: actions/cache@v4
@@ -197,6 +250,7 @@ jobs:
       - name: Apply the page branding
         env:
           LAYOUT_STORE_URL: ${{ vars.LAYOUT_STORE_URL || steps.store.outputs.url }}
+          MOD_REPORTS_URL: ${{ vars.MOD_REPORTS_URL || steps.store.outputs.modreports_url }}
           CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
         run: python scripts/apply_stage_brand.py --web site
 
