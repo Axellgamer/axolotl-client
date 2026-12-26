@@ -1,0 +1,31 @@
+name: Publish build 40
+
+on:
+  workflow_run:
+    workflows: ["Build and deploy Axolotl Client"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /tmp/axolotl-client.html -w '%{http_code}' -L https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html || true)
+            size=$(stat -c %s /tmp/axolotl-client.html 2>/dev/null || echo 0)
+            if [ "$code" = "200" ] && [ "$size" -gt 50000000 ]; then break; fi
+            sleep 15
+          done
+          ls -l /tmp/axolotl-client.html
+          gh release view build-40 >/dev/null 2>&1 && gh release delete build-40 --yes --cleanup-tag || true
+          gh release create build-40 /tmp/axolotl-client.html \
+            --title "Axolotl Client build-40" \
+            --notes "Single-file Axolotl Client HTML (build-40) on WebCraft 26.3.3-beta.87. The bundled AXOLOTCHISMP resource packs are removed. A missing or broken resource pack is now skipped instead of failing the reload or a server join, and pack delete clears the entry. The AXOLOCHI-SMP entry keeps its pinned spot and points players at the SMP pack and Discord."
