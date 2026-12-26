@@ -151,9 +151,9 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-35
-          name: Axolotl Client build-35
-          body: Single-file Axolotl Client HTML (build-35) with the live Fabric mod engine and the new full file manager.
+          tag_name: build-36
+          name: Axolotl Client build-36
+          body: Single-file Axolotl Client HTML (build-36) on WebCraft 26.3.3-beta.80, with the live Fabric mod engine, the full file manager and the classic touch controls.
           files: dist/axolotl-client.html
 
   deploy:
