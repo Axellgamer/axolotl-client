@@ -865,7 +865,7 @@ function touchControls() {
 	return { ctx, icons, listeners, get tick() { return tick; } };
 }
 
-test("touch builds namespaced icons and hands off status tracking to the engine observer", () => {
+test("touch builds namespaced icons and keeps one status listener for screen changes", () => {
 	const controls = touchControls();
 	const { ctx, icons, listeners } = controls;
 	assert.equal(icons.length, 15);
@@ -879,7 +879,7 @@ test("touch builds namespaced icons and hands off status tracking to the engine 
 	};
 	controls.tick();
 	assert.equal(controls.tick, null);
-	assert.equal(listeners.size, 0);
+	assert.equal(listeners.size, 1);
 	assert.equal(ctx.MinecraftWeb.touchPlaying, false);
 	forward.style.display = "";
 	onChange();

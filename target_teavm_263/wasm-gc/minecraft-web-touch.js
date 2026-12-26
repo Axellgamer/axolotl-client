@@ -861,11 +861,21 @@
 		if (T.emit) { T.emit("touchmode", value); }
 	}
 
+	var engineVisible = false, engineFound = false, statusHooked = false;
+
+	function refreshPlaying() {
+		var inWorld = typeof T.inWorld === "boolean" ? T.inWorld : true;
+		var menu = typeof T.screen === "string" && T.screen && T.screen !== "-";
+		if (engineFound) { setPlaying(engineVisible && inWorld && !menu); }
+		else { setPlaying(inWorld && !menu && T.screen === "-"); }
+	}
+
 	function followEngineMode() {
 		if (!document.querySelector) { return false; }
 		var forward = document.querySelector('[aria-label="Touch controls"] > button[aria-label="Forward"]');
 		if (!forward) { return false; }
-		var read = function () { setPlaying(forward.style.display !== "none"); };
+		engineFound = true;
+		var read = function () { engineVisible = forward.style.display !== "none"; refreshPlaying(); };
 		new MutationObserver(read).observe(forward, { attributes: true, attributeFilter: ["style"] });
 		read();
 		return true;
@@ -893,23 +903,17 @@
 		attachWatch();
 		setPlaying(playing);
 		if (editOnStart || storedFlag(EDIT_STORE)) { openEditor(); }
+		if (T.on && !statusHooked) {
+			statusHooked = true;
+			T.on("status", refreshPlaying);
+		}
 		if (!modeFollowStarted) {
 			modeFollowStarted = true;
-			if (!followEngineMode()) {
-				var following = false;
-				var onStatus = function () { if (!following) { setPlaying(!!T.inWorld && T.screen === "-"); } };
-				if (T.on) { T.on("status", onStatus); }
-				var tries = 0;
-				var timer = setInterval(function () {
-					if (followEngineMode()) {
-						following = true;
-						clearInterval(timer);
-						if (T.off) { T.off("status", onStatus); }
-					} else if (++tries > 120) {
-						clearInterval(timer);
-					}
-				}, 500);
-			}
+			var tries = 0;
+			var timer = setInterval(function () {
+				if (followEngineMode() || ++tries > 120) { clearInterval(timer); }
+			}, 500);
+			followEngineMode();
 		}
 	}
 
