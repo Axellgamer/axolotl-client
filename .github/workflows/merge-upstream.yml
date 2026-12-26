@@ -1,0 +1,26 @@
+name: Merge upstream beta87
+
+on:
+  push:
+    paths:
+      - .github/workflows/merge-upstream.yml
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge upstream 5c55876
+        run: |
+          set -euo pipefail
+          git config user.name "Buffy"
+          git config user.email "noreply@freebuff.com"
+          git fetch --no-tags https://github.com/chiikabu/webcraft.git 5c55876
+          git merge --no-ff --no-edit 5c55876 -m "Merge upstream WebCraft 26.3.3-beta.87 (5c55876)"
+          git log --oneline -3
+          git push origin HEAD:main
