@@ -19,6 +19,8 @@ env:
   JDK25_HOME: ${{ github.workspace }}/.jdks/25
   MC_DIR: ${{ github.workspace }}/.minecraft
   PYTHONUNBUFFERED: "1"
+  CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
+  LAYOUT_STORE_URL: ${{ vars.LAYOUT_STORE_URL }}
 
 jobs:
   build:
@@ -52,6 +54,66 @@ jobs:
 
       - name: Python packages
         run: python -m pip install --upgrade pip && python -m pip install -r scripts/requirements-ci.txt brotli
+
+      - name: Deploy layout store Worker
+        id: store
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "::notice title=Layout store deploy skipped::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to deploy the layout store Worker."
+            exit 0
+          fi
+          npx --yes wrangler@4 kv namespace list > /tmp/kv-list.json
+          if python3 - <<'PY' > /tmp/ns_id.txt
+          import json, re
+          raw = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', open('/tmp/kv-list.json').read())
+          data = []
+          start = raw.find('[')
+          if start >= 0:
+              try:
+                  data = json.loads(raw[start:])
+              except Exception:
+                  data = []
+          if not data:
+              for m in re.finditer(r'\{[^{}]*\}', raw):
+                  try:
+                      obj = json.loads(m.group(0))
+                      if isinstance(obj, dict):
+                          data.append(obj)
+                  except Exception:
+                      pass
+          print(next((str(x.get('id', '')) for x in data if isinstance(x, dict) and x.get('title') == 'axolotl-layout-store'), ''))
+          PY
+          then
+            true
+          fi
+          NS_ID=$(cat /tmp/ns_id.txt)
+          if [ -z "$NS_ID" ]; then
+            npx --yes wrangler@4 kv namespace create axolotl-layout-store > /tmp/kv-create.txt 2>&1 || true
+            cat /tmp/kv-create.txt
+            python3 - <<'PY' > /tmp/ns_id.txt
+          import re
+          raw = open('/tmp/kv-create.txt').read()
+          m = re.search(r'id\s*=\s*"([0-9a-f]{32})"', raw)
+          if not m:
+              m = re.search(r'([0-9a-f]{32})', raw)
+          print(m.group(1) if m else '')
+          PY
+            NS_ID=$(cat /tmp/ns_id.txt)
+          fi
+          if [ -z "$NS_ID" ]; then
+            echo "Could not find or create the layout store KV namespace."
+            exit 1
+          fi
+          printf 'name = "axolotl-layout-store"\nmain = "worker/layout-store.js"\ncompatibility_date = "2026-01-01"\n\n[[kv_namespaces]]\nbinding = "LAYOUTS"\nid = "%s"\n' "$NS_ID" > /tmp/layout-store.wrangler.toml
+          npx --yes wrangler@4 deploy --config /tmp/layout-store.wrangler.toml > /tmp/store-deploy.txt 2>&1 || { cat /tmp/store-deploy.txt; exit 1; }
+          cat /tmp/store-deploy.txt
+          URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/store-deploy.txt | head -1 || true)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
 
       - name: Cache Minecraft files and build outputs
         uses: actions/cache@v4
@@ -126,6 +188,9 @@ jobs:
         run: python tools/brand/patch_launcher.py
 
       - name: Apply the page branding
+        env:
+          LAYOUT_STORE_URL: ${{ vars.LAYOUT_STORE_URL || steps.store.outputs.url }}
+          CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
         run: python scripts/apply_stage_brand.py --web site
 
       - name: Add the launcher art styles
@@ -151,10 +216,48 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-37
-          name: Axolotl Client build-37
-          body: Single-file Axolotl Client HTML (build-37) on WebCraft 26.3.3-beta.84, with the live Fabric mod engine, the full file manager and the classic touch controls.
+          tag_name: build-38
+          name: Axolotl Client build-38
+          body: Single-file Axolotl Client HTML (build-38) on WebCraft 26.3.3-beta.84, with the FancyMenu-style Customize editor, the layout store preview and downloads, CurseForge support when the proxy is configured, the live Fabric mod engine and the full file manager.
           files: dist/axolotl-client.html
+
+  curseforge-proxy:
+    runs-on: ubuntu-latest
+    continue-on-error: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check whether Cloudflare deploy is configured
+        id: cf
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CURSEFORGE_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Cloudflare secrets found; deploying CurseForge proxy Worker."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=CurseForge proxy deploy skipped::Add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CURSEFORGE_API_KEY repository secrets to deploy the Worker. Build stays green."
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.cf.outputs.enabled == 'true'
+        with:
+          node-version: "24"
+
+      - name: Deploy CurseForge proxy Worker
+        if: steps.cf.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy worker/curseforge-proxy.js \
+            --name axolotl-curseforge-proxy \
+            --compatibility-date 2026-01-01 \
+            --var "CURSEFORGE_API_KEY:$CURSEFORGE_API_KEY"
 
   deploy:
     needs: build

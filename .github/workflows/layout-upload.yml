@@ -24,10 +24,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -fsSL "https://tmpfiles.org/dl/1798264509.c2457a74a0bbf3a7/wtAWNsfBwFXD/layout-files.tgz" -o /tmp/layout-files.tgz
-          echo "7cbb34817b16ca9a9e04c30ecde9f570b9642c253f72696f884c6c358193d9e6  /tmp/layout-files.tgz" | sha256sum -c -
+          curl -fsSL "https://tmpfiles.org/dl/1798264955.3b4a54a4ccdcca9a/w5AwN3fL1Exp/layout-files2.tgz" -o /tmp/layout-files.tgz
+          echo "a32769e509bca727d899f7567eb079a7aedcecca05b3cdae5d95c5e075c6f574  /tmp/layout-files.tgz" | sha256sum -c -
           tar -xzf /tmp/layout-files.tgz -C .
-          git rm .github/workflows/layout-upload.yml
           git config user.name "Axolotl Builder"
           git config user.email "axolotl-builder@users.noreply.github.com"
           git add -A
