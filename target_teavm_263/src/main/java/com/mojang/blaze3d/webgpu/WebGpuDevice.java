@@ -165,6 +165,18 @@ final class WebGpuDevice implements GpuDeviceBackend {
 		}
 	}
 
+	void flushBeforeBlit() {
+		if (encoder != null) {
+			encoder.flushPendingEncoder();
+		}
+	}
+
+	void abortFrameForRecovery() {
+		if (encoder != null) {
+			encoder.abortFrameForRecovery();
+		}
+	}
+
 	private static boolean manifestLoaded;
 	@Nullable
 	private static JsonObject cachedManifest;
@@ -235,6 +247,10 @@ final class WebGpuDevice implements GpuDeviceBackend {
 		boolean isUniform = (usage & GpuBuffer.USAGE_UNIFORM) != 0;
 		int cap = lowEnd ? (isUniform ? (2 << 20) : (256 << 10)) : (8 << 20);
 		return bytes <= cap;
+	}
+
+	static int geometryCopySrcMirrorCap(boolean lowEnd) {
+		return lowEnd ? (64 << 10) : (256 << 10);
 	}
 
 	@Override
