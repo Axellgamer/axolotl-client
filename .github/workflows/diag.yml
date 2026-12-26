@@ -1,0 +1,25 @@
+name: Temp diag
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/diag.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  diag:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get failed log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/Axellgamer/axolotl-client/actions/jobs/160481574855/logs" -o /tmp/build.log || true
+          echo "SIZE $(wc -c < /tmp/build.log)"
+          tail -c 14000 /tmp/build.log
