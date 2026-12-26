@@ -120,7 +120,7 @@ jobs:
       - name: Stage the playable site with the mod engine
         env:
           PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
-        run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+        run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --relays relays.txt
 
       - name: Apply the launcher design and pack manager
         run: python tools/brand/patch_launcher.py
@@ -151,9 +151,9 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-36
-          name: Axolotl Client build-36
-          body: Single-file Axolotl Client HTML (build-36) on WebCraft 26.3.3-beta.80, with the live Fabric mod engine, the full file manager and the classic touch controls.
+          tag_name: build-37
+          name: Axolotl Client build-37
+          body: Single-file Axolotl Client HTML (build-37) on WebCraft 26.3.3-beta.84, with the live Fabric mod engine, the full file manager and the classic touch controls.
           files: dist/axolotl-client.html
 
   deploy:
