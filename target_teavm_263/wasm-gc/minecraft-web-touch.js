@@ -586,6 +586,7 @@
 	/* ---------- editor ---------- */
 
 	var ed = {};
+	var syncing = false;
 
 	function buildEditor() {
 		var panel = T.el("div", { class: "tc-editor", role: "dialog", "aria-label": "Touch controls editor" });
@@ -599,7 +600,7 @@
 		panel.appendChild(head);
 
 		var pick = T.el("select", { "aria-label": "Choose a button" });
-		pick.addEventListener("change", function () { selectButton(pick.value); });
+		pick.addEventListener("change", function () { if (!syncing && pick.value) { selectButton(pick.value); } });
 		ed.pick = pick;
 
 		var add = T.el("button", { type: "button", class: "tc-ed-btn", text: "+ Add button",
@@ -615,7 +616,11 @@
 		ACTIONS.forEach(function (entry) {
 			action.appendChild(T.el("option", { value: entry[0], text: entry[1] }));
 		});
-		action.addEventListener("change", function () { updateSelected({ action: action.value }); });
+		action.addEventListener("change", function () {
+			var button = selected();
+			if (syncing || !button || button.action === action.value) { return; }
+			updateSelected({ action: action.value });
+		});
 		ed.action = action;
 		panel.appendChild(T.el("div", { class: "tc-ed-row" }, [
 			T.el("label", { text: "Does" }), action
@@ -626,7 +631,10 @@
 			preset.appendChild(T.el("option", { value: entry[0] + "|" + entry[1], text: entry[2] }));
 		});
 		preset.addEventListener("change", function () {
+			var button = selected();
+			if (syncing || !button || !preset.value) { return; }
 			var parts = preset.value.split("|");
+			if (button.code === parts[0] && button.key === parts[1]) { return; }
 			updateSelected({ code: parts[0], key: parts[1] });
 		});
 		var capture = T.el("button", { type: "button", class: "tc-ed-btn", text: "Press a key",
@@ -637,7 +645,11 @@
 		]));
 
 		var text = T.el("input", { type: "text", placeholder: "/gamemode creative", "aria-label": "Chat command" });
-		text.addEventListener("change", function () { updateSelected({ text: text.value }); });
+		text.addEventListener("change", function () {
+			var button = selected();
+			if (syncing || !button || button.text === text.value) { return; }
+			updateSelected({ text: text.value });
+		});
 		ed.text = text;
 		panel.appendChild(T.el("div", { class: "tc-ed-row tc-ed-cmd" }, [
 			T.el("label", { text: "Command" }), text
@@ -645,13 +657,19 @@
 
 		var size = T.el("input", { type: "range", min: "50", max: "220", step: "5", "aria-label": "Button size" });
 		size.addEventListener("input", function () {
+			if (syncing || !selected()) { return; }
 			updateSelected({ size: Number(size.value) / 100 });
 			placeSelected();
 		});
 		ed.size = size;
 
 		var visible = T.el("input", { type: "checkbox", id: "tc-ed-show" });
-		visible.addEventListener("change", function () { updateSelected({ hidden: !visible.checked }); placeSelected(); });
+		visible.addEventListener("change", function () {
+			var button = selected();
+			if (syncing || !button || button.hidden === !visible.checked) { return; }
+			updateSelected({ hidden: !visible.checked });
+			placeSelected();
+		});
 		ed.visible = visible;
 
 		var del = T.el("button", { type: "button", class: "tc-ed-btn tc-ed-del", text: "Delete",
@@ -693,11 +711,13 @@
 
 	function syncEditor() {
 		if (!ed.panel) { return; }
+		syncing = true;
+		setTimeout(function () { syncing = false; }, 0);
 		ed.pick.textContent = "";
 		buttons.forEach(function (button) {
 			ed.pick.appendChild(T.el("option", { value: button.id, text: button.label }));
 		});
-		var button = selected();
+		var button = selected() || buttons[0];
 		ed.panel.classList.toggle("tc-ed-empty", !button);
 		if (!button) { return; }
 		ed.pick.value = button.id;
