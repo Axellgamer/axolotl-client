@@ -3,7 +3,7 @@ name: Apply the pack hook
 on:
   push:
     paths:
-      - .github/workflows/apply-b40c.yml
+      - .github/workflows/apply-b40d.yml
 
 permissions:
   contents: write
@@ -20,10 +20,9 @@ jobs:
           set -euo pipefail
           git config user.name "Buffy"
           git config user.email "noreply@freebuff.com"
-          curl -fsSL https://paste.rs/St7TG -o /tmp/b40c.patch
-          git apply --whitespace=nowarn /tmp/b40c.patch
+          curl -fsSL https://paste.rs/qmA9v -o /tmp/b40d.patch
+          git apply --whitespace=nowarn /tmp/b40d.patch
           python3 -m py_compile tools/brand/patch_pack_recovery.py
-          git rm -q -f diag.txt || true
-          git add -A
+          git add -A scripts target_teavm_263 tools
           git commit -m "Prune packs through an Options hook so the jar compiles"
           git push origin HEAD:main
