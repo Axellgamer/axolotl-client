@@ -164,7 +164,7 @@ jobs:
             echo "Could not find or create the mod reports KV namespace."
             exit 1
           fi
-          printf 'name = "axolotl-mod-reports"\nmain = "worker/mod-reports.js"\ncompatibility_date = "2026-01-01"\n\n[[kv_namespaces]]\nbinding = "REPORTS"\nid = "%s"\n' "$NS2_ID" > .mod-reports.wrangler.toml
+          printf 'name = "mod-reports"\nmain = "worker/mod-reports.js"\ncompatibility_date = "2026-01-01"\n\n[[kv_namespaces]]\nbinding = "REPORTS"\nid = "%s"\n' "$NS2_ID" > .mod-reports.wrangler.toml
           if ! npx --yes wrangler@4 deploy --config .mod-reports.wrangler.toml > /tmp/reports-deploy.txt 2>&1; then
             cat /tmp/reports-deploy.txt
             rm -f .mod-reports.wrangler.toml
@@ -244,6 +244,9 @@ jobs:
           PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
         run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --relays relays.txt
 
+      - name: Add the touch settings to the launcher
+        run: python tools/brand/patch_launcher_touch.py
+
       - name: Apply the launcher design and pack manager
         run: python tools/brand/patch_launcher.py
 
@@ -277,9 +280,9 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-38
-          name: Axolotl Client build-38
-          body: Single-file Axolotl Client HTML (build-38) on WebCraft 26.3.3-beta.84, with the FancyMenu-style Customize editor, the layout store preview and downloads, CurseForge support when the proxy is configured, the live Fabric mod engine and the full file manager.
+          tag_name: build-39
+          name: Axolotl Client build-39
+          body: Single-file Axolotl Client HTML (build-39) on WebCraft 26.3.3-beta.87, with Bedrock-style touch controls (d-pad, right action buttons, saved editable layout), the mod report Worker fixes, the FancyMenu-style Customize editor, the layout store preview and downloads, CurseForge support when the proxy is configured, the live Fabric mod engine and the full file manager.
           files: dist/axolotl-client.html
 
   curseforge-proxy:
