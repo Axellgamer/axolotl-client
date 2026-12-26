@@ -1,4 +1,4 @@
-/* Axolotl Client launcher UI (build-37): Modrinth-style home, rail, panels and file manager */
+/* Axolotl Client launcher UI (build-38): Modrinth-style home, rail, panels, file manager and layout store */
 #ax-launcher {
 	--ax-bg: #121111;
 	--ax-panel: #0f0d0d;
@@ -329,6 +329,22 @@
 #ax-launcher .ax-fm-ziprow .ax-fm-label { flex: 1 1 auto; }
 #ax-launcher .ax-fm-zip-preview { margin-top: 10px; }
 #ax-launcher .ax-fm-pre { background: #1b1919; border: 1px solid #2a2626; border-radius: 8px; padding: 12px; font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; margin: 6px 0 0; }
+
+/* Layout store */
+#ax-launcher .ax-store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+#ax-launcher .ax-store-grid > .ax-empty { grid-column: 1 / -1; }
+#ax-launcher .ax-store-card { background: #1b1919; border: 1px solid #2a2626; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+#ax-launcher .ax-layout-preview { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: linear-gradient(180deg, #12304a, #0a1428); border-bottom: 1px solid #2a2626; }
+#ax-launcher .ax-layout-preview > * { position: absolute; transform: translate(-50%, -50%); }
+#ax-launcher .ax-lp-title { font: 700 15px/1.1 Roboto, Arial, sans-serif; letter-spacing: .5px; white-space: nowrap; }
+#ax-launcher .ax-lp-text { font: 500 10px/1.2 Roboto, Arial, sans-serif; white-space: nowrap; }
+#ax-launcher .ax-lp-rect { display: block; }
+#ax-launcher .ax-lp-img { display: block; object-fit: contain; pointer-events: none; }
+#ax-launcher .ax-lp-btn { display: flex; align-items: center; justify-content: center; background: rgba(16, 20, 26, 0.82); border: 1px solid rgba(255, 255, 255, 0.25); color: #e6e6e6; font: 500 9px/1 Roboto, Arial, sans-serif; border-radius: 2px; overflow: hidden; white-space: nowrap; padding: 0 2px; }
+#ax-launcher .ax-store-meta { padding: 10px 12px 12px; }
+#ax-launcher .ax-store-name { font-weight: 600; color: #fff; font-size: 14px; overflow-wrap: anywhere; }
+#ax-launcher .ax-store-author { color: #8f8a8a; font-size: 12px; margin-top: 2px; }
+#ax-launcher .ax-store-desc { color: #c7c2c2; font-size: 12.5px; margin-top: 5px; line-height: 1.4; overflow-wrap: anywhere; }
 
 /* Game view */
 #ax-game-stage { position: fixed; inset: 0; z-index: 100001; background: #000; }

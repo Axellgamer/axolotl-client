@@ -28,7 +28,7 @@
 			else if (page === "news") { renderNewsPage(content); }
 			else if (page === "tasks") { renderTasksPage(content); }
 			else if (page === "help") { renderHelpPage(content); }
-			else if (page === "store") { renderUnavailablePage(content, "Store", "The Axolotl Client store is not available yet. There is nothing to buy or download here right now."); }
+			else if (page === "store") { renderStorePage(content); }
 			else if (page === "skins") { renderUnavailablePage(content, "Skins", "Skin management is not available in the browser build yet. Change your skin in the game's account screen."); }
 			else if (page === "shaders") { renderUnavailablePage(content, "Shader Pack", "Shaders aren't available in the browser build yet."); }
 			else if (page === "share") { renderSharePage(content); }
@@ -570,6 +570,170 @@
 			h("a", { class: "btn", href: "https://discord.gg/pWP7P7ujy", target: "_blank", rel: "noopener noreferrer", text: "Discord" }),
 			h("a", { class: "btn", href: "https://github.com/Axellgamer/axolotl-client", target: "_blank", rel: "noopener noreferrer", text: "GitHub" })
 		]));
+	}
+	/* ---------- layout store ---------- */
+	var LS_LAYOUT = "axolotl.layout";
+	function layoutStoreUrl() {
+		var u = "";
+		try {
+			var m = doc.querySelector('meta[name="axolotl-layout-store"]');
+			if (m) { u = String(m.getAttribute("content") || ""); }
+		} catch (e) {}
+		if (!u && window.__AXOLOTL_LAYOUT_STORE_URL) { u = String(window.__AXOLOTL_LAYOUT_STORE_URL); }
+		return String(u || "").replace(/^\s+|\s+$/g, "").replace(/\/+$/, "");
+	}
+	function safeColor(value, fallback) {
+		var s = String(value || "");
+		return /^#[0-9a-fA-F]{6}$/.test(s) || /^#[0-9a-fA-F]{8}$/.test(s) ? s : fallback;
+	}
+	function numOr(value, fallback) {
+		var n = Number(value);
+		return isFinite(n) ? n : fallback;
+	}
+	function pct(value) {
+		return (Math.max(0, Math.min(1, numOr(value, 0.5))) * 100).toFixed(2) + "%";
+	}
+	function layoutNorm(raw) {
+		var l = raw && typeof raw === "object" ? raw : {};
+		var bg = l.background && typeof l.background === "object" ? l.background : {};
+		var t = l.title && typeof l.title === "object" ? l.title : {};
+		return {
+			name: String(l.name || "").slice(0, 48),
+			author: String(l.author || "").slice(0, 32),
+			description: String(l.description || "").slice(0, 200),
+			background: {
+				style: bg.style === "solid" || bg.style === "gradient" ? bg.style : "default",
+				color1: safeColor(bg.color1, "#0a1428"),
+				color2: safeColor(bg.color2, "#1b5e7a")
+			},
+			title: {
+				text: String(t.text || "Axolotl Client").slice(0, 64),
+				x: numOr(t.x, 0.5), y: numOr(t.y, 0.3),
+				color: safeColor(t.color, "#ffffff"),
+				show: !!t.show,
+				showLogo: t.showLogo !== false,
+				logoX: numOr(t.logoX, 0.5), logoY: numOr(t.logoY, 0.14),
+				logoWidth: Math.max(0.05, Math.min(1, numOr(t.logoWidth, 0.34)))
+			},
+			buttons: Array.isArray(l.buttons) ? l.buttons.slice(0, 64) : [],
+			elements: Array.isArray(l.elements) ? l.elements.slice(0, 64) : []
+		};
+	}
+	function layoutPreview(raw) {
+		var l = layoutNorm(raw);
+		var box = h("div", { class: "ax-layout-preview", "aria-label": "Layout preview" });
+		if (l.background.style === "solid") { box.style.background = l.background.color1; }
+		else if (l.background.style === "gradient") { box.style.background = "linear-gradient(180deg," + l.background.color1 + "," + l.background.color2 + ")"; }
+		l.elements.forEach(function (e) {
+			if (!e || e.visible === false) { return; }
+			var type = e.type === "image" || e.type === "rect" ? e.type : "text";
+			var node;
+			if (type === "text") {
+				node = h("div", { class: "ax-lp-text", text: String(e.text || "").slice(0, 64) });
+				node.style.color = safeColor(e.color, "#ffffff");
+				node.style.left = pct(e.x); node.style.top = pct(e.y);
+				node.style.fontSize = Math.max(9, Math.round(numOr(e.size, 12) * 0.65)) + "px";
+			} else if (type === "rect") {
+				node = h("div", { class: "ax-lp-rect" });
+				node.style.background = safeColor(e.color, "#551de9b6");
+				node.style.left = pct(e.x); node.style.top = pct(e.y);
+				node.style.width = pct(e.w); node.style.height = pct(e.h);
+			} else {
+				node = h("img", { class: "ax-lp-img", alt: "", src: e.image === "icon" ? ART.avatar : ART.logo });
+				node.style.left = pct(e.x); node.style.top = pct(e.y);
+				node.style.width = pct(e.w); node.style.height = pct(e.h);
+			}
+			box.appendChild(node);
+		});
+		if (l.title.showLogo) {
+			var logo = h("img", { class: "ax-lp-img", alt: "", src: ART.logo });
+			logo.style.left = pct(l.title.logoX); logo.style.top = pct(l.title.logoY);
+			logo.style.width = pct(l.title.logoWidth);
+			logo.style.height = pct(l.title.logoWidth * 0.4444);
+			box.appendChild(logo);
+		}
+		if (l.title.show) {
+			var tt = h("div", { class: "ax-lp-title", text: l.title.text });
+			tt.style.left = pct(l.title.x); tt.style.top = pct(l.title.y);
+			tt.style.color = l.title.color;
+			box.appendChild(tt);
+		}
+		l.buttons.forEach(function (b) {
+			if (!b || b.visible === false) { return; }
+			var label = String((b.custom ? (b.label || "Button") : (b.label || "Button"))).slice(0, 32);
+			var btn = h("div", { class: "ax-lp-btn", text: label });
+			btn.style.left = pct(b.x); btn.style.top = pct(b.y);
+			btn.style.width = pct(b.w); btn.style.height = pct(b.h);
+			box.appendChild(btn);
+		});
+		return box;
+	}
+	function renderStorePage(el) {
+		el.appendChild(pageIntro("Title-screen layouts made with the in-game Customize editor. Apply one, then launch the game. Export your own from Customize > Export to Store."));
+		var base = layoutStoreUrl();
+		if (!base) {
+			el.appendChild(emptyEl("The layout store is not configured yet. Set the LAYOUT_STORE_URL repository variable or deploy the layout store Worker to turn it on."));
+			return;
+		}
+		var list = h("div", { class: "ax-store-grid" }, [emptyEl("Loading layouts...")]);
+		el.appendChild(h("div", { class: "ax-row-actions", style: "margin-bottom:12px" }, [
+			btnEl("Refresh", function () { loadStore(); }, "", "refresh")
+		]));
+		el.appendChild(list);
+		loadStore();
+		function loadStore() {
+			clear(list);
+			list.appendChild(emptyEl("Loading layouts..."));
+			fetch(base + "/layouts", { headers: { Accept: "application/json" } }).then(function (r) {
+				return r.text().then(function (text) {
+					var data = {};
+					try { data = text ? JSON.parse(text) : {}; } catch (e) { data = {}; }
+					if (!r.ok) { throw new Error(data && data.error ? data.error : "HTTP " + r.status); }
+					return data;
+				});
+			}).then(function (data) {
+				clear(list);
+				var items = data && Array.isArray(data.layouts) ? data.layouts : [];
+				if (!items.length) {
+					list.appendChild(emptyEl("No layouts yet. Open the game, click Customize, and press Export to Store."));
+					return;
+				}
+				items.forEach(function (item) {
+					var layout = item && item.layout ? item.layout : item;
+					var norm = layoutNorm(layout);
+					var name = norm.name || (item && item.name) || "Untitled layout";
+					var author = norm.author || (item && item.author) || "";
+					var desc = norm.description || (item && item.description) || "";
+					var card = h("div", { class: "ax-store-card" }, [
+						layoutPreview(layout),
+						h("div", { class: "ax-store-meta" }, [
+							h("div", { class: "ax-store-name", text: name }),
+							h("div", { class: "ax-store-author", text: author ? ("by " + author) : "by unknown" }),
+							desc ? h("div", { class: "ax-store-desc", text: desc }) : null,
+							h("div", { class: "ax-row-actions", style: "margin-top:8px" }, [
+								btnEl("Apply", function () {
+									if (!lsSet(LS_LAYOUT, JSON.stringify(layout))) { toast("Could not save the layout in this browser."); return; }
+									toast("Layout applied. Launch the game to see it on the title screen.");
+								}, "primary"),
+								btnEl("Download", function () {
+									var blob = new Blob([JSON.stringify(layout, null, 2)], { type: "application/json" });
+									var url = URL.createObjectURL(blob);
+									var a = doc.createElement("a");
+									a.href = url;
+									a.download = "axolotl-layout-" + String(name).replace(/[^A-Za-z0-9_-]+/g, "_") + ".json";
+									doc.body.appendChild(a); a.click(); doc.body.removeChild(a);
+									setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 2000);
+								}, "", "download")
+							])
+						])
+					]);
+					list.appendChild(card);
+				});
+			}).catch(function (e) {
+				clear(list);
+				list.appendChild(emptyEl("Could not load the store: " + (e && e.message ? e.message : e)));
+			});
+		}
 	}
 	function renderUnavailablePage(el, title, text) {
 		el.appendChild(pageIntro("This page is shown so the layout stays complete, but the launcher does not have this feature yet."));

@@ -144,9 +144,98 @@ NESTED = '''
 '''
 
 
-def patch(text):
-    if "CustomizeScreen" in text:
+NEW_BRAND = '''
+   private static final net.minecraft.resources.Identifier BRAND_LOGO =
+      net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/title/minecraft.png");
+
+   private void drawBrandLogo(final GuiGraphicsExtractor graphics, final float alpha) {
+      net.minecraft.client.web.AxolotlLayoutRenderer.renderTitle(graphics, alpha, this.font, this.width, this.height);
+   }
+
+'''
+
+TITLE_EXTRA = '''
+   // AXOLOTL_TITLE_LAYOUT_I
+   private void axolotlApplyLayout() {
+      net.minecraft.client.web.AxolotlLayout layout = net.minecraft.client.web.AxolotlLayout.saved();
+      if (layout == null) {
+         return;
+      }
+      net.minecraft.client.web.AxolotlLayout.applyToWidgets(this, layout, this.width, this.height);
+      for (int i = 0; i < layout.buttons.size(); i++) {
+         net.minecraft.client.web.AxolotlLayout.Btn spec = layout.buttons.get(i);
+         if (!spec.custom || !spec.visible) {
+            continue;
+         }
+         int bw = Math.max(20, Math.round(spec.w * this.width));
+         int bh = Math.max(12, Math.round(spec.h * this.height));
+         int bx = Math.round(spec.x * this.width) - bw / 2;
+         int by = Math.round(spec.y * this.height) - bh / 2;
+         final String action = spec.action;
+         final String value = spec.value;
+         this.addRenderableWidget(
+            net.minecraft.client.gui.components.Button.builder(
+                  Component.literal(spec.displayLabel()),
+                  var1x -> this.axolotlRunAction(action, value)
+               )
+               .bounds(bx, by, bw, bh)
+               .build()
+         );
+      }
+   }
+
+   private void axolotlRunAction(final String action, final String value) {
+      String act = action == null ? "none" : action;
+      if ("url".equals(act)) {
+         try {
+            net.minecraft.client.web.WebMain.openUri(java.net.URI.create(value == null ? "" : value));
+         } catch (Exception ignored) {
+         }
+      } else if ("options".equals(act)) {
+         this.minecraft.gui.setScreen(
+            new net.minecraft.client.gui.screens.OptionsScreen(this, this.minecraft.options)
+         );
+      } else if ("mods".equals(act) && modsScreen != null) {
+         this.minecraft.gui.setScreen(modsScreen.apply(this));
+      } else if ("shaders".equals(act)) {
+         this.minecraft.gui.setScreen(
+            new net.minecraft.client.web.shaderpack.ShaderPackScreen(this, this.minecraft.options)
+         );
+      } else if ("relays".equals(act) && relaysScreen != null) {
+         this.minecraft.gui.setScreen(relaysScreen.apply(this));
+      } else if ("profile".equals(act) && profileScreen != null) {
+         this.minecraft.gui.setScreen(profileScreen.apply(this));
+      } else if ("customize".equals(act)) {
+         this.minecraft.gui.setScreen(new net.minecraft.client.web.AxolotlCustomizeScreen(this));
+      } else if ("quit".equals(act)) {
+         this.minecraft.stop();
+      }
+   }
+
+'''
+
+LAYOUT_MARKER = "AXOLOTL_TITLE_LAYOUT_I"
+
+
+def _finish_layout(text):
+    """Move the generated title screen from the placeholder to the live layout editor."""
+    if LAYOUT_MARKER in text:
         return text
+    if BRAND in text:
+        text = text.replace(BRAND, NEW_BRAND, 1)
+    if NESTED in text:
+        text = text.replace(NESTED, TITLE_EXTRA, 1)
+    if "this.axolotlApplyLayout();" not in text and BUTTONS in text:
+        text = text.replace(BUTTONS, BUTTONS + "      this.axolotlApplyLayout();\n", 1)
+    text = text.replace("new CustomizeScreen(this)", "new net.minecraft.client.web.AxolotlCustomizeScreen(this)")
+    return text
+
+
+def patch(text):
+    if LAYOUT_MARKER in text:
+        return text
+    if "CustomizeScreen" in text:
+        return _finish_layout(text)
     start = text.index("      if (profileScreen != null && modsScreen != null) {")
     end = text.index("      this.addRenderableWidget(\n         new PlainTextButton(")
     text = text[:start] + PROFILE + BUTTONS + text[end:]
@@ -167,7 +256,8 @@ def patch(text):
     )
     marker = "\n   private int getHorizontalPosition("
     assert marker in text
-    return text.replace(marker, BRAND + NESTED + marker, 1)
+    text = text.replace(marker, BRAND + NESTED + marker, 1)
+    return _finish_layout(text)
 
 
 def main():

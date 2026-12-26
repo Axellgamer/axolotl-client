@@ -44,9 +44,13 @@ REQUIRED_JS = [
     "function cfProxyUrl(",
     "function cfInstallMod(",
     "function cfInstallModpack(",
+    "function renderStorePage(",
+    "function layoutStoreUrl(",
+    "function layoutPreview(",
 ]
 REQUIRED_CSS = ["#ax-launcher .ax-fit", "#ax-launcher .panel", "#ax-launcher .launchbtn",
-                "#ax-launcher .ax-fm-side", "#ax-launcher .ax-fm-row", "#ax-launcher .ax-fm-text"]
+                "#ax-launcher .ax-fm-side", "#ax-launcher .ax-fm-row", "#ax-launcher .ax-fm-text",
+                "#ax-launcher .ax-store-grid", "#ax-launcher .ax-layout-preview"]
 
 
 def verify_launcher():
@@ -69,7 +73,7 @@ def verify_launcher():
             if needle not in css:
                 missing.append("CSS anchor missing: %s" % needle)
     if missing:
-        raise SystemExit("patch_launcher: launcher files are not the build-37 launcher:\n  " + "\n  ".join(missing))
+        raise SystemExit("patch_launcher: launcher files are not the build-38 launcher:\n  " + "\n  ".join(missing))
 
 
 def copy_site_assets():

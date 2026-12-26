@@ -101,24 +101,30 @@ def _packs_script(site):
     return "<script>window.__AXOLOTL_BUNDLED_PACK_URLS=" + payload + ";</script>\n"
 
 
-def _curseforge_meta(site):
-    """Copy the public CurseForge proxy URL meta tag from the staged site (never an API key)."""
+def _meta_tags(site):
+    """Copy the public proxy/store URL meta tags from the staged site (never an API key)."""
     index_path = os.path.join(site, "index.html")
     if not os.path.isfile(index_path):
         return ""
     with open(index_path, "r", encoding="utf-8") as handle:
         doc = handle.read()
-    m = re.search(r'<meta name="axolotl-curseforge-proxy" content="[^"]*"\s*/?>', doc)
-    return m.group(0) if m else ""
+    found = []
+    for name in ("axolotl-curseforge-proxy", "axolotl-layout-store"):
+        m = re.search(r'<meta name="' + re.escape(name) + r'" content="[^"]*"\s*/?>', doc)
+        if m:
+            found.append(m.group(0))
+    return "\n".join(found)
 
 
 def _inject(doc):
     css, js, logo = _launcher["css"], _launcher["js"], _launcher["logo"]
     if not css or not js:
         return doc
-    cf_meta = _curseforge_meta(mo.SRC)
-    if cf_meta and "axolotl-curseforge-proxy" not in doc and "</head>" in doc:
-        doc = doc.replace("</head>", cf_meta + "\n</head>", 1)
+    meta_tags = _meta_tags(mo.SRC)
+    if meta_tags and "</head>" in doc:
+        add = [tag for tag in meta_tags.split("\n") if tag and ('name="' + tag.split('name="', 1)[1].split('"', 1)[0] + '"') not in doc]
+        if add:
+            doc = doc.replace("</head>", "\n".join(add) + "\n</head>", 1)
     css = _embed_art(css, mo.SRC)
     js = _embed_art(js, mo.SRC)
     if "boot-bg.png" in css and logo:

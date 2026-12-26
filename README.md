@@ -14,7 +14,7 @@ the class packs and stages the site with `--mod-engine`.
 
 ## Launcher
 
-The page opens on the Axolotl Client launcher (build-37). It embeds the game in the same HTML (`?game=1`), and has:
+The page opens on the Axolotl Client launcher (build-38). It embeds the game in the same HTML (`?game=1`), and has:
 
 - **Home:** profiles, launch and launch offline buttons, profile cards for Mods, Resource Packs, Saves, Multiplayer, Shader Pack and Screenshots, and the current version strip.
 - **Mods:** list installed Fabric `.jar` mods (name, file size, icon), switch mods on or off, remove them, import `.jar`/`.zip` files (button or drag-and-drop), and download a stored mod file. Mods live in the browser (`minecraft_web263` IndexedDB, `/config/mods/`).
@@ -25,7 +25,9 @@ The page opens on the Axolotl Client launcher (build-37). It embeds the game in 
 - **File manager:** browse and edit mod configs under `/config`, upload files, and delete files.
 - **Settings:** render scale, 3D scene scale, graphics API, shader warm-up, start without mods, and touch controls.
 - **Refresh:** the Refresh button (or F5 / Ctrl+R while the game runs) closes the game iframe, shows the launcher, and relaunches the game without reloading the page.
-- **Tasks, Account, Search, Help, News, Share:** real task list for downloads and installs, launcher account name/picture, local search, help, release notes, and profile JSON sharing. Store, Skins and Music show honest "not available yet" messages.
+- **Customize (in game):** the title screen **Customize** button opens a FancyMenu-style layout editor. Drag the logo, title, buttons, text, images and shapes to move them. Edit the background (default, solid, gradient and colors), title text and color, hide, resize, duplicate or reorder elements, add animations (float, pulse, sway), and add custom buttons that open a URL or a game screen. The layout is saved in this browser (`axolotl.layout`) and applies to the title screen. **Export to Store** uploads it with a name, author and description.
+- **Store:** lists the shared title-screen layouts from the layout store with a live preview. **Apply** sets the layout for this browser (it shows on the next title screen), and **Download** saves the layout JSON. The store shows a clear message when no store Worker is configured.
+- **Tasks, Account, Search, Help, News, Share:** real task list for downloads and installs, launcher account name/picture, local search, help, release notes, and profile JSON sharing. Skins and Music show honest "not available yet" messages.
 
 ## Relays
 
@@ -44,6 +46,14 @@ for 26.3 (or drag the file onto the page). Fabric API is installed
 automatically when a mod needs it. Reload when the game asks. The list is kept
 in this browser. When the CurseForge proxy is configured, the Mods screen also
 has a **CurseForge** tab for browsing and installing CurseForge mods.
+
+## Layout store
+
+The layout store is a second Cloudflare Worker (`worker/layout-store.js`) with a KV namespace named `axolotl-layout-store`. The build job deploys it and reads the URL into the staged site and the single-file HTML. The CurseForge Worker and the layout store Worker share the same Cloudflare secrets (`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; the token also needs Workers KV Storage edit permission for the layout store).
+
+If the deploy is skipped, the Store page stays visible but says the store is not configured. To use a fixed Worker URL instead, add a repository **Variable** named `LAYOUT_STORE_URL` with the public Worker URL (for example `https://axolotl-layout-store.<your-subdomain>.workers.dev`).
+
+The Worker accepts `POST /layouts` with a layout JSON object (64 KB limit) and `GET /layouts` returns the latest layouts. No API key is stored in the browser or the single-file download.
 
 ## Turn on CurseForge
 
