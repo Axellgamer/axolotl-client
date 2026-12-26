@@ -837,7 +837,7 @@ function touchControls() {
 	let tick;
 	function element() {
 		return {
-			style: {}, classList: { add: noop, toggle: noop }, addEventListener: noop,
+			style: {}, classList: { add: noop, remove: noop, toggle: noop, contains: () => false }, addEventListener: noop,
 			setAttribute(name, value) { this[name] = value; },
 			appendChild(child) { this.firstChild ??= child; return child; }
 		};
@@ -868,7 +868,7 @@ function touchControls() {
 test("touch builds namespaced icons and hands off status tracking to the engine observer", () => {
 	const controls = touchControls();
 	const { ctx, icons, listeners } = controls;
-	assert.equal(icons.length, 13);
+	assert.equal(icons.length, 15);
 	assert.ok(icons.every(icon => icon.firstChild && icon["aria-hidden"] === "true"));
 	const forward = { style: { display: "none" } };
 	let onChange;

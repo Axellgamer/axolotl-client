@@ -42,6 +42,10 @@
 
 	function clone(value) { return JSON.parse(JSON.stringify(value)); }
 
+	function storedFlag(key) {
+		try { return localStorage.getItem(key) === "1"; } catch (e) { return false; }
+	}
+
 	function defaultButtons() {
 		return [
 			{ id: "up", label: "Forward", glyph: "up", action: "move-forward", x: 15, y: 58, size: 1 },
@@ -341,12 +345,17 @@
 
 	var ui = {};
 
+	function setSize(node, size) {
+		if (node.style.setProperty) { node.style.setProperty("--s", String(size)); }
+		else { node.style["--s"] = String(size); }
+	}
+
 	function placeButton(button) {
 		var node = ui[button.id];
 		if (!node) { return; }
 		node.style.left = button.x + "%";
 		node.style.top = button.y + "%";
-		node.style.setProperty("--s", String(button.size));
+		setSize(node, button.size);
 		node.style.display = button.hidden && !editing ? "none" : "flex";
 	}
 
@@ -364,7 +373,7 @@
 		placeButton.call(null, button);
 		node.style.left = button.x + "%";
 		node.style.top = button.y + "%";
-		node.style.setProperty("--s", String(button.size));
+		setSize(node, button.size);
 		node.style.display = button.hidden ? "none" : "flex";
 		bindButton(node, button);
 		return node;
@@ -512,11 +521,12 @@
 	}
 
 	function layout() {
+		if (!root) { return; }
 		var c = canvas();
 		var width = c ? c.clientWidth : window.innerWidth;
 		var height = c ? c.clientHeight : window.innerHeight;
 		var unit = Math.round(Math.max(38, Math.min(72, Math.min(width, height) * 0.135)) * sizeScale());
-		if (root) { root.style.setProperty("--u", unit + "px"); }
+		if (root) { if (root.style.setProperty) { root.style.setProperty("--u", unit + "px"); } else { root.style["--u"] = unit + "px"; } }
 		var hot = ui.hotbar;
 		if (!hot) { return; }
 		var gu = T.guiUnit ? T.guiUnit(width, height) : 1;
@@ -751,7 +761,7 @@
 		if (node) {
 			node.style.left = button.x + "%";
 			node.style.top = button.y + "%";
-			node.style.setProperty("--s", String(button.size));
+			setSize(node, button.size);
 			node.style.display = button.hidden && !editing ? "none" : "flex";
 		}
 		var old = node && node.querySelector("svg");
@@ -852,6 +862,7 @@
 	}
 
 	function followEngineMode() {
+		if (!document.querySelector) { return false; }
 		var forward = document.querySelector('[aria-label="Touch controls"] > button[aria-label="Forward"]');
 		if (!forward) { return false; }
 		var read = function () { setPlaying(forward.style.display !== "none"); };
@@ -881,7 +892,7 @@
 		if (!root) { build(); }
 		attachWatch();
 		setPlaying(playing);
-		if (editOnStart || localStorage.getItem(EDIT_STORE) === "1") { openEditor(); }
+		if (editOnStart || storedFlag(EDIT_STORE)) { openEditor(); }
 		if (!modeFollowStarted) {
 			modeFollowStarted = true;
 			if (!followEngineMode()) {
@@ -932,9 +943,9 @@
 		}
 		window.addEventListener("blur", releaseAll);
 		document.addEventListener("visibilitychange", function () { if (document.hidden) { releaseAll(); } });
-		window.addEventListener("resize", function () { if (root) { layout(); } });
-		window.addEventListener("orientationchange", function () { if (root) { layout(); } });
-		document.addEventListener("fullscreenchange", function () { if (root) { layout(); } });
+		window.addEventListener("resize", layout);
+		window.addEventListener("orientationchange", layout);
+		document.addEventListener("fullscreenchange", layout);
 	});
 
 	T.touchControls = {
