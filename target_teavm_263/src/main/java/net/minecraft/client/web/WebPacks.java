@@ -49,7 +49,6 @@ public final class WebPacks {
 	private static final String FILE_PACK_PREFIX = "file/";
 	private static final List<String> pendingInstalledPackIds = new ArrayList<>();
 
-	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("AxolotlClient");
 	private static final Map<String, Long> modified = new HashMap<>();
 	/** Pack file sizes that already passed {@link #inspect}; a changed size is checked again. */
 	private static final Map<String, Long> validated = new HashMap<>();
@@ -64,6 +63,7 @@ public final class WebPacks {
 	public static void install() {
 		saveFailure = WebSaves::saveFailureReason;
 		Options.web263PacksChanged = WebPacks::selectionChanged;
+		Options.web263PrunePacks = WebPacks::pruneBrokenSelection;
 		installFileInput(WebPacks::accept, WebMods::beginBatch, WebMods::endBatch);
 		PackSelectionScreen.openPackFolderOverride = WebPacks::choosePack;
 		PackSelectionScreen.openPackFolderTitleOverride =
@@ -212,7 +212,7 @@ public final class WebPacks {
 			keep.remove(id);
 			try {
 				repo.setSelected(keep);
-				mc.options.updateResourcePacks(repo);
+				mc.options.resourcePacks.remove(id);
 			} catch (RuntimeException failure) {
 				log("Could not deselect " + filename + ": " + failure.getMessage());
 			}
@@ -274,10 +274,12 @@ public final class WebPacks {
 	 *
 	 * @return true when the selection changed
 	 */
-	public static boolean pruneBrokenSelection(final @Nullable PackRepository repo, final @Nullable Options options) {
+	public static boolean pruneBrokenSelection(final @Nullable PackRepository repo) {
 		if (repo == null) {
 			return false;
 		}
+		Minecraft current = Minecraft.getInstance();
+		Options options = current == null ? null : current.options;
 		List<String> selected = new ArrayList<>(repo.getSelectedIds());
 		List<String> keep = new ArrayList<>(selected.size());
 		List<String> dropped = new ArrayList<>();
@@ -342,7 +344,7 @@ public final class WebPacks {
 	}
 
 	private static void log(final String message) {
-		LOGGER.info("[axolotl] {}", message);
+		System.out.println("[axolotl] " + message);
 	}
 
 	private static void persist(Consumer<Boolean> done) {

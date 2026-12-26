@@ -195,6 +195,7 @@ class ResourcePackTests(unittest.TestCase):
         PackRepository repo = new PackRepository();
         PackRepository getResourcePackRepository() {return repo;}
         Minecraft options = this;
+        List<String> resourcePacks = new ArrayList<>();
         List<String> applied = repo.selected;
         int reloads;
         void updateResourcePacks(PackRepository r) {
