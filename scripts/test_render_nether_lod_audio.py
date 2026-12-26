@@ -309,6 +309,47 @@ class TestMacroDist {{
             p.write_text(fixture, encoding="utf-8")
             subprocess.run([java, "-ea", str(p)], check=True)
 
+    def test_lod_trees_sampler_chunkdata_and_foliage_cliff_color_java(self):
+        sampler = (ROOT / "target_teavm_263/src/main/java/net/minecraft/client/web/WebWorkerLodSampler.java").read_text(encoding="utf-8")
+        chunk_data = (ROOT / "target_teavm_263/src/main/java/net/minecraft/client/web/lod/WebLodChunkData.java").read_text(encoding="utf-8")
+        mesher = (ROOT / "target_teavm_263/src/main/java/net/minecraft/client/web/lod/WebLodMesher.java").read_text(encoding="utf-8")
+
+        for mat in (
+            "MAT_OAK_LEAVES", "MAT_SPRUCE_LEAVES", "MAT_BIRCH_LEAVES", "MAT_JUNGLE_LEAVES",
+            "MAT_ACACIA_LEAVES", "MAT_DARK_OAK_LEAVES", "MAT_CHERRY_LEAVES", "MAT_PALE_OAK_LEAVES",
+            "MAT_MANGROVE_LEAVES", "MAT_SNOWY_LEAVES",
+        ):
+            self.assertIn(f"lastSampledMat = WebLodMaterials.{mat};", sampler)
+
+        for sym in ("stampProceduralTree4x4Mip0(", "stampProceduralTree4x4Mip1(", "shouldStampTreeCell(", "mip2ForestBump(", "l4ForestHeightBoost("):
+            self.assertIn(sym, chunk_data)
+
+        java = find_java()
+        if not java:
+            self.skipTest("JDK required")
+        m = re.search(r"static int cliffColor\(final int topRgb, final int dropHeight, final int topY\).*?\n\t\}", mesher, re.S)
+        self.assertIsNotNone(m)
+        fixture = f"""
+class TestLodTreeCliffColor {{
+    {m.group(0)}
+    public static void main(String[] args) {{
+        assert cliffColor(0x417F23, 4, 70) == 0x417F23 : "Oak canopy sides must stay foliage green";
+        assert cliffColor(0x238908, 5, 76) == 0x238908 : "Jungle canopy sides must stay foliage green";
+        assert cliffColor(0x5E7A3E, 4, 70) == 0x5E7A3E : "Birch canopy sides must stay foliage green";
+        assert cliffColor(0x365322, 5, 70) == 0x365322 : "Dark oak canopy sides must stay foliage green";
+        assert cliffColor(0x477047, 6, 72) == 0x477047 : "Spruce canopy sides must stay conifer green";
+        assert cliffColor(0x80781F, 4, 70) == 0x80781F : "Acacia canopy sides must stay olive foliage";
+        assert cliffColor(0x7CA24C, 4, 70) == 0x7F8286 : "Plains grass cliff must expose stone";
+        assert cliffColor(0xA49D49, 4, 70) == 0x7F8286 : "Savanna grass cliff must expose stone";
+        assert cliffColor(0x417F23, 10, 70) == 0x7F8286 : "Tall sheer cliff drop >= 8 must expose stone";
+    }}
+}}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "TestLodTreeCliffColor.java"
+            p.write_text(fixture, encoding="utf-8")
+            subprocess.run([java, "-ea", str(p)], check=True)
+
 
 class AudioVoiceManagementTests(unittest.TestCase):
     def test_pack_sounds_decode_once_and_release_urls(self):
@@ -630,6 +671,93 @@ class TestGeomMirrorCap {{
         self.assertIn("public static boolean runOnePendingInline()", offload)
         self.assertIn("public boolean runOnePendingInline()", lane)
         self.assertIn("Web263GenOffload.runOnePendingInline()", bel_patch)
+
+
+class ChunkLoadPacingTests(unittest.TestCase):
+    def test_worker_net_frame_paced_drain_avoids_inter_frame_starvation_and_flushes_on_disable(self):
+        net = (ROOT / "target_teavm_263/src/main/java/net/minecraft/client/web/WebWorkerNet.java").read_text(encoding="utf-8")
+        web_main = (ROOT / "target_teavm_263/src/main/java/net/minecraft/client/web/WebMain.java").read_text(encoding="utf-8")
+
+        self.assertIn("public static void setFramePacedDrain(final boolean enabled)", net)
+        self.assertIn("if (!enabled && INBOUND.size() > 0 && !isInWorker())", net)
+        self.assertIn("if (!framePacedDrain && !pageDrainScheduled)", net)
+        self.assertIn("if (!framePacedDrain && !pageContinuationQueued && INBOUND.size() > 0)", net)
+        self.assertIn("static int inboundSize()", net)
+        self.assertIn("static int drainMessages(final long budgetNanos)", net)
+
+        self.assertIn("WebWorkerNet.setFramePacedDrain(framePaced);", web_main)
+        self.assertIn("WebWorkerNet.inboundSize()", web_main)
+        self.assertIn("WebWorkerNet.drainMessages(netBudgetNanos);", web_main)
+        self.assertIn("if (hidden) {\n\t\t\t\tWebWorkerNet.setFramePacedDrain(false);", web_main)
+        self.assertIn("WebWorkerNet.setFramePacedDrain(false);\n\t\t\tSystem.out.println(\"[26.3-web] client stopped", web_main)
+
+    def test_client_light_updates_and_light_engine_are_budgeted_without_breaking_server_lighting(self):
+        cl_patch = patch_inserted_text("patches/port263/net/minecraft/client/multiplayer/ClientLevel.json")
+        le_patch = patch_inserted_text("patches/port263/net/minecraft/world/level/lighting/LightEngine.json")
+
+        self.assertIn("minUpdates = 1;", cl_patch)
+        self.assertIn("LightEngine.web263ClientDeadlineNanos = lightDeadline;", cl_patch)
+        self.assertIn("LightEngine.web263ClientDeadlineNanos = 0L;", cl_patch)
+        self.assertIn("LevelLoadingScreen", cl_patch)
+
+        self.assertIn("public static long web263ClientDeadlineNanos;", le_patch)
+        self.assertIn("if (deadline == 0L || this.decreaseQueue.isEmpty())", le_patch)
+        self.assertIn("count >= 128 && (count & 127) == 0 && System.nanoTime() >= deadline", le_patch)
+
+    def test_minecraft_tick_catchup_budget_breaks_death_spiral_java(self):
+        mc_patch = patch_inserted_text("patches/port263/net/minecraft/client/Minecraft.json")
+        web_main = (ROOT / "target_teavm_263/src/main/java/net/minecraft/client/web/WebMain.java").read_text(encoding="utf-8")
+
+        self.assertIn("public static long web263TickBudgetNanos;", mc_patch)
+        self.assertIn("if (i > 0 && tickBudget > 0L && System.nanoTime() - tickStart >= tickBudget)", mc_patch)
+        self.assertIn("Minecraft.web263TickBudgetNanos =", web_main)
+
+        java = find_java()
+        if not java:
+            self.skipTest("JDK required")
+        fixture = """
+class TestTickCatchupBudget {
+    static int runLoop(int maxTicks, int ticksToDo, long tickBudget, long perTickCostNanos) {
+        int tickCount = Math.min(maxTicks, ticksToDo);
+        long elapsed = 0L;
+        int ran = 0;
+        for (int i = 0; i < tickCount; i++) {
+            if (i > 0 && tickBudget > 0L && elapsed >= tickBudget) {
+                break;
+            }
+            ran++;
+            elapsed += perTickCostNanos;
+        }
+        return ran;
+    }
+    public static void main(String[] args) {
+        assert runLoop(4, 0, 12_000_000L, 25_000_000L) == 0 : "zero ticks due";
+        assert runLoop(4, 4, 12_000_000L, 25_000_000L) == 1 : "slow tick must run once and break catchup spiral";
+        assert runLoop(4, 4, 12_000_000L, 5_000_000L) == 3 : "fast ticks catch up within budget";
+        assert runLoop(4, 4, 0L, 25_000_000L) == 4 : "zero budget disables cap";
+    }
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "TestTickCatchupBudget.java"
+            p.write_text(fixture, encoding="utf-8")
+            subprocess.run([java, "-ea", str(p)], check=True)
+
+    def test_mesh_publish_pacing_and_level_extractor_early_budget_skip(self):
+        offload = (ROOT / "port263/java/net/minecraft/client/renderer/chunk/Web263MeshOffload.java").read_text(encoding="utf-8")
+        web_main = (ROOT / "target_teavm_263/src/main/java/net/minecraft/client/web/WebMain.java").read_text(encoding="utf-8")
+        ext_patch = patch_inserted_text("patches/twins/net/minecraft/client/renderer/extract/LevelExtractor.json")
+
+        self.assertIn("public static boolean web263LowEnd;", offload)
+        self.assertIn("LOW_END_MAX_PUBLISHES_PER_FRAME = 4", offload)
+        self.assertIn("LOW_END_MAX_PUBLISH_BYTES_PER_FRAME = 512 * 1024", offload)
+        self.assertIn("published >= maxPublishes || publishedBytes >= maxBytes", offload)
+        self.assertIn("Web263MeshOffload.web263LowEnd = lowEndChunks;", web_main)
+
+        self.assertIn("web263SectionCopyBudgetMicros = LOWMEM ? 2000 : 3000;", ext_patch)
+        skip_pos = ext_patch.index("if (copyBudgetSpent && !playerDirty)")
+        light_pos = ext_patch.index("hasAllNeighborLights(lightEngine, chunkCache, sectionNode, uncompiled)")
+        self.assertLess(skip_pos, light_pos, "copyBudgetSpent must short-circuit BEFORE neighbor light/chunk lookups")
 
 
 if __name__ == "__main__":
