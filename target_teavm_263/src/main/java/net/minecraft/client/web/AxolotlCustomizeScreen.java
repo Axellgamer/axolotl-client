@@ -152,14 +152,14 @@ public class AxolotlCustomizeScreen extends Screen {
 		}
 	}
 
-	private @Nullable AxolotlLayout.Elem selectedElement() {
+	private AxolotlLayout.Elem selectedElement() {
 		if (this.selType != 1 || this.selIndex < 0 || this.selIndex >= this.layout.elements.size()) {
 			return null;
 		}
 		return this.layout.elements.get(this.selIndex);
 	}
 
-	private @Nullable AxolotlLayout.Btn selectedButton() {
+	private AxolotlLayout.Btn selectedButton() {
 		if (this.selType != 2 || this.selIndex < 0 || this.selIndex >= this.layout.buttons.size()) {
 			return null;
 		}

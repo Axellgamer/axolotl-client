@@ -193,7 +193,7 @@ TITLE_EXTRA = '''
          }
       } else if ("options".equals(act)) {
          this.minecraft.gui.setScreen(
-            new net.minecraft.client.gui.screens.OptionsScreen(this, this.minecraft.options)
+            new net.minecraft.client.gui.screens.options.OptionsScreen(this, this.minecraft.options)
          );
       } else if ("mods".equals(act) && modsScreen != null) {
          this.minecraft.gui.setScreen(modsScreen.apply(this));
