@@ -56,9 +56,24 @@ If the deploy is skipped, the Store page stays visible but says the store is not
 
 The Worker accepts `POST /layouts` with a layout JSON object (64 KB limit) and `GET /layouts` returns the latest layouts. No API key is stored in the browser or the single-file download.
 
+## Touch controls
+
+Phones and tablets get Bedrock-style on-screen controls. The left side has a four-arrow d-pad with a sneak button in the middle. The right side has the Bedrock action cluster: sprint, inventory, chat, attack, use and jump. The top edge has pause, chat and keyboard buttons, and the gear button opens the controls editor. Desktop input is unchanged, and the controls only appear on touch devices or with `?touch=1`.
+
+Open **Settings** in the launcher to pick the button size, or press **Open controls editor in game**. In the editor you can:
+
+- drag any button to move it, and drag its yellow corner to resize it;
+- add buttons, pick what each one does (move, jump, sneak, attack, use, any keyboard key, chat command, open chat, inventory or menu);
+- bind a key by pressing it, hide a button, or delete it;
+- reset the layout.
+
+The layout is saved in this browser, so each device keeps its own buttons. A long press on any in-game button also opens the editor.
+
 ## Mod report store
 
-The mod report store is a third Cloudflare Worker (`worker/mod-reports.js`) with a KV namespace named `axolotl-mod-reports` (`REPORTS` binding). The build job creates the namespace, deploys the Worker and writes the URL into the staged site and the single-file HTML as `axolotl-mod-reports`. You can also set a repository **Variable** named `MOD_REPORTS_URL`.
+The mod report store is a third Cloudflare Worker (`worker/mod-reports.js`) named `mod-reports`, with a KV namespace named `axolotl-mod-reports` bound as `REPORTS`. The build job creates the namespace, deploys the Worker and writes the URL into the staged site and the single-file HTML as `axolotl-mod-reports`. You can also set a repository **Variable** named `MOD_REPORTS_URL`, or put the Worker URL in `branding/mod-reports.txt`.
+
+If the Worker answers HTTP 404 with `error code: 1042`, the script does not exist in the Cloudflare account. Run the Pages workflow with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` set, or deploy `worker/mod-reports.js` by hand with the `REPORTS` binding. Without the binding the Worker now answers `REPORTS storage is not set up` instead of failing on a KV call.
 
 - `POST /reports` sends a report: `title`, `slug`, `modId`, `source`, `verdict` (`working` or `broken`), `report` text and optional `log` (the startup error log).
 - `GET /status` returns the confirmed working and broken mods (public, used by the launcher and the game overlay).

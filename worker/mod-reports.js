@@ -301,12 +301,26 @@ export default {
       return jsonResponse(200, {
         ok: true,
         service: "axolotl-mod-reports",
-        configured: !!env.REPORTS
+        configured: !!env.REPORTS,
+        hint: env.REPORTS ? "ready" : "REPORTS storage is not set up"
       });
     }
     if (!env.REPORTS) {
-      return jsonResponse(503, { error: "The mod report store is not configured on this Worker" });
+      return jsonResponse(503, { error: "REPORTS storage is not set up" });
     }
+    try {
+      return await handle(request, env, url);
+    } catch (e) {
+      return jsonResponse(503, {
+        error: "REPORTS storage is not set up",
+        detail: String((e && e.message) || e || "").slice(0, 160)
+      });
+    }
+  }
+};
+
+async function handle(request, env, url) {
+  {
     if (request.method === "GET" && url.pathname === "/status") {
       const mods = await listStatus(env);
       return jsonResponse(200, { mods: mods });
@@ -400,4 +414,4 @@ export default {
     }
     return jsonResponse(405, { error: "Method not allowed" });
   }
-};
+}
