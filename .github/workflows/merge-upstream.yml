@@ -1,0 +1,39 @@
+name: Merge upstream WebCraft (temporary)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/merge-upstream.yml
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge upstream WebCraft through 26.3.3-beta.80 and bump build-36
+        run: |
+          set -euo pipefail
+          git config user.name "Axellgamer"
+          git config user.email "axellgamer@users.noreply.github.com"
+          git fetch --no-tags https://github.com/chiikabu/webcraft.git main
+          git merge --no-ff --no-commit 350219e738ea25c9398b629866632e448a6f92d8 || {
+            echo "merge conflict, resolve by hand"
+            git merge --abort || true
+            exit 1
+          }
+          sed -i 's/build-35/build-36/g' .github/workflows/pages.yml
+          sed -i 's/build-35/build-36/g' tools/brand/patch_launcher.py
+          sed -i 's/build-35/build-36/g' target_teavm_263/wasm-gc/minecraft-web-launcher.css
+          sed -i 's/launcher (build-34)/launcher (build-36)/' README.md
+          git rm -f .github/workflows/merge-upstream.yml
+          git add -A .github tools/brand target_teavm_263/wasm-gc/minecraft-web-launcher.css README.md
+          git commit -m "Merge upstream WebCraft through 350219e7 (26.3.3-beta.80) and bump to build-36"
+          git push origin HEAD:main
