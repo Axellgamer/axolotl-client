@@ -49,7 +49,10 @@ public final class WebPacks {
 	private static final String FILE_PACK_PREFIX = "file/";
 	private static final List<String> pendingInstalledPackIds = new ArrayList<>();
 
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("AxolotlClient");
 	private static final Map<String, Long> modified = new HashMap<>();
+	/** Pack file sizes that already passed {@link #inspect}; a changed size is checked again. */
+	private static final Map<String, Long> validated = new HashMap<>();
 	private static long revision;
 	private static boolean writing;
 	private static java.util.function.Supplier<String> saveFailure = () -> "Check browser storage and free space.";
@@ -161,49 +164,65 @@ public final class WebPacks {
 		return rel;
 	}
 
-	/** True when {@code packId} refers to a user-added file or folder inside {@code packDir} that can be deleted. */
+	/**
+	 * True when {@code packId} refers to a user-added file or folder inside {@code packDir}.
+	 *
+	 * <p>A missing file still counts, so a list entry left by an earlier delete can be cleared.
+	 */
 	public static boolean isRemovablePack(final @Nullable Path packDir, final @Nullable String packId) {
-		if (packDir == null) {
-			return false;
-		}
-		String rel = removableFileName(packId);
-		if (rel == null) {
-			return false;
-		}
-		File target = new File(packDir.toFile(), rel);
-		return target.exists();
+		return packDir != null && removableFileName(packId) != null;
 	}
 
 	/** Delete a user-added resource/data pack from {@code packDir} (mirrored to IndexedDB) and forget Modrinth tracking. */
 	public static boolean removePack(final @Nullable Path packDir, final @Nullable String packId) {
-		if (!isRemovablePack(packDir, packId)) {
-			return false;
-		}
 		String rel = removableFileName(packId);
-		if (rel == null) {
+		if (packDir == null || rel == null) {
 			return false;
 		}
-		if (isResourcePackDir(packDir)) return removeResourcePack(rel, false);
+		if (isResourcePackDir(packDir)) return removeResourcePack(rel, true);
 		if (deleteRecursive(new File(packDir.toFile(), rel))) return true;
-		toast("Could not remove pack", rel);
+		toast("Could not remove pack", rel + " is locked. Close other tabs that use this page, then try again.");
 		return false;
 	}
 
+	/**
+	 * Delete a resource pack file and clear its list entry.
+	 *
+	 * <p>The pack is deselected before the file goes away, because a selected pack with no file fails
+	 * the next reload. A file that is locked, or a list entry whose file is already gone, gets a plain
+	 * message in place of a reload failure.
+	 */
 	public static boolean removeResourcePack(final @Nullable String filename, final boolean reloadRepository) {
+		if (filename == null) return false;
 		String id = FILE_PACK_PREFIX + filename;
-		if (filename == null || removableFileName(id) == null) return false;
+		if (removableFileName(id) == null) return false;
 		if (writing) {
-			toast("Still saving packs", "Please try removing " + filename + " again.");
+			toast("Still saving packs", "Please try removing " + filename + " again in a moment.");
 			return false;
 		}
 		File target = new File(DIR, filename);
-		if (!target.exists()) return false;
+		boolean existed = target.exists();
 		Minecraft mc = Minecraft.getInstance();
-		PackRepository repo = mc.getResourcePackRepository();
-		List<String> before = List.copyOf(repo.getSelectedIds());
+		PackRepository repo = mc == null ? null : mc.getResourcePackRepository();
+		List<String> before = repo == null ? List.of() : List.copyOf(repo.getSelectedIds());
+		boolean wasSelected = before.contains(id);
 		byte[] previous = target.isFile() ? WebSaves.readFile(target.getPath()) : null;
-		if ((target.isFile() && previous == null) || !deleteRecursive(target)) {
-			toast("Could not remove pack", filename);
+		if (wasSelected && repo != null) {
+			List<String> keep = new ArrayList<>(before);
+			keep.remove(id);
+			try {
+				repo.setSelected(keep);
+				mc.options.updateResourcePacks(repo);
+			} catch (RuntimeException failure) {
+				log("Could not deselect " + filename + ": " + failure.getMessage());
+			}
+		}
+		if (existed && !deleteRecursive(target)) {
+			toast("Could not remove pack", filename + " is locked. Close other tabs that use this page, then try again.");
+			return false;
+		}
+		if (!existed && repo == null) {
+			toast("Could not remove pack", filename + " is not in this browser.");
 			return false;
 		}
 		writing = true;
@@ -213,30 +232,117 @@ public final class WebPacks {
 					String reason = saveFailure.get();
 					if (previous != null) {
 						String error = restore(repo, before, target, previous, null, null);
-						PackSelectionScreen screen = openPackScreen();
-						if (screen != null && isResourcePackDir(screen.packDir())) {
-							if (before.contains(id)) pendingInstalledPackIds.add(id);
-							screen.reload();
-						}
 						toast("Could not save pack removal", error == null ? reason : error);
 					} else {
 						toast("Could not save pack removal", reason);
 					}
+					PackSelectionScreen screen = openPackScreen();
+					if (screen != null) screen.reload();
 					return;
 				}
 				pendingInstalledPackIds.remove(id);
 				modified.remove(id);
 				capabilities.remove(id);
+				validated.remove(filename);
 				ModrinthClient.forgetInstalled("", filename);
-				if (reloadRepository) {
-					repo.reload();
-					if (before.contains(id)) mc.options.updateResourcePacks(repo);
+				if (repo != null && reloadRepository) {
+					try {
+						repo.reload();
+						if (wasSelected) mc.options.updateResourcePacks(repo);
+					} catch (RuntimeException failure) {
+						log("Could not refresh the pack list after removing " + filename + ": " + failure.getMessage());
+					}
+				}
+				PackSelectionScreen screen = openPackScreen();
+				if (screen != null) screen.reload();
+				if (new File(DIR, filename).exists()) {
+					toast("Could not remove pack", filename + " is locked. Close other tabs that use this page, then try again.");
+				} else if (existed) {
+					toast("Removed pack", filename);
+				} else {
+					toast("Removed pack", filename + " was already gone. The list entry is cleared.");
 				}
 			} finally {
 				nextWrite();
 			}
 		});
 		return true;
+	}
+
+	/**
+	 * Drops selected packs that are missing or broken, so one bad pack cannot fail the whole reload.
+	 *
+	 * @return true when the selection changed
+	 */
+	public static boolean pruneBrokenSelection(final @Nullable PackRepository repo, final @Nullable Options options) {
+		if (repo == null) {
+			return false;
+		}
+		List<String> selected = new ArrayList<>(repo.getSelectedIds());
+		List<String> keep = new ArrayList<>(selected.size());
+		List<String> dropped = new ArrayList<>();
+		for (String id : selected) {
+			String name = removableFileName(id);
+			String reason = name == null ? null : unusableReason(name);
+			if (reason == null) {
+				keep.add(id);
+				continue;
+			}
+			dropped.add(name + " (" + reason + ")");
+			pendingInstalledPackIds.remove(id);
+			modified.remove(id);
+			capabilities.remove(id);
+		}
+		if (dropped.isEmpty()) {
+			return false;
+		}
+		for (String line : dropped) {
+			log("Skipping resource pack " + line + "; the game continues without it.");
+		}
+		try {
+			repo.setSelected(keep);
+		} catch (RuntimeException failure) {
+			log("Could not drop the broken packs: " + failure.getMessage());
+		}
+		if (options != null) {
+			options.resourcePacks.removeIf(packId -> !keep.contains(packId) && packId.startsWith(FILE_PACK_PREFIX));
+		}
+		if (Minecraft.getInstance() != null) {
+			toast("Resource pack skipped", "The game keeps running without " + dropped.get(0)
+				+ (dropped.size() > 1 ? " and " + (dropped.size() - 1) + " more" : "") + ". See the log.");
+		}
+		return true;
+	}
+
+	private static @Nullable String unusableReason(final String filename) {
+		File target = new File(DIR, filename);
+		if (!target.exists()) {
+			return "the file is missing";
+		}
+		if (target.isDirectory()) {
+			return null;
+		}
+		long size = target.length();
+		Long seen = validated.get(filename);
+		if (seen != null && seen == size) {
+			return null;
+		}
+		byte[] bytes = WebSaves.readFile(target.getPath());
+		if (bytes == null) {
+			return "the file cannot be read";
+		}
+		try {
+			inspect(bytes);
+		} catch (IOException | RuntimeException bad) {
+			String message = bad.getMessage();
+			return message == null || message.isEmpty() ? "the pack is invalid" : message;
+		}
+		validated.put(filename, size);
+		return null;
+	}
+
+	private static void log(final String message) {
+		LOGGER.info("[axolotl] {}", message);
 	}
 
 	private static void persist(Consumer<Boolean> done) {

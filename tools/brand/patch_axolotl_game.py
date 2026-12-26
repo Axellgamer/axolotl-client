@@ -119,7 +119,7 @@ JOIN_BANNER = '''
       int textX = x + 8 + 40 + 10;
       graphics.text(this.font, Component.literal("AXOLOCHI-SMP"), textX, y + 12, -1);
       graphics.text(this.font, Component.literal("pl2.plugged.host37808"), textX, y + 27, -8355712);
-      graphics.text(this.font, Component.literal("AXOLOTCHISMP packs: 3D weapons"), textX, y + 38, 0xFF7FE0A0);
+      graphics.text(this.font, Component.literal("use the AXOLOCHI SMP resource pack | discord.gg/CaK8vBbMw"), textX, y + 38, 0xFF7FE0A0);
    }
 
 '''
@@ -165,16 +165,8 @@ def patch_join(text):
         "      if (result && entry instanceof ServerSelectionList.OnlineServerEntry onlineServerEntry\n"
         "            && !net.minecraft.client.multiplayer.ServerList.isPinnedServer(onlineServerEntry.getServerData())) {",
     )
-    old = "      ConnectScreen.startConnecting(this, this.minecraft, ServerAddress.parseString(data.ip), data, false, null);"
-    assert old in text
-    text = text.replace(
-        old,
-        "      if (net.minecraft.client.multiplayer.ServerList.isPinnedServer(data)) {\n"
-        "         net.minecraft.client.web.AxolotlSmp.onJoin(this.minecraft);\n"
-        "      }\n"
-        + old,
-        1,
-    )
+    old = "      if (net.minecraft.client.multiplayer.ServerList.isPinnedServer(data)) {\n"
+    assert old not in text, "JoinMultiplayerScreen still calls AxolotlSmp.onJoin"
     marker = "   public void join(final ServerData data) {"
     assert marker in text
     return text.replace(marker, JOIN_BANNER + marker, 1)
@@ -182,6 +174,17 @@ def patch_join(text):
 
 def patch_list(text):
     if "AXOLOCHI_SERVER_ICON" in text:
+        old = "List<FormattedCharSequence> lines = this.minecraft.font.split(this.serverData.motd, this.getContentWidth() - 32 - 2);"
+        if old in text:
+            text = text.replace(
+                old,
+                "List<FormattedCharSequence> lines = this.minecraft.font.split(\n"
+                "         net.minecraft.client.multiplayer.ServerList.isPinnedServer(this.serverData)\n"
+                "            ? net.minecraft.client.web.AxolotlSmp.motd() : this.serverData.motd,\n"
+                "         this.getContentWidth() - 32 - 2\n"
+                "      );",
+                1,
+            )
         return text
     old = "   private static final Logger LOGGER = LogUtils.getLogger();\n"
     assert old in text

@@ -4,7 +4,7 @@
 The launcher scripts and stylesheet are tracked files under
 target_teavm_263/wasm-gc/. This step verifies that the new launcher files are
 the ones that will be staged, then copies the launcher-only assets into site/:
-the title logo and the bundled AXOLOTCHISMP resource packs.
+the title logo.
 
 It runs during the Pages build, after `python build.py site` and before
 scripts/apply_stage_brand.py and scripts/apply_art_css.py.
@@ -24,7 +24,6 @@ REQUIRED_JS = [
     "AXOLOTL_LAUNCHER_V4",
     'var DB_NAME = "minecraft_web263"',
     'var LS_PROFILES = "axolotl.launcher.profiles"',
-    'var PACK_MODE_KEY = "axolotl.packs.mode"',
     "function installMrpackBytes(",
     "function resolveDependencies(",
     'emit("launch"',
@@ -89,13 +88,6 @@ def copy_site_assets():
     if logo.is_file():
         shutil.copyfile(logo, site / "title-logo.png")
         copied = True
-    packs = REPO / "branding" / "packs"
-    if packs.is_dir():
-        dst = site / "packs"
-        dst.mkdir(exist_ok=True)
-        for zip_path in sorted(packs.glob("*.zip")):
-            shutil.copyfile(zip_path, dst / zip_path.name)
-            copied = True
     return copied
 
 

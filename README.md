@@ -18,9 +18,9 @@ The page opens on the Axolotl Client launcher (build-38). It embeds the game in 
 
 - **Home:** profiles, launch and launch offline buttons, profile cards for Mods, Resource Packs, Saves, Multiplayer, Shader Pack and Screenshots, and the current version strip.
 - **Mods:** list installed Fabric `.jar` mods (name, file size, icon), switch mods on or off, remove them, import `.jar`/`.zip` files (button or drag-and-drop), and download a stored mod file. Mods live in the browser (`minecraft_web263` IndexedDB, `/config/mods/`).
-- **Profiles:** create, switch, edit (name, Minecraft version, Fabric version), duplicate, delete, export and import profiles. Profiles are saved in this browser and keep launches and the AXOLOTCHISMP pack switch.
+- **Profiles:** create, switch, edit (name, Minecraft version, Fabric version), duplicate, delete, export and import profiles. Profiles are saved in this browser and keep launches.
 - **Axolothrinth:** a Modrinth and CurseForge browser in the launcher. Search and install Fabric mods with their required dependencies (Minecraft 26.3, Fabric; Fabric API is added automatically), and browse and install Fabric Modrinth modpacks (`.mrpack`) and CurseForge modpacks (`.zip` with `manifest.json`) with sha1 checks, overrides in `/config`, and a Remove button on the Mods and Resource Packs pages. Each result shows its source (Modrinth or CurseForge). CurseForge is hidden with a clear message until the proxy URL is configured (see below).
-- **Resource packs:** the bundled AXOLOTCHISMP packs switch (2D v13, 3D v15, Off), add and remove `.zip` packs, and enable or disable packs.
+- **Resource packs:** add and remove `.zip` packs and enable or disable packs. A pack that cannot load is skipped with a message in the game log.
 - **Saves, Multiplayer, Screenshots:** list and remove worlds, launch with a world link, the AXOLOCHI-SMP server entry and saved servers, and real `/screenshots` files with home-screen selection and import.
 - **File manager:** browse and edit mod configs under `/config`, upload files, and delete files.
 - **Settings:** render scale, 3D scene scale, graphics API, shader warm-up, start without mods, touch controls, and the **Dev password** field that unlocks dev tools (Mod Reports).

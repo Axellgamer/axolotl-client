@@ -156,10 +156,6 @@
 	var LS_SHOT = "axolotl.launcher.homeshot";
 	var LS_MODRINTH = "axolotl.launcher.modrinth.installed";
 	var LS_MODPACKS = "axolotl.launcher.modpacks";
-	var PACK_MODE_KEY = "axolotl.packs.mode";
-	var PACK_2D = "AxolochiSMP-ResourcePack-v13-Fixed.zip";
-	var PACK_3D = "AxolochiSMP-ResourcePack-v15-3D-Weapons.zip";
-	var BUNDLED_PACKS = [PACK_2D, PACK_3D];
 	var SERVER_NAME = "AXOLOCHI-SMP";
 	var SERVER_ADDR = "pl2.plugged.host37808";
 	var DB_NAME = "minecraft_web263";

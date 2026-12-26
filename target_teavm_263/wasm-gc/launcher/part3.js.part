@@ -67,10 +67,10 @@
 	/* ---------- profiles page ---------- */
 	function renderProfilesPage(el) {
 		loadProfiles();
-		el.appendChild(pageIntro("Profiles are saved in this browser. Mods and settings are shared in this browser; launches and the AXOLOTCHISMP pack switch are kept for each profile."));
+		el.appendChild(pageIntro("Profiles are saved in this browser. Mods and settings are shared in this browser; launches are kept for each profile."));
 		profilesState.forEach(function (p) {
 			var selected = p.id === currentProfileId;
-			var sub = p.version + "-fabric-" + p.fabric + " \u00b7 " + (p.launches || 0) + " launches \u00b7 last played " + timeAgo(p.last) + " \u00b7 packs " + packModeLabel(p.packsMode || "3d");
+			var sub = p.version + "-fabric-" + p.fabric + " \u00b7 " + (p.launches || 0) + " launches \u00b7 last played " + timeAgo(p.last) + "\n";
 			var useBtn = btnEl(selected ? "Selected" : "Use", function () {
 				if (selected) { return; }
 				setCurrentProfile(p.id);
@@ -238,26 +238,6 @@
 	/* ---------- resource packs page ---------- */
 	function renderPacksPage(el) {
 		el.appendChild(pageIntro("Packs are kept in this browser (/resourcepacks). A saved change applies the next time the game launches."));
-		var modeRow = h("div", { class: "ax-pack-switch" }, [h("strong", { text: "AXOLOTCHISMP packs" })]);
-		var modes = [["2d", "2D"], ["3d", "3D"], ["off", "Off"]];
-		var buttons = {};
-		function paintMode() {
-			var cur = packMode();
-			for (var k in buttons) { if (Object.prototype.hasOwnProperty.call(buttons, k)) { buttons[k].classList.toggle("on", k === cur); } }
-		}
-		modes.forEach(function (pair) {
-			var b = h("button", { type: "button", text: pair[1], onclick: function () {
-				applyPackMode(pair[0]).then(function () {
-					paintMode();
-					toast("AXOLOTCHISMP packs: " + pair[1] + ". Relaunch the game to apply.");
-					refreshHomeData();
-					renderPanel("packs");
-				}).catch(function (e) { toast("Could not save the pack switch: " + (e && e.message ? e.message : e)); });
-			} });
-			buttons[pair[0]] = b;
-			modeRow.appendChild(b);
-		});
-		paintMode();
 		var fileInput = h("input", { type: "file", accept: ".zip,application/zip", multiple: true, style: "display:none" });
 		fileInput.addEventListener("change", function () {
 			var files = fileInput.files, chain = Promise.resolve(), n = 0;
@@ -279,8 +259,8 @@
 				renderPanel("packs");
 			}).catch(function (e) { toast("Could not add the pack: " + (e && e.message ? e.message : e)); });
 		});
-		el.appendChild(h("div", { class: "ax-pack-bar" }, [modeRow, btnEl("Add Pack", function () { fileInput.click(); }, "primary", "upload"), fileInput]));
-		el.appendChild(h("p", { class: "ax-note", style: "margin-top:10px;display:block", text: "2D uses the v13 pack. 3D uses the v15 weapons pack. Off turns both off. Your own packs stay as you set them. The switch is saved with the current profile." }));
+		el.appendChild(h("div", { class: "ax-pack-bar" }, [btnEl("Add Pack", function () { fileInput.click(); }, "primary", "upload"), fileInput]));
+		el.appendChild(h("p", { class: "ax-note", style: "margin-top:10px;display:block", text: "Packs live in /resourcepacks. A pack that cannot load is skipped with a message in the game log." }));
 		var packSec = modpackSection();
 		if (packSec) { el.appendChild(packSec); }
 		var list = h("div", { class: "ax-list", style: "margin-top:14px" }, [emptyEl("Loading packs...")]);
@@ -289,7 +269,7 @@
 			if (page !== "packs") { return; }
 			clear(list);
 			var packs = res[0], selected = optionsPackList(res[1]);
-			if (!packs.length) { list.appendChild(emptyEl("No packs yet. Add a .zip pack, or use the AXOLOTCHISMP switch.")); }
+									if (!packs.length) { list.appendChild(emptyEl("No packs yet. Add a .zip pack.")); }
 			packs.forEach(function (p) {
 				var toggle = h("input", { type: "checkbox" });
 				toggle.checked = selected.indexOf("file/" + p.name) >= 0;
@@ -300,11 +280,17 @@
 					}).catch(function (e) { toggle.checked = !toggle.checked; toast("Could not change the pack: " + (e && e.message ? e.message : e)); });
 				});
 				var ico = h("div", { class: "ax-icon-box" }, [iconEl("photo", 20)]);
-				var sub = (p.bundled ? "Bundled \u00b7 " : "") + formatBytes(p.size);
+				var sub = formatBytes(p.size);
 				var remove = h("button", { type: "button", class: "btn danger", title: "Delete " + p.name, onclick: function () {
 					if (!window.confirm("Remove " + p.name + " from this browser?")) { return; }
-					deleteKey("/resourcepacks/" + p.name).then(function () { return setPackEnabled(p.name, false); }).then(function () {
-						toast("Removed " + p.name);
+					// Turn the pack off first, then delete it, so a selected pack never points at a missing file.
+					setPackEnabled(p.name, false).then(function () {
+						return deleteKey("/resourcepacks/" + p.name);
+					}).then(function () {
+						return listPacks();
+					}).then(function (after) {
+						var still = after.some(function (q) { return q.name === p.name; });
+						toast(still ? "Could not remove " + p.name : "Removed " + p.name, still ? "The file is locked. Close other tabs that use this page, then try again." : "Relaunch the game to apply.");
 						refreshHomeData();
 						renderPanel("packs");
 					}).catch(function (e) { toast("Could not remove the pack: " + (e && e.message ? e.message : e)); });
@@ -368,11 +354,9 @@
 			h("div", { class: "ax-server-body" }, [
 				h("h3", { text: SERVER_NAME }),
 				h("div", { class: "ax-row-sub", text: SERVER_ADDR }),
-				h("p", { text: "3D weapons and buckets from the v15 pack turn on when you join. You can change this on the Resource Packs page." }),
+				h("p", { text: "Use the AXOLOCHI SMP resource pack. Discord: discord.gg/CaK8vBbMw" }),
 				h("button", { type: "button", class: "btn primary", onclick: function () {
-					applyPackMode(packMode() === "off" ? "3d" : packMode()).then(function () {
-						launchGame({ server: SERVER_ADDR });
-					}).catch(function () { launchGame({ server: SERVER_ADDR }); });
+					launchGame({ server: SERVER_ADDR });
 				} }, [iconEl("play", 16), "Launch and join AXOLOCHI-SMP"])
 			])
 		]));
@@ -558,7 +542,6 @@
 			["Launch the game", "Press LAUNCH on the home screen. The game opens in this page (?game=1). Press Refresh in the game bar or F5 to relaunch. Press Launcher to come back."],
 			["Add mods", "Open Mods and press Add Mod, or drop .jar files on the page. Fabric API is added automatically when Axolothrinth installs a mod that needs it."],
 			["Mods and resource packs", "Mods live in /config/mods. Resource packs live in /resourcepacks. Use the File Manager to edit configs under /config."],
-			["AXOLOCHISMP packs", "On the Resource Packs page, switch 2D, 3D or Off. The switch is saved with the current profile and applies when the game launches."],
 			["AXOLOCHI-SMP", "Open Multiplayer and press Launch and join AXOLOCHI-SMP, or choose the server in the game's server list."],
 			["Profiles", "Open Profiles to switch, edit, duplicate, export or import profiles. Mods and settings are shared in this browser."]
 		];

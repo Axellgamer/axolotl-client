@@ -3,11 +3,9 @@
 	/* ---------- profiles (saved in this browser) ---------- */
 	var profilesState = null;
 	var currentProfileId = "";
-	function normalizePackMode(mode) { return mode === "2d" || mode === "3d" || mode === "off" ? mode : ""; }
 	function fillProfile(q) {
 		q = q || {};
 		var list = function (a) { return Array.isArray(a) ? a.map(String) : []; };
-		var mode = normalizePackMode(q.packsMode) || normalizePackMode(lsGet(PACK_MODE_KEY)) || "3d";
 		var prof = {
 			id: String(q.id || uid()),
 			name: String(q.name || "Profile"),
@@ -17,8 +15,7 @@
 			last: Number(q.last) || 0,
 			packs: list(q.packs),
 			saves: list(q.saves),
-			servers: list(q.servers),
-			packsMode: mode
+			servers: list(q.servers)
 		};
 		return prof;
 	}
@@ -35,7 +32,6 @@
 		if (p) {
 			lsSet(LS_LAUNCHES, String(p.launches || 0));
 			lsSet(LS_LAST, String(p.last || 0));
-			lsSet(PACK_MODE_KEY, normalizePackMode(p.packsMode) || "3d");
 		}
 	}
 	function loadProfiles() {
@@ -45,8 +41,7 @@
 		if (!Array.isArray(arr) || !arr.length) {
 			arr = [fillProfile({
 				name: INSTANCE_NAME, version: MC_VERSION, fabric: FABRIC_VERSION,
-				launches: getLaunches(), last: getLastPlayed(),
-				packsMode: normalizePackMode(lsGet(PACK_MODE_KEY)) || "3d", servers: []
+				launches: getLaunches(), last: getLastPlayed(), servers: []
 			})];
 			cur = arr[0].id;
 		} else {
@@ -79,7 +74,7 @@
 	}
 	function addProfile(seed) {
 		loadProfiles();
-		var p = fillProfile(seed || { name: "Profile " + (profilesState.length + 1), version: MC_VERSION, fabric: FABRIC_VERSION, packsMode: curProfile().packsMode });
+		var p = fillProfile(seed || { name: "Profile " + (profilesState.length + 1), version: MC_VERSION, fabric: FABRIC_VERSION });
 		profilesState.push(p);
 		currentProfileId = p.id;
 		persistProfiles();
@@ -91,7 +86,6 @@
 		if (fields.name !== undefined) { p.name = String(fields.name).trim() || p.name; }
 		if (fields.version !== undefined) { p.version = String(fields.version).trim() || p.version; }
 		if (fields.fabric !== undefined) { p.fabric = String(fields.fabric).trim() || p.fabric; }
-		if (fields.packsMode !== undefined && normalizePackMode(fields.packsMode)) { p.packsMode = normalizePackMode(fields.packsMode); }
 		persistProfiles();
 	}
 	function deleteCurrentProfile() {
@@ -108,7 +102,7 @@
 		var p = curProfile();
 		var copy = fillProfile({
 			name: p.name + " copy", version: p.version, fabric: p.fabric, launches: 0, last: 0,
-			packs: p.packs, saves: p.saves, servers: p.servers, packsMode: p.packsMode
+			packs: p.packs, saves: p.saves, servers: p.servers
 		});
 		loadProfiles();
 		profilesState.push(copy);
@@ -118,13 +112,13 @@
 	}
 	function exportProfileJson() {
 		var p = curProfile();
-		return JSON.stringify({ name: p.name, version: p.version, fabric: p.fabric, launches: p.launches, last: p.last, packs: p.packs, saves: p.saves, servers: p.servers, packsMode: p.packsMode, exportedBy: "Axolotl Client" }, null, 2);
+		return JSON.stringify({ name: p.name, version: p.version, fabric: p.fabric, launches: p.launches, last: p.last, packs: p.packs, saves: p.saves, servers: p.servers, exportedBy: "Axolotl Client" }, null, 2);
 	}
 	function importProfileJson(text) {
 		var q = JSON.parse(text);
 		if (!q || typeof q !== "object" || Array.isArray(q)) { throw new Error("Not a profile file"); }
 		if (q.name === undefined && q.version === undefined && q.fabric === undefined && !Array.isArray(q.mods)) { throw new Error("Not a profile file"); }
-		var p = fillProfile({ name: q.name || "Imported profile", version: q.version, fabric: q.fabric, launches: q.launches, last: q.last, packs: q.packs, saves: q.saves, servers: q.servers, packsMode: q.packsMode });
+		var p = fillProfile({ name: q.name || "Imported profile", version: q.version, fabric: q.fabric, launches: q.launches, last: q.last, packs: q.packs, saves: q.saves, servers: q.servers });
 		loadProfiles();
 		profilesState.push(p);
 		currentProfileId = p.id;
@@ -172,12 +166,7 @@
 		try { window.localStorage.removeItem(LS_AVATAR); } catch (e) {}
 	}
 
-	/* ---------- resource packs (AXOLOTCHISMP switch + browser packs) ---------- */
-	function packMode() {
-		var p = curProfile();
-		return normalizePackMode(p && p.packsMode) || normalizePackMode(lsGet(PACK_MODE_KEY)) || "3d";
-	}
-	function packModeLabel(mode) { return mode === "2d" ? "2D" : mode === "3d" ? "3D" : "Off"; }
+	/* ---------- resource packs (browser packs) ---------- */
 	function readOptionsText() {
 		return getFileBytes("/options.txt").then(function (b) {
 			return b ? utf8Decode(b) : "";
@@ -213,52 +202,8 @@
 			return writeOptionsText(withPackList(text, list));
 		});
 	}
-	function applyPackMode(mode) {
-		mode = normalizePackMode(mode) || "3d";
-		var p = curProfile();
-		if (p) { p.packsMode = mode; }
-		lsSet(PACK_MODE_KEY, mode);
-		persistProfiles();
-		return readOptionsText().then(function (text) {
-			var list = optionsPackList(text);
-			list = list.filter(function (id) { return id !== "file/" + PACK_2D && id !== "file/" + PACK_3D; });
-			if (mode === "2d") { list.push("file/" + PACK_2D); }
-			if (mode === "3d") { list.push("file/" + PACK_3D); }
-			return writeOptionsText(withPackList(text, list));
-		});
-	}
-	function packFetchUrl(name) {
-		var map = window.__AXOLOTL_BUNDLED_PACK_URLS;
-		if (map && map[name]) { return map[name]; }
-		return "packs/" + encodeURIComponent(name);
-	}
-	function ensureBundledPacks() {
-		return listFiles().then(function (list) {
-			var present = {};
-			for (var i = 0; i < list.length; i++) {
-				var m = /^(?:\u0001)?\/resourcepacks\/([^\/\u0001]+)(?:\u0001\d+)?$/.exec(list[i].key);
-				if (m) { present[m[1]] = true; }
-			}
-			var chain = Promise.resolve();
-			BUNDLED_PACKS.forEach(function (name) {
-				if (present[name]) { return; }
-				chain = chain.then(function () {
-					return fetch(packFetchUrl(name)).then(function (r) {
-						if (!r.ok) { return null; }
-						return r.arrayBuffer();
-					}).then(function (buf) {
-						if (!buf) { return null; }
-						return putFileBytes("/resourcepacks/" + name, new Uint8Array(buf));
-					});
-				}).catch(function () {});
-			});
-			return chain;
-		});
-	}
 	function listPacks() {
-		return ensureBundledPacks().then(function () {
-			return listFiles();
-		}).then(function (list) {
+		return listFiles().then(function (list) {
 			var map = {};
 			for (var i = 0; i < list.length; i++) {
 				var m = /^(?:\u0001)?\/resourcepacks\/([^\/\u0001]+?)(?:\u0001\d+)?$/.exec(list[i].key);
@@ -268,7 +213,7 @@
 				map[name] += list[i].size || 0;
 			}
 			return Object.keys(map).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }).map(function (n) {
-				return { name: n, size: map[n], bundled: BUNDLED_PACKS.indexOf(n) >= 0 };
+				return { name: n, size: map[n] };
 			});
 		});
 	}
@@ -617,8 +562,7 @@
 		var enabledMods = mods.filter(function (m) { return m.enabled; });
 		var packs = homeData.packs || [];
 		var saves = homeData.saves || [];
-		var mode = packMode();
-		var packsLine = "AXOLOTCHISMP: " + packModeLabel(mode) + " \u00b7 " + packs.length + (packs.length === 1 ? " resource pack" : " resource packs") + " in browser";
+		var packsLine = packs.length + (packs.length === 1 ? " resource pack" : " resource packs") + " in this browser";
 		var saveLine = saves.length ? saves.slice(0, 3).map(function (s) { return s.name; }).join(", ") : "No worlds yet. Start a world in the game.";
 		var html = "";
 		html += '<div class="a bg" style="background-image:linear-gradient(#121111 0,#121111a8 30%,#121111c8),url(\'' + esc(ART.bg) + '\')"></div>';
@@ -652,7 +596,7 @@
 		modBody += '<div class="faces">' + mods.slice(0, 8).map(function (m) { return faceHtml(m, 30); }).join("") + '</div>';
 		html += homeTile(98, 186, 378, 180, "puzzle", "Mods", modBody, "MANAGE MODS", "mods");
 
-		var packBody = '<div class="g">' + esc(packsLine) + '</div><div class="faces">' + BUNDLED_PACKS.map(function (n) { return '<i class="packchip">' + (/v13/.test(n) ? "2D" : "3D") + '</i>'; }).join("") + '</div>';
+		var packBody = '<div class="g">' + esc(packsLine) + '</div>';
 		html += homeTile(488, 186, 378, 180, "palette", "Resource Packs", packBody, "MANAGE RESOURCE PACKS", "packs");
 
 		html += homeTile(98, 378, 378, 166, "map", "Saves",
