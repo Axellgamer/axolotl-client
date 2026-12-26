@@ -20,7 +20,7 @@ jobs:
           set -euo pipefail
           git config user.name "Buffy"
           git config user.email "noreply@freebuff.com"
-          git fetch --no-tags https://github.com/chiikabu/webcraft.git 5c55876
-          git merge --no-ff --no-edit 5c55876 -m "Merge upstream WebCraft 26.3.3-beta.87 (5c55876)"
+          git fetch --no-tags https://github.com/chiikabu/webcraft.git main
+          git merge --no-ff --no-edit 5c55876 -m "Merge upstream WebCraft 26.3.3-beta.87 (5c55876)" || { git status; exit 1; }
           git log --oneline -3
           git push origin HEAD:main
