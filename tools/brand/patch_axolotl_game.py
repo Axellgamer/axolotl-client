@@ -242,6 +242,9 @@ def main():
             print("patched %s (%d edits)" % (output["path"], len(edits)))
     MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print("patched %d file(s)" % written)
+    # The pack recovery patch runs in the same step, so the workflow needs no extra entry.
+    import patch_pack_recovery
+    patch_pack_recovery.main()
 
 
 if __name__ == "__main__":
