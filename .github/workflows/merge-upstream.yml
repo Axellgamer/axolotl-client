@@ -23,28 +23,31 @@ jobs:
           set +e
           git config user.name "Axellgamer"
           git config user.email "axellgamer@users.noreply.github.com"
-          {
-            git fetch --no-tags https://github.com/chiikabu/webcraft.git main
-            echo "FETCH_RC=$?"
-            git merge --no-ff --no-commit 350219e738ea25c9398b629866632e448a6f92d8
-            echo "MERGE_RC=$?"
-            git status --short | head -40
-            sed -i 's/build-35/build-36/g' .github/workflows/pages.yml
-            sed -i 's/build-35/build-36/g' tools/brand/patch_launcher.py
-            sed -i 's/build-35/build-36/g' target_teavm_263/wasm-gc/minecraft-web-launcher.css
-            sed -i 's/launcher (build-34)/launcher (build-36)/' README.md
-            git rm -f .github/workflows/merge-upstream.yml
-            git add -A .github tools/brand target_teavm_263/wasm-gc/minecraft-web-launcher.css README.md
-            git commit -m "Merge upstream WebCraft through 350219e7 (26.3.3-beta.80) and bump to build-36"
-            echo "COMMIT_RC=$?"
-            git push origin HEAD:main
-            echo "PUSH_RC=$?"
-          } > /tmp/merge.log 2>&1
-          rc=$?
+          exec > >(tee /tmp/merge.log) 2>&1
+          git fetch --no-tags https://github.com/chiikabu/webcraft.git main
+          echo "A_FETCH=$?"
+          git merge --no-ff --no-commit 350219e738ea25c9398b629866632e448a6f92d8
+          echo "B_MERGE=$?"
+          sed -i 's/build-35/build-36/g' .github/workflows/pages.yml
+          sed -i 's/build-35/build-36/g' tools/brand/patch_launcher.py
+          sed -i 's/build-35/build-36/g' target_teavm_263/wasm-gc/minecraft-web-launcher.css
+          sed -i 's/launcher (build-34)/launcher (build-36)/' README.md
+          echo "C_SED=$?"
+          git rm -f .github/workflows/merge-upstream.yml
+          echo "D_RM=$?"
+          git add -A .github tools/brand target_teavm_263/wasm-gc/minecraft-web-launcher.css README.md
+          git commit -m "Merge upstream WebCraft through 350219e7 (26.3.3-beta.80) and bump to build-36"
+          echo "E_COMMIT=$?"
+          git push origin HEAD:main
+          echo "F_PUSH=$?"
+          sleep 2
+          tail -6 /tmp/merge.log > /tmp/tail.log
+          cat /tmp/tail.log
+          echo "G_TAIL=$?"
+          sleep 1
           while IFS= read -r line; do
-            echo "::error title=merge::${line}"
-          done < <(tail -40 /tmp/merge.log)
-          if [ $rc -ne 0 ] || grep -q 'RC=[1-9]' /tmp/merge.log; then
+            echo "::error title=end::${line}"
+          done < /tmp/tail.log
+          if grep -qE '[A-F]_[A-Z]+=[1-9]' /tmp/tail.log; then
             exit 1
           fi
-          echo "merge pushed"
