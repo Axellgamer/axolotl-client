@@ -1,0 +1,36 @@
+name: Merge upstream beta92 and ship build-42
+
+on:
+  push:
+    branches: [build-42]
+
+permissions:
+  contents: write
+
+jobs:
+  build42:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge upstream, add the og layout, tag build-42
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "Buffy"
+          git config user.email "noreply@freebuff.com"
+          git fetch --no-tags https://github.com/chiikabu/webcraft.git main
+          git merge --no-ff --no-edit 51680d7 -m "Merge upstream WebCraft 26.3.3-beta.92 (51680d7)" || true
+          python3 scripts/apply_build42.py
+          git add -A
+          git rm -q -f .github/workflows/build-42.yml scripts/apply_build42.py
+          if grep -rIl --exclude-dir=.git --exclude-dir=build '^<<<<<<< ' . ; then
+            echo "conflict markers left in the tree"
+            exit 1
+          fi
+          git commit --no-edit -m "Merge upstream WebCraft 26.3.3-beta.92 and add the og layout (build-42)"
+          git log --oneline -3
+          git push origin HEAD:main
