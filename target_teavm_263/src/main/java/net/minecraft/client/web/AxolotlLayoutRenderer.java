@@ -107,7 +107,16 @@ public final class AxolotlLayoutRenderer {
 			} else {
 				Component text = Component.literal(e.text == null ? "" : e.text);
 				int tw = font.width(text);
-				graphics.text(font, text, Math.round(cx - tw / 2.0F), Math.round(cy) - 4, color);
+				int tx = Math.round(cx - tw / 2.0F);
+				int ty = Math.round(cy) - 4;
+				if (e.rotate == 0.0F) {
+					graphics.text(font, text, tx, ty, color);
+				} else {
+					graphics.pose().pushMatrix();
+					graphics.pose().rotateAbout((float) Math.toRadians(e.rotate), cx, cy);
+					graphics.text(font, text, tx, ty, color);
+					graphics.pose().popMatrix();
+				}
 			}
 		}
 

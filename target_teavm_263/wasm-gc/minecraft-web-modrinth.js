@@ -9,6 +9,8 @@
 	var G = typeof globalThis !== "undefined" ? globalThis : self;
 	var USER_AGENT = "chiikabu/minecraft-web/26.3 (modrinth-relay-client)";
 	var MAX_API_BYTES = 12 * 1024 * 1024;
+	var MAX_VERSIONS_API_BYTES = 64 * 1024 * 1024;
+	var FAST_263_GAME_VERSIONS = ["26.3", "26.3.0", "26.3.1", "26.3.2", "26.3-rc-1", "26.3-rc-2", "26.3-rc-3"];
 	var MAX_THUMB_BYTES = 4 * 1024 * 1024;
 	var MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024;
 	var MAX_MRPACK_DOWNLOAD_BYTES = 512 * 1024 * 1024;
@@ -3572,7 +3574,19 @@
 		"simple-discord-rpc": "Simple Discord RPC talks to the local Discord desktop app over native OS pipes that browsers block",
 		"simplerpc": "Simple Discord RPC talks to the local Discord desktop app over native OS pipes that browsers block",
 		"discord-rich-presence": "Discord Rich Presence talks to the local Discord desktop app over native OS pipes that browsers block",
-		"vulkanmod-extra": "VulkanMod Extra requires VulkanMod's desktop Vulkan renderer, which cannot run in a browser"
+		"vulkanmod-extra": "VulkanMod Extra requires VulkanMod's desktop Vulkan renderer, which cannot run in a browser",
+		"polydium": "Polydium requires native desktop Vulkan or Sodium renderers and cannot run in Webcraft's browser renderer",
+		"gla": "GLA bundles native macOS OpenGL libraries (libgla.dylib) that browsers cannot run",
+		"macos-input-fixes": "MacOS Input Fixes bundles native macOS input libraries (.dylib) that browsers cannot run",
+		"macos-input-fixes-helper": "MacOS Input Fixes bundles native macOS input libraries (.dylib) that browsers cannot run",
+		"windows-priority-boost": "Windows Priority Boost calls native Windows MMCSS APIs that browsers cannot run",
+		"windowspriorityboost": "Windows Priority Boost calls native Windows MMCSS APIs that browsers cannot run",
+		"cubes-without-borders": "Cubes Without Borders controls native desktop borderless windows, which do not exist in a browser",
+		"cwb": "Cubes Without Borders controls native desktop borderless windows, which do not exist in a browser",
+		"slipstream": "Slipstream hooks native macOS Metal/OpenGL frame presentation, which cannot run in a browser",
+		"irenehotwire": "Hotwire live-hotswaps desktop JVM classes and hooks native mod loading, which browsers cannot run",
+		"hotwire": "Hotwire live-hotswaps desktop JVM classes and hooks native mod loading, which browsers cannot run",
+		"polyplus": "PolyPlus bundles native desktop EOS, voice (RNNoise), and FFI cosmetic renderer binaries that cannot run in a browser"
 	};
 	var IMPOSSIBLE_MODS_BY_ID = {
 		"AANobbMI": IMPOSSIBLE_MODS_BY_SLUG["sodium"],
@@ -3632,7 +3646,15 @@
 		"DFqQfIBR": IMPOSSIBLE_MODS_BY_SLUG["craftpresence"],
 		"ObXSoyrn": IMPOSSIBLE_MODS_BY_SLUG["simple-discord-rpc"],
 		"lR1OCEJP": IMPOSSIBLE_MODS_BY_SLUG["discord-rich-presence"],
-		"gglzOxJ8": IMPOSSIBLE_MODS_BY_SLUG["vulkanmod-extra"]
+		"gglzOxJ8": IMPOSSIBLE_MODS_BY_SLUG["vulkanmod-extra"],
+		"hbSfT032": IMPOSSIBLE_MODS_BY_SLUG["polydium"],
+		"I8Eiesvj": IMPOSSIBLE_MODS_BY_SLUG["gla"],
+		"x9BrsVME": IMPOSSIBLE_MODS_BY_SLUG["macos-input-fixes"],
+		"7ZoK90Xo": IMPOSSIBLE_MODS_BY_SLUG["windows-priority-boost"],
+		"ETlrkaYF": IMPOSSIBLE_MODS_BY_SLUG["cubes-without-borders"],
+		"XDGYMuZ6": IMPOSSIBLE_MODS_BY_SLUG["slipstream"],
+		"6CCeZxnF": IMPOSSIBLE_MODS_BY_SLUG["irenehotwire"],
+		"Iw9mZi4a": IMPOSSIBLE_MODS_BY_SLUG["polyplus"]
 	};
 
 	var NATIVE_SAFE_MOD_SLUGS = {
@@ -3646,7 +3668,7 @@
 	};
 	var NATIVE_BINARY_RE = /\.(?:dll|so|dylib|jnilib|exe)(?:\.\d+)*$/;
 	var NATIVE_OPTIONAL_PATH_RE = /(?:^|\/)(?:org\/sqlite\/native\/|com\/sun\/jna\/|org\/fusesource\/jansi\/|org\/lwjgl\/|io\/netty\/|meta-inf\/native\/libnetty_(?!quiche)|win32-x86|linux-x86|darwin\/libjnidispatch)/;
-	var NATIVE_OPTIONAL_BASE_RE = /^(?:lib)?(?:jnidispatch|sqlitejdbc|jansi|jcocoa|zstd-jni|libzstd|lz4-java|snappyjava|brotli|openal|soft_oal|openvr_api|lwjgl)/;
+	var NATIVE_OPTIONAL_BASE_RE = /^(?:lib)?(?:jnidispatch|sqlitejdbc|jansi|jcocoa|zstd-jni|libzstd|lz4-java|snappyjava|brotli|openal|soft_oal|openvr_api|lwjgl|asyncprofiler)/;
 	var NATIVE_NAMED_RULES = [
 		[/(?:^|\/)(?:natives\/)?(?:lib)?sable[_-]?rapier(?:\.|\/|$)|(?:^|\/)natives\/sable(?:\/|$)/, "Bundles native desktop Rust physics binaries (sable_rapier) that browsers block"],
 		[/(?:^|\/)(?:essential-container|gg\/essential\/loader\/stage\d|essential[_-]loader[^/]*\.jar)/, "Downloads the PC-only Essential desktop app, which cannot run in a browser"],
@@ -3740,6 +3762,30 @@
 		return !!getImpossibleModReason(slugOrId, projectId);
 	}
 
+	function extractModrinthProjectIdFromUrl(urlStr) {
+		var m = /^https?:\/\/cdn\.modrinth\.com\/data\/([A-Za-z0-9]{8})\/versions\//i.exec(String(urlStr || "").trim());
+		return m ? m[1] : "";
+	}
+
+	function detectImpossibleByFilename(filename) {
+		var base = String(filename || "").replace(/^.*[/\\]/, "").replace(/\.(?:jar|zip|disabled)$/i, "").trim().toLowerCase();
+		if (!base) { return ""; }
+		var stem = base.replace(/(?:[-_+](?:fabric|forge|neoforge|quilt|mc|v)?[-_+]?\d[\w.+_-]*)+$/, "").replace(/[-_+](?:fabric|forge|neoforge|quilt)$/, "").replace(/_/g, "-");
+		if (stem) {
+			var direct = getImpossibleModReason(stem, "");
+			if (direct) { return direct; }
+		}
+		var exact = getImpossibleModReason(base, "");
+		if (exact) { return exact; }
+		if (/(?:^|[-_])essential[-_]?(?:container|loader)(?:[-_]|$)/.test(base)) {
+			return getImpossibleModReason("essential", "");
+		}
+		if (/(?:^|[-_])sable[-_]?rapier(?:[-_]|$)/.test(base)) {
+			return getImpossibleModReason("sable", "");
+		}
+		return "";
+	}
+
 	// Renderer replacements that cannot run themselves, but whose non-impossible dependents
 	// (e.g. visual/particle/connected-texture mods declaring Sodium as a dependency) should
 	// skip Sodium and still be allowed to install and try running on Webcraft's renderer.
@@ -3747,13 +3793,15 @@
 		"sodium": true,
 		"indium": true,
 		"embeddium": true,
-		"rubidium": true
+		"rubidium": true,
+		"polydium": true
 	};
 	var SOFT_SKIPPED_RENDERER_IDS = {
 		"AANobbMI": true,
 		"Orvt0mRa": true,
 		"sk9rgfiA": true,
-		"4ZqxOvjD": true
+		"4ZqxOvjD": true,
+		"hbSfT032": true
 	};
 
 	function isSoftSkippedRendererDep(slugOrId, projectId) {
@@ -4119,34 +4167,50 @@
 
 	function getVersions(idOrSlug, opts) {
 		var clean = encodeURIComponent(String(idOrSlug || "").trim());
-		var params = [];
+		var baseParams = [];
 		if (opts && Array.isArray(opts.loaders) && opts.loaders.length) {
-			params.push("loaders=" + encodeURIComponent(JSON.stringify(opts.loaders)));
+			baseParams.push("loaders=" + encodeURIComponent(JSON.stringify(opts.loaders)));
 		} else if (opts && opts.loader) {
 			var l = String(opts.loader).toLowerCase();
 			if (l === "compatible" || l === "fabric-quilt") {
-				params.push("loaders=" + encodeURIComponent(JSON.stringify(["fabric", "quilt"])));
+				baseParams.push("loaders=" + encodeURIComponent(JSON.stringify(["fabric", "quilt"])));
 			} else if (l !== "all" && l !== "any") {
-				params.push("loaders=" + encodeURIComponent(JSON.stringify([opts.loader])));
+				baseParams.push("loaders=" + encodeURIComponent(JSON.stringify([opts.loader])));
 			}
-		}
-		if (opts && Array.isArray(opts.gameVersions) && opts.gameVersions.length) {
-			params.push("game_versions=" + encodeURIComponent(JSON.stringify(opts.gameVersions)));
 		}
 		var maxResults = (opts && (opts.maxResults | 0) > 0) ? Math.min(250, opts.maxResults | 0) : 100;
-		params.push("include_changelog=false");
-		var url = "https://api.modrinth.com/v2/project/" + clean + "/version" + (params.length ? "?" + params.join("&") : "");
-		return relayHttpGet(url, { accept: "application/json", gzip: true, maxBytes: MAX_API_BYTES }).then(function (res) {
-			recordRelay(res);
-			if (res.status !== 200) { throw new Error("Modrinth versions HTTP " + res.status); }
-			var arr = JSON.parse(utf8ToStr(res.body));
-			if (!Array.isArray(arr)) { return []; }
-			var out = [];
-			for (var i = 0; i < arr.length && out.length < maxResults; i++) {
-				var mapped = mapVersionObj(arr[i]);
-				if (mapped) { out.push(mapped); }
+		var fetchList = function (gameVersions) {
+			var params = baseParams.slice();
+			if (Array.isArray(gameVersions) && gameVersions.length) {
+				params.push("game_versions=" + encodeURIComponent(JSON.stringify(gameVersions)));
 			}
-			return out;
+			params.push("include_changelog=false");
+			var url = "https://api.modrinth.com/v2/project/" + clean + "/version" + (params.length ? "?" + params.join("&") : "");
+			return relayHttpGet(url, { accept: "application/json", gzip: true, maxBytes: MAX_VERSIONS_API_BYTES, timeoutMs: REQUEST_TIMEOUT_MS }).then(function (res) {
+				recordRelay(res);
+				if (res.status !== 200) { throw new Error("Modrinth versions HTTP " + res.status); }
+				var arr = JSON.parse(utf8ToStr(res.body));
+				if (!Array.isArray(arr)) { return []; }
+				var out = [];
+				for (var i = 0; i < arr.length && out.length < maxResults; i++) {
+					var mapped = mapVersionObj(arr[i]);
+					if (mapped) { out.push(mapped); }
+				}
+				return out;
+			});
+		};
+		if (opts && Array.isArray(opts.gameVersions) && opts.gameVersions.length) {
+			return fetchList(opts.gameVersions);
+		}
+		var wantsAll = !!(opts && (opts.allVersions || String(opts.mcVersion || "").toLowerCase() === "any"));
+		if (wantsAll) {
+			return fetchList(null);
+		}
+		// Fast path: query 26.3 builds first so mega-history modpacks like OneClient (3,300+ versions,
+		// >46 MB uncompressed) return in <0.5 MB; fall back to unfiltered (64 MB cap) if none exist.
+		return fetchList(FAST_263_GAME_VERSIONS).then(function (list) {
+			if (list && list.length > 0) { return list; }
+			return fetchList(null);
 		});
 	}
 
@@ -8216,6 +8280,7 @@
 		var files = [];
 		var clientFiles = [];
 		var skippedServerOnly = [];
+		var skippedIncompatible = [];
 		var modNames = [];
 		var modCount = 0;
 		var resourcePackCount = 0;
@@ -8281,6 +8346,20 @@
 				skippedServerOnly.push(item.filename || item.path);
 				continue;
 			}
+			if (item.dir === "mods") {
+				var impReason = "";
+				for (var ui = 0; ui < item.downloads.length && !impReason; ui++) {
+					var dlPid = extractModrinthProjectIdFromUrl(item.downloads[ui]);
+					if (dlPid) { impReason = getImpossibleModReason("", dlPid); }
+				}
+				if (!impReason) { impReason = detectImpossibleByFilename(item.filename); }
+				if (impReason) {
+					item.skipped = true;
+					item.incompatibleReason = impReason;
+					skippedIncompatible.push({ filename: item.filename || item.path, path: item.path, reason: impReason });
+					continue;
+				}
+			}
 			clientFiles.push(item);
 			if (item.fileSize > 0) { totalDownloadBytes += item.fileSize; }
 			if (item.dir === "mods") {
@@ -8330,6 +8409,13 @@
 		var overrides = [];
 		for (var oi = 0; oi < overrideOrder.length; oi++) {
 			var ov = overrideMap[overrideOrder[oi]];
+			if (ov.dir === "mods") {
+				var ovImp = detectImpossibleByFilename(ov.filename);
+				if (ovImp) {
+					skippedIncompatible.push({ filename: ov.filename || ov.path, path: ov.path, reason: ovImp });
+					continue;
+				}
+			}
 			overrides.push(ov);
 			if (ov.dir === "mods") {
 				modCount++;
@@ -8358,6 +8444,7 @@
 			files: files,
 			clientFiles: clientFiles,
 			skippedServerOnly: skippedServerOnly,
+			skippedIncompatible: skippedIncompatible,
 			overrides: overrides,
 			modCount: modCount,
 			resourcePackCount: resourcePackCount,
@@ -8564,6 +8651,7 @@
 			overrideCount: m.overrideCount | 0,
 			clientFileCount: Array.isArray(m.clientFiles) ? m.clientFiles.length : 0,
 			skippedServerOnlyCount: Array.isArray(m.skippedServerOnly) ? m.skippedServerOnly.length : 0,
+			skippedIncompatibleCount: Array.isArray(m.skippedIncompatible) ? m.skippedIncompatible.length : 0,
 			totalDownloadBytes: Number(m.totalDownloadBytes || 0),
 			modNames: Array.isArray(m.modNames) ? m.modNames.slice(0, 120) : []
 		};
@@ -8654,6 +8742,13 @@
 		var packTitle = parsed.name || filename || "Modpack";
 		var warnings = [];
 		var failedFiles = [];
+		var skippedIncompatible = Array.isArray(parsed.skippedIncompatible) ? parsed.skippedIncompatible : [];
+		for (var si = 0; si < skippedIncompatible.length; si++) {
+			var sk = skippedIncompatible[si];
+			if (sk && sk.filename) {
+				warnings.push("Skipped incompatible mod (" + sk.filename + "): " + (sk.reason || "Cannot run in a browser"));
+			}
+		}
 
 		function emitProg(msg, done, total, loaded, totalBytes) {
 			if (typeof onProgress !== "function") { return; }
@@ -8666,7 +8761,8 @@
 			try { onProgress(msg, done | 0, total | 0, lNum | 0, tNum | 0); } catch (e) {}
 		}
 
-		emitProg("Downloading " + packTitle + " (" + clientFiles.length + " files)...", 0, Math.max(1, clientFiles.length), 0, parsed.totalDownloadBytes || 0);
+		var skipNote = skippedIncompatible.length > 0 ? (", " + skippedIncompatible.length + " incompatible skipped") : "";
+		emitProg("Downloading " + packTitle + " (" + clientFiles.length + " files" + skipNote + ")...", 0, Math.max(1, clientFiles.length), 0, parsed.totalDownloadBytes || 0);
 
 		var dlPromise = clientFiles.length
 			? downloadFiles(clientFiles, function (doneCount, totalCount, loaded, total, activeLabel) {
@@ -8775,6 +8871,7 @@
 				entries: entries,
 				failedFiles: failedFiles,
 				skippedServerOnly: parsed.skippedServerOnly,
+				skippedIncompatible: skippedIncompatible,
 				warnings: warnings
 			};
 		});
@@ -8850,6 +8947,7 @@
 		getImpossibleModReason: getImpossibleModReason,
 		getImpossibleQueryReason: getImpossibleQueryReason,
 		isImpossibleMod: isImpossibleMod,
+		detectImpossibleByFilename: detectImpossibleByFilename,
 		detectUnsupportedNativePayload: detectUnsupportedNativePayload,
 		mapModIdToModrinthSlug: mapModIdToModrinthSlug,
 		getCandidateModrinthSlugs: getCandidateModrinthSlugs,

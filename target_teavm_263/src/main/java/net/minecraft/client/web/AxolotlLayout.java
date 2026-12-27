@@ -39,6 +39,9 @@ public final class AxolotlLayout {
 	};
 
 	private static final String[][] DEFAULT_BUTTONS = {
+		{ "singleplayer", "Singleplayer" },
+		{ "multiplayer", "Multiplayer" },
+		{ "realms", "Minecraft Realms" },
 		{ "edit_profile", "Edit Profile" },
 		{ "options", "Options" },
 		{ "mods", "Mods" },
@@ -46,6 +49,19 @@ public final class AxolotlLayout {
 		{ "customize", "Customize" },
 		{ "relays", "Relays" },
 		{ "quit", "Quit" }
+	};
+
+	/** Button ids that mean the same thing but carry a different label in each screen. */
+	private static final String[][] LABEL_ALIASES = {
+		{ "singleplayer", "singleplayer" },
+		{ "multiplayer", "multiplayer" },
+		{ "realms", "minecraft realms" },
+		{ "realms", "realms" },
+		{ "edit_profile", "edit profile" },
+		{ "edit_profile", "profile" },
+		{ "options", "options" },
+		{ "quit", "quit" },
+		{ "quit", "quit game" }
 	};
 
 	private static AxolotlLayout cached;
@@ -108,6 +124,7 @@ public final class AxolotlLayout {
 		public int size = 12;
 		public boolean visible = true;
 		public String animation = "none";
+		public float rotate = 0.0F;
 	}
 
 	private AxolotlLayout() {
@@ -160,6 +177,7 @@ public final class AxolotlLayout {
 			n.size = e.size;
 			n.visible = e.visible;
 			n.animation = e.animation;
+			n.rotate = e.rotate;
 			out.elements.add(n);
 		}
 		return out;
@@ -244,6 +262,7 @@ public final class AxolotlLayout {
 			o.addProperty("size", e.size);
 			o.addProperty("visible", e.visible);
 			o.addProperty("animation", e.animation);
+			o.addProperty("rotate", round4(e.rotate));
 			els.add(o);
 		}
 		root.add("elements", els);
@@ -339,6 +358,7 @@ public final class AxolotlLayout {
 					e.size = (int) clamp(num(o, "size", 12.0F), 8.0F, 32.0F);
 					e.visible = bool(o, "visible", true);
 					e.animation = validAnimation(str(o, "animation", "none"));
+					e.rotate = clamp(num(o, "rotate", 0.0F), -180.0F, 180.0F);
 					out.elements.add(e);
 				}
 			}
@@ -521,15 +541,32 @@ public final class AxolotlLayout {
 	}
 
 	private static String idForLabel(final String label) {
-		if (label == null) {
+		String norm = normalizeLabel(label);
+		if (norm.isEmpty()) {
 			return null;
 		}
+		for (int i = 0; i < LABEL_ALIASES.length; i++) {
+			if (LABEL_ALIASES[i][1].equals(norm)) {
+				return LABEL_ALIASES[i][0];
+			}
+		}
 		for (int i = 0; i < DEFAULT_BUTTONS.length; i++) {
-			if (DEFAULT_BUTTONS[i][1].equals(label)) {
+			if (normalizeLabel(DEFAULT_BUTTONS[i][1]).equals(norm)) {
 				return DEFAULT_BUTTONS[i][0];
 			}
 		}
 		return null;
+	}
+
+	private static String normalizeLabel(final String label) {
+		if (label == null) {
+			return "";
+		}
+		String s = label.trim().toLowerCase(Locale.ROOT);
+		while (s.endsWith(".")) {
+			s = s.substring(0, s.length() - 1).trim();
+		}
+		return s;
 	}
 
 	private static String labelForId(final String id) {

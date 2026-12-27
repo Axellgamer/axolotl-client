@@ -10,8 +10,8 @@ and writes self-contained files that run from file:// with no server and no netw
     the asset index, the object pack (sounds, languages), small JSON catalogs, the TeaVM
     runtime, and large non-boot page scripts (`p-rest`); a tiny WASM xz decoder unpacks both
     in parallel across 2 inline Web Workers while overlapping WebAssembly.compile;
-  * `html` uses Base122-HTML (`--encoding b122`, default, +14.29% UTF-8 HTTP-safe overhead)
-    or Win1252-HTML (`--encoding win1252`, +1.18% overhead, `<meta charset="windows-1252">`
+  * `html` uses Win1252-HTML (`--encoding win1252`, default for extreme offline builds,
+    +1.18% overhead, `<meta charset="windows-1252">`
     for ultra-compact `file://` HTML); `xhtml`, `xml`, and `svg` use XML-UTF8-hybrid
     (+17.77% UTF-8 overhead, strictly XML 1.0 & expat-safe);
   * the server worker runs the same client module, started via WebWorkerTransport's embedded
@@ -1842,10 +1842,13 @@ BOOT_SHELL = r""""use strict";
 			var engineWanted = false;
 			if (engineMeta) {
 				window.__minecraftEngineParts = {};
-				try {
-					engineWanted = engineOff || window.localStorage.getItem("minecraft.webmods.hasJavaMods") === "1"
-						|| !!window.sessionStorage.getItem("minecraft.webmods.session");
-				} catch (e) {}
+				var hasJavaModsHint = false, hasSessionHint = false;
+				try { hasJavaModsHint = window.localStorage.getItem("minecraft.webmods.hasJavaMods") === "1"; } catch (eJ) {}
+				try { hasSessionHint = !!window.sessionStorage.getItem("minecraft.webmods.session"); } catch (eS) {}
+				if (!hasSessionHint) {
+					try { hasSessionHint = !!window.localStorage.getItem("minecraft.webmods.session.fb"); } catch (eF) {}
+				}
+				engineWanted = engineOff || hasJavaModsHint || hasSessionHint;
 			}
 			window.__minecraftEngineWanted = engineWanted;
 			// Defer plain compilation on modded starts. Keep the vanilla bytes in
@@ -2463,7 +2466,7 @@ window.__minecraftBootMain = async function (__ctx) {
 			var slice = assetsBin.subarray(off, off + len);
 			promises[i] = createImageBitmap(new Blob([slice], { type: "image/png" }), opts);
 		}
-		var state = { promise: null, bitmaps: null, width: 0, height: 0, ready: false, consumed: false };
+		var state = { source: null, promise: null, bitmaps: null, width: 0, height: 0, ready: false, consumed: false };
 		state.promise = Promise.all(promises).then(function (bmps) {
 			if (!bmps || bmps.length !== 6) { return null; }
 			var w = bmps[0] ? (bmps[0].width | 0) : 0;
@@ -2618,7 +2621,7 @@ window.__minecraftBootMain = async function (__ctx) {
 			if (!ent || !ent.data || !ent.data.byteLength) { return false; }
 			promises[i] = createImageBitmap(new Blob([ent.data], { type: "image/webp" }), opts);
 		}
-		var state = { promise: null, bitmaps: null, width: 0, height: 0, ready: false, consumed: false };
+		var state = { source: panoWebpBuf, promise: null, bitmaps: null, width: 0, height: 0, ready: false, consumed: false };
 		state.promise = Promise.all(promises).then(function (bmps) {
 			if (!bmps || bmps.length !== 6) { return null; }
 			var w = bmps[0] ? (bmps[0].width | 0) : 0;
@@ -2649,7 +2652,54 @@ window.__minecraftBootMain = async function (__ctx) {
 		return true;
 	}
 
+	function encodePanoramaBitmaps(decoded, restoreFlipY, closeBitmaps) {
+			var out = {};
+			var c = document.createElement("canvas");
+			var ctx = c.getContext("2d", { willReadFrequently: true });
+			if (!ctx) {
+				if (closeBitmaps) {
+					for (var j = 0; j < decoded.length; j++) { try { decoded[j].bmp.close(); } catch (e) {} }
+				}
+				return null;
+			}
+			for (var i = 0; i < decoded.length; i++) {
+				var item = decoded[i];
+				var path = item.path || (PANO_PREFIX + [1, 3, 5, 4, 0, 2][i] + ".png");
+				var bmp = item.bmp || item;
+				var w = bmp.width | 0, h = bmp.height | 0;
+				if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+				ctx.clearRect(0, 0, w, h);
+				if (restoreFlipY) {
+					ctx.save();
+					ctx.translate(0, h);
+					ctx.scale(1, -1);
+					ctx.drawImage(bmp, 0, 0);
+					ctx.restore();
+				} else {
+					ctx.drawImage(bmp, 0, 0);
+				}
+				if (closeBitmaps) { try { bmp.close(); } catch (e) {} }
+				var imgData = ctx.getImageData(0, 0, w, h);
+				out[path] = encodeUncompressedRgbPng(imgData.data, w, h);
+			}
+			c.width = 1; c.height = 1;
+			return out;
+	}
+
 	function reconstructPanoramaPngs(panoWebpBuf) {
+		var shared = window.__minecraftPanoramaBitmaps;
+		if (shared && shared.source === panoWebpBuf && shared.promise) {
+			return shared.promise.then(function (bmps) {
+				if (!bmps) {
+					shared.promise = null;
+					return reconstructPanoramaPngs(panoWebpBuf);
+				}
+				return encodePanoramaBitmaps(bmps, true, false);
+			}, function () {
+				shared.promise = null;
+				return reconstructPanoramaPngs(panoWebpBuf);
+			});
+		}
 		var entries = parsePanoWebpPack(panoWebpBuf);
 		if (!entries || typeof createImageBitmap !== "function") { return Promise.resolve(null); }
 		var keys = Object.keys(entries);
@@ -2662,26 +2712,7 @@ window.__minecraftBootMain = async function (__ctx) {
 			});
 		});
 		return Promise.all(jobs).then(function (decoded) {
-			var out = {};
-			var c = document.createElement("canvas");
-			var ctx = c.getContext("2d", { willReadFrequently: true });
-			if (!ctx) {
-				for (var j = 0; j < decoded.length; j++) { try { decoded[j].bmp.close(); } catch (e) {} }
-				return null;
-			}
-			for (var i = 0; i < decoded.length; i++) {
-				var item = decoded[i];
-				var bmp = item.bmp;
-				var w = bmp.width | 0, h = bmp.height | 0;
-				if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-				ctx.clearRect(0, 0, w, h);
-				ctx.drawImage(bmp, 0, 0);
-				try { bmp.close(); } catch (e) {}
-				var imgData = ctx.getImageData(0, 0, w, h);
-				out[item.path] = encodeUncompressedRgbPng(imgData.data, w, h);
-			}
-			c.width = 1; c.height = 1;
-			return out;
+			return encodePanoramaBitmaps(decoded, false, true);
 		}, function () {
 			return null;
 		});
@@ -4228,15 +4259,22 @@ window.__minecraftBootMain = async function (__ctx) {
 							prepRec = window.EaglerJvmTranslator.engineRecoverFromFailure(enginePrepErr, "Preparing mods");
 						}
 					} catch (_pr) {}
-					if (prepRec && prepRec.action === "reload") {
+					if (prepRec && prepRec.action === "reload" && prepRec.isolated === true && prepRec.filename) {
 						if (shell && typeof shell.bootRecovery === "function") {
 							shell.bootRecovery("mods", (prepRec.culprit ? prepRec.culprit : "A mod") + " failed to load \u2014 restarting without it...");
 						}
-						setTimeout(function () {
+						var prepPersist = (prepRec.persistPromise && typeof prepRec.persistPromise.then === "function")
+							? Promise.race([
+								prepRec.persistPromise.catch(function () { return false; }),
+								new Promise(function (resolve) { setTimeout(function () { resolve(false); }, 1500); })
+							])
+							: Promise.resolve(true);
+						var prepDelay = new Promise(function (resolve) { setTimeout(resolve, 450); });
+						Promise.all([prepPersist, prepDelay]).then(function () {
 							if (window.__webcraftOtaActive) { try { window.localStorage.removeItem("webcraft.ota.pendingBoot"); } catch (e) {} }
 							if (shell && typeof shell.allowUnload === "function") { shell.allowUnload(); }
 							location.reload();
-						}, 450);
+						});
 						return;
 					}
 					if (!prepRec && shell.modBootFailure) { shell.modBootFailure("Preparing mods", enginePrepErr); }
@@ -4487,7 +4525,7 @@ window.__minecraftBootMain = async function (__ctx) {
 				});
 			}
 			// Count only unfinished mod starts. The cache flush timer is not a title event.
-			if (engineMods && typeof shell.on === "function") {
+			if (typeof shell.on === "function" && window.EaglerJvmTranslator && typeof window.EaglerJvmTranslator.engineTitle === "function") {
 				shell.on("title", window.EaglerJvmTranslator.engineTitle);
 			}
 			var offlineModRecovering = false;
@@ -4504,7 +4542,8 @@ window.__minecraftBootMain = async function (__ctx) {
 					}
 				} catch (_re) {}
 				if (!rec && shell.modBootFailure) { shell.modBootFailure("Starting game with mods", err); }
-				if (!rec || (rec.action !== "reload" && rec.persisted !== true)) {
+				var canReload = !!(rec && ((rec.action === "reload" && rec.isolated === true && rec.filename) || rec.persisted === true));
+				if (!canReload) {
 					return false;
 				}
 				var notice = (rec.culprit ? rec.culprit + " failed to load" : "A mod failed to load")
@@ -4514,11 +4553,18 @@ window.__minecraftBootMain = async function (__ctx) {
 				} else {
 					stage(notice, null);
 				}
-				setTimeout(function () {
+				var recPersist = (rec.persistPromise && typeof rec.persistPromise.then === "function")
+					? Promise.race([
+						rec.persistPromise.catch(function () { return false; }),
+						new Promise(function (resolve) { setTimeout(function () { resolve(false); }, 1500); })
+					])
+					: Promise.resolve(true);
+				var recDelay = new Promise(function (resolve) { setTimeout(resolve, 500); });
+				Promise.all([recPersist, recDelay]).then(function () {
 					clearOtaPending();
 					if (shell && typeof shell.allowUnload === "function") { shell.allowUnload(); }
 					location.reload();
-				}, 500);
+				});
 				return true;
 			}
 			var mainResult;
@@ -4787,15 +4833,23 @@ window.__minecraftBootMain = async function (__ctx) {
 					var catchRec = window.EaglerJvmTranslator && typeof window.EaglerJvmTranslator.engineRecoverFromFailure === "function"
 						? window.EaglerJvmTranslator.engineRecoverFromFailure(error, "Starting game with mods", { persistHeld: true })
 						: null;
-					if (catchRec && (catchRec.action === "reload" || catchRec.persisted === true)) {
+					var catchCanReload = !!(catchRec && ((catchRec.action === "reload" && catchRec.isolated === true && catchRec.filename) || catchRec.persisted === true));
+					if (catchCanReload) {
 						var catchNotice = (catchRec.culprit ? catchRec.culprit + " failed to load" : "A mod failed to load")
 							+ " \u2014 restarting without broken mods...";
 						if (shell && typeof shell.bootRecovery === "function") { shell.bootRecovery("mods", catchNotice); }
-						setTimeout(function () {
+						var catchPersist = (catchRec.persistPromise && typeof catchRec.persistPromise.then === "function")
+							? Promise.race([
+								catchRec.persistPromise.catch(function () { return false; }),
+								new Promise(function (resolve) { setTimeout(function () { resolve(false); }, 1500); })
+							])
+							: Promise.resolve(true);
+						var catchDelay = new Promise(function (resolve) { setTimeout(resolve, 500); });
+						Promise.all([catchPersist, catchDelay]).then(function () {
 							if (window.__webcraftOtaActive) { try { window.localStorage.removeItem("webcraft.ota.pendingBoot"); } catch (e) {} }
 							if (shell && typeof shell.allowUnload === "function") { shell.allowUnload(); }
 							location.reload();
-						}, 500);
+						});
 						console.error("[26.3-offline] modded startup failed; recovering", error);
 						return;
 					}
@@ -5183,6 +5237,8 @@ def _pack_wasm(wasm, preset, extreme, zig, cache_dir, source_sha=None):
     entry = artifacts.Entry(cache_dir, "wasm", [
         source_sha or digest, digest, preset, extreme, 64, 128, wsc05.PPMD7_DEFAULT_SPEC, wsc04.PPMD7_DEFAULT_SPEC,
         artifacts.sources(__file__, wsc05.__file__, wsc04.__file__, wsc03.__file__, minecraft_xz.__file__,
+                          scripts / "wsc_native.py", scripts.parent / "tools/wsc-native/scan.rs",
+                          scripts.parent / "tools/wsc-native/bpe.rs",
                           scripts / "ppmd7.c", scripts / "optimize_engine.py",
                           scripts.parent / "port263/split_huge_wasm.py", codec, _lzma.__file__),
     ])
@@ -6115,8 +6171,12 @@ def _minify_net_js(source):
 
 def _minify_inline_js(source):
     key = ("js", io_utils.text_sha256(source))
+    had_strict = bool(re.search(r"[\"']use strict[\"']\s*;", source))
     if key in _MINIFY_CACHE:
-        return _MINIFY_CACHE[key]
+        cached = _MINIFY_CACHE[key]
+        if not had_strict or re.search(r"[\"']use strict[\"']", cached):
+            return cached
+        del _MINIFY_CACHE[key]
     node = _find_node()
     has_uglify = node and os.path.isfile(ap.DEFAULT_UGLIFY)
     entry = artifacts.Entry(OFFLINE_CACHE if node else None, "inline-js", [
@@ -6125,8 +6185,10 @@ def _minify_inline_js(source):
     ])
     hit = entry.load()
     if hit is not None:
-        _MINIFY_CACHE[key] = hit["data"].decode("utf-8")
-        return _MINIFY_CACHE[key]
+        cached = hit["data"].decode("utf-8")
+        if not had_strict or re.search(r"[\"']use strict[\"']", cached):
+            _MINIFY_CACHE[key] = cached
+            return cached
     minified = _minify_net_js(source)
     if minified is not source:
         entry.save({"data": minified.encode("utf-8")})
@@ -6683,7 +6745,7 @@ def _main():
     parser.add_argument("--deflate-level", type=int, choices=range(1, 10),
                         help="native DEFLATE level (default 6). Implies fast unless --profile is set")
     parser.add_argument("--encoding", choices=("b64", "uutf4", "uutf", "b122", "win1252"), default=None,
-                        help="HTML payload encoding: b64 (default in --profile fast, streaming SIMD/atob), uutf4 (default in --profile extreme, +11.77%% UTF-8), uutf, b122, or win1252")
+                        help="HTML payload encoding: win1252 (default in --profile extreme, compact file:// bytes), b64 (default in --profile fast, streaming SIMD/atob), uutf4, uutf, or b122")
     parser.add_argument("--xml-encoding", choices=("b64", "xutf3", "xutf2", "xutf"), default=None,
                         help="XHTML/XML/SVG payload encoding: b64 (default in --profile fast, ASCII XML-safe), xutf3 (default in --profile extreme), xutf2, or xutf")
     parser.add_argument("--experiment", action="append", default=[], metavar="TAG",
@@ -6768,7 +6830,7 @@ def _main():
         experiments = parse_experiments(merged_exps) if merged_exps else ()
     except ValueError as err:
         parser.error(str(err))
-    default_html_enc = "win1252" if "win1252-html" in experiments else ("b64" if args.profile == "fast" else "uutf4")
+    default_html_enc = "win1252" if (args.profile != "fast" or "win1252-html" in experiments) else "b64"
     html_encoding = args.encoding if args.encoding else default_html_enc
     xml_encoding = args.xml_encoding if args.xml_encoding else ("b64" if args.profile == "fast" else "xutf3")
     if experiments:

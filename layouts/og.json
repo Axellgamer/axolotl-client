@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "name": "og",
+  "author": "AXOLOCHI",
+  "description": "Classic Minecraft Java title screen: rotating panorama, chunky Axolotl Client logo, yellow splash, old full width menu rows, icon row and the bottom Options/Quit pair.",
+  "background": {
+    "style": "default",
+    "color1": "#2b1d11",
+    "color2": "#1b1209"
+  },
+  "title": {
+    "text": "Axolotl Client",
+    "x": 0.5,
+    "y": 0.3,
+    "color": "#ffffff",
+    "show": false,
+    "showLogo": false,
+    "logoX": 0.5,
+    "logoY": 0.14,
+    "logoWidth": 0.34
+  },
+  "elements": [
+    {
+      "id": "og_logo",
+      "type": "image",
+      "image": "logo",
+      "text": "",
+      "x": 0.5,
+      "y": 0.155,
+      "w": 0.44,
+      "h": 0.062,
+      "color": "#ffffff",
+      "size": 12,
+      "visible": true,
+      "animation": "none",
+      "rotate": 0
+    },
+    {
+      "id": "og_byline",
+      "type": "text",
+      "text": "by AXOLOCHI",
+      "x": 0.5,
+      "y": 0.208,
+      "w": 0.2,
+      "h": 0.03,
+      "color": "#d8d8d8",
+      "size": 9,
+      "visible": true,
+      "animation": "none",
+      "rotate": 0
+    },
+    {
+      "id": "og_splash",
+      "type": "text",
+      "text": "Woo, facepunch!",
+      "x": 0.73,
+      "y": 0.16,
+      "w": 0.2,
+      "h": 0.03,
+      "color": "#ffff3c",
+      "size": 13,
+      "visible": true,
+      "animation": "pulse",
+      "rotate": -18
+    }
+  ],
+  "buttons": [
+    {
+      "id": "singleplayer",
+      "label": "Singleplayer",
+      "x": 0.5,
+      "y": 0.375,
+      "w": 0.2,
+      "h": 0.036,
+      "visible": true,
+      "custom": false,
+      "action": "none",
+      "value": ""
+    },
+    {
+      "id": "multiplayer",
+      "label": "Multiplayer",
+      "x": 0.5,
+      "y": 0.42,
+      "w": 0.2,
+      "h": 0.036,
+      "visible": true,
+      "custom": false,
+      "action": "none",
+      "value": ""
+    },
+    {
+      "id": "realms",
+      "label": "Minecraft Realms",
+      "x": 0.5,
+      "y": 0.465,
+      "w": 0.2,
+      "h": 0.036,
+      "visible": true,
+      "custom": false,
+      "action": "none",
+      "value": ""
+    },
+    {
+      "id": "og_player",
+      "label": "P",
+      "x": 0.444,
+      "y": 0.523,
+      "w": 0.03,
+      "h": 0.05,
+      "visible": true,
+      "custom": true,
+      "action": "profile",
+      "value": ""
+    },
+    {
+      "id": "og_language",
+      "label": "L",
+      "x": 0.482,
+      "y": 0.523,
+      "w": 0.03,
+      "h": 0.05,
+      "visible": true,
+      "custom": true,
+      "action": "options",
+      "value": ""
+    },
+    {
+      "id": "og_accessibility",
+      "label": "A",
+      "x": 0.52,
+      "y": 0.523,
+      "w": 0.03,
+      "h": 0.05,
+      "visible": true,
+      "custom": true,
+      "action": "options",
+      "value": ""
+    },
+    {
+      "id": "og_news",
+      "label": "N",
+      "x": 0.558,
+      "y": 0.523,
+      "w": 0.03,
+      "h": 0.05,
+      "visible": true,
+      "custom": true,
+      "action": "url",
+      "value": "https://github.com/Axellgamer/axolotl-client/releases"
+    },
+    {
+      "id": "og_mods",
+      "label": "Mods",
+      "x": 0.46,
+      "y": 0.575,
+      "w": 0.0765,
+      "h": 0.036,
+      "visible": true,
+      "custom": true,
+      "action": "mods",
+      "value": ""
+    },
+    {
+      "id": "og_shaders",
+      "label": "Shaders",
+      "x": 0.54,
+      "y": 0.575,
+      "w": 0.0765,
+      "h": 0.036,
+      "visible": true,
+      "custom": true,
+      "action": "shaders",
+      "value": ""
+    },
+    {
+      "id": "options",
+      "label": "Options...",
+      "x": 0.46,
+      "y": 0.62,
+      "w": 0.0765,
+      "h": 0.036,
+      "visible": true,
+      "custom": false,
+      "action": "none",
+      "value": ""
+    },
+    {
+      "id": "quit",
+      "label": "Quit Game",
+      "x": 0.54,
+      "y": 0.62,
+      "w": 0.0765,
+      "h": 0.036,
+      "visible": true,
+      "custom": false,
+      "action": "none",
+      "value": ""
+    }
+  ]
+}

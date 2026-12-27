@@ -9,6 +9,16 @@
 // The Pages workflow creates the KV namespace and deploys this Worker when the
 // Cloudflare secrets are set.
 
+// Layouts that ship with the client. They are always listed, so "og" is
+// available even when the KV namespace is empty or not configured.
+const BUILTIN_LAYOUTS = [
+  {
+    id: "og",
+    name: "og",
+    source: "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/layouts/og.json"
+  }
+];
+
 const MAX_BODY_BYTES = 64000;
 const MAX_LAYOUTS = 60;
 const KEY_PREFIX = "layout:";
@@ -73,6 +83,33 @@ function makeId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
+async function builtinLayouts() {
+  const out = [];
+  for (const entry of BUILTIN_LAYOUTS) {
+    try {
+      const res = await fetch(entry.source, { headers: { Accept: "application/json" } });
+      if (!res.ok) {
+        continue;
+      }
+      const layout = normalizeLayout(await res.json());
+      if (!layout) {
+        continue;
+      }
+      out.push({
+        id: entry.id,
+        name: cleanText(layout.name || entry.name, 48),
+        author: cleanText(layout.author, 32),
+        description: cleanText(layout.description, 200),
+        created: 0,
+        builtin: true,
+        layout: layout
+      });
+    } catch (e) {
+    }
+  }
+  return out;
+}
+
 async function listLayouts(env) {
   const listed = await env.LAYOUTS.list({ prefix: KEY_PREFIX, limit: MAX_LAYOUTS });
   const keys = listed.keys || [];
@@ -111,11 +148,8 @@ export default {
         configured: !!env.LAYOUTS
       });
     }
-    if (!env.LAYOUTS) {
-      return jsonResponse(503, { error: "The layout store is not configured on this Worker" });
-    }
     if (request.method === "GET" && url.pathname === "/layouts") {
-      const layouts = await listLayouts(env);
+      const layouts = (await builtinLayouts()).concat(env.LAYOUTS ? await listLayouts(env) : []);
       return jsonResponse(200, { layouts: layouts });
     }
     if (request.method === "GET" && url.pathname.indexOf("/layouts/") === 0) {
@@ -123,11 +157,21 @@ export default {
       if (!/^[A-Za-z0-9_-]{4,40}$/.test(id)) {
         return jsonResponse(400, { error: "Invalid layout id" });
       }
+      const builtin = (await builtinLayouts()).filter((item) => item.id === id)[0];
+      if (builtin) {
+        return jsonResponse(200, { id: id, layout: builtin.layout });
+      }
+      if (!env.LAYOUTS) {
+        return jsonResponse(404, { error: "Layout not found" });
+      }
       const layout = await env.LAYOUTS.get(KEY_PREFIX + id, "json");
       if (!layout) {
         return jsonResponse(404, { error: "Layout not found" });
       }
       return jsonResponse(200, { id: id, layout: layout });
+    }
+    if (!env.LAYOUTS) {
+      return jsonResponse(503, { error: "The layout store is not configured on this Worker" });
     }
     if (request.method === "POST" && url.pathname === "/layouts") {
       let text;
