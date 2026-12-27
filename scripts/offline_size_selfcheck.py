@@ -1007,6 +1007,7 @@ const arg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 
     # 5b. Decode & verify p-limg (LMGS02 sidecar: PLMG02/PLMG01 + png_limg + UHEX03 / MCXC001(UHEX02 pb=4))
     pano_limg = b""
+    native_pano_entries = {}
     png_limg = b""
     uhex02_raw = b""
     uhex03_raw = b""
@@ -1032,8 +1033,24 @@ const arg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
                     png_limg = limg_bytes[off : off + png_limg_len]
                     off += png_limg_len
                     uhex_sec = limg_bytes[off : off + uhex_len]
+                    native_magics = (
+                        getattr(mxz, "DEFLATE_CONTAINER_MAGIC", b"MCDC001\x00"),
+                        getattr(mxz, "GZIP_CONTAINER_MAGIC", b"MCGC001\x00"),
+                        getattr(mxz, "CONTAINER_MAGIC", b"MCXC001\x00"),
+                        getattr(mxz, "RAW_CONTAINER_MAGIC", b"MCSC001\x00"),
+                    )
                     pano_tag = pano_limg[:6].decode("ascii", "replace") if pano_len >= 6 else "none"
-                    if pano_len > 0 and pano_limg[:6] not in (b"PLMG01", b"PLMG02", b"PLMG03"):
+                    if pano_len > 0 and pano_limg[:8] in native_magics:
+                        try:
+                            native_pano_entries = mxz.unpack_container(pano_limg)
+                            pano_paths = [value for key, value in native_pano_entries.items()
+                                          if key.startswith("assets/minecraft/textures/gui/title/background/panorama_")]
+                            if len(pano_paths) != 6 or any(value[:8] != b"\x89PNG\r\n\x1a\n" for value in pano_paths):
+                                errors.append(f"native panorama archive expected 6 PNGs, got {len(pano_paths)}")
+                            pano_tag = pano_limg[:6].decode("ascii", "replace") + "-native"
+                        except Exception as native_error:
+                            errors.append(f"native panorama archive decode FAILED: {native_error}")
+                    elif pano_len > 0 and pano_limg[:6] not in (b"PLMG01", b"PLMG02", b"PLMG03"):
                         errors.append(f"p-limg pano section invalid magic {pano_limg[:8]!r}")
                     uhex_note = "none"
                     if uhex_len > 0:
@@ -1051,6 +1068,15 @@ const arg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
                                 else:
                                     members = ap.unpack_unifont_uhex02_members(uhex02_raw)
                                     uhex_note = f"UHEX02 {len(members)} zips ({u_xz_len:,} -> {u_raw_len:,} B)"
+                        elif uhex_sec[:8] in native_magics:
+                            try:
+                                members = mxz.unpack_container(uhex_sec)
+                                if not members or not all(name.endswith(".zip") for name in members):
+                                    errors.append("native UHEX archive has invalid members")
+                                else:
+                                    uhex_note = f"native UHEX archive ({len(members)} zips)"
+                            except Exception as native_error:
+                                errors.append(f"native UHEX archive decode FAILED: {native_error}")
                         else:
                             errors.append(f"p-limg uhex section unknown magic {uhex_sec[:8]!r}")
                     print(
@@ -1085,7 +1111,8 @@ const arg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
                     "pngLimg": _w("pnglimg.bin", png_limg) if png_limg else "",
                     "lang01": _w("lang01.bin", unpacked_entries.get("assets_lang01", b"")) if unpacked_entries.get("assets_lang01") else "",
                     "nonPng": _w("nonpng.bin", unpacked_entries.get("assets_nonpng", b"")),
-                    "panoLimg": _w("pano.bin", pano_limg) if pano_limg else "",
+                    "panoLimg": _w("pano.bin", pano_limg) if pano_limg and not native_pano_entries else "",
+                    "panoNative": _w("pano-native.bin", pano_limg) if native_pano_entries else "",
                     "uhex02": _w("uhex02.bin", uhex02_raw) if uhex02_raw else "",
                     "uhex03": _w("uhex03.bin", uhex03_raw) if uhex03_raw else "",
                     "meta": _w("meta.bin", unpacked_entries["meta"]) if "meta" in unpacked_entries else "",
@@ -1100,7 +1127,7 @@ const arg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
   const ctx = {
     Uint8Array, Int8Array, Int16Array, Uint16Array, Int32Array, Uint32Array,
     DataView, ArrayBuffer, Error, Math, WebAssembly, TextDecoder, TextEncoder,
-    Object, Array, Number, String, Boolean, JSON, Promise, atob, btoa, console,
+    DecompressionStream, ReadableStream, Object, Array, Number, String, Boolean, JSON, Promise, atob, btoa, console,
   };
   ctx.globalThis = ctx;
   ctx.window = ctx;
@@ -1115,7 +1142,24 @@ const arg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
   const limg6Ex = arg.limg6Wasm ? await ap.initLimg6(new Uint8Array(fs.readFileSync(arg.limg6Wasm))) : null;
   const uhexEx = arg.uhexWasm ? await ap.initUhex3(new Uint8Array(fs.readFileSync(arg.uhexWasm))) : null;
 
-  if (arg.panoLimg) {
+  if (arg.panoNative) {
+    if (!arg.loaderWasm || typeof ctx.__minecraftXZRawDecode !== 'function' || typeof ctx.__minecraftArchiveUnpack !== 'function') {
+      res.errs.push('native panorama archive requires the XZ loader');
+    } else {
+      const loaderMod = new WebAssembly.Module(new Uint8Array(fs.readFileSync(arg.loaderWasm)));
+      const raw = await ctx.__minecraftXZRawDecode(new Uint8Array(fs.readFileSync(arg.panoNative)), loaderMod);
+      const ents = ctx.__minecraftArchiveUnpack(raw) || {};
+      const keys = Object.keys(ents).filter((k) => k.indexOf('assets/minecraft/textures/gui/title/background/panorama_') === 0);
+      res.panoCount = keys.length;
+      if (keys.length !== 6) res.errs.push('native panorama expected 6 panoramas, got ' + keys.length);
+      for (const k of keys) {
+        const b = ents[k];
+        if (!b || b.length < 32 || b[0] !== 0x89 || b[1] !== 0x50 || b[2] !== 0x4E || b[3] !== 0x47) {
+          res.errs.push('native panorama invalid PNG magic for ' + k);
+        }
+      }
+    }
+  } else if (arg.panoLimg) {
     const p = ap.unpackPanoLimg(new Uint8Array(fs.readFileSync(arg.panoLimg)), limgEx, false, limg5Ex, limg6Ex);
     const keys = p && p.pngs ? Object.keys(p.pngs) : [];
     res.panoCount = keys.length;
