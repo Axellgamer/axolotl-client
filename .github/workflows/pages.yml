@@ -280,9 +280,9 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-41
-          name: Axolotl Client build-41
-          body: Single-file Axolotl Client HTML (build-41) on WebCraft 26.3.3-beta.90, with Bedrock-style touch controls (d-pad, right action buttons, saved editable layout), the mod report Worker fixes, the FancyMenu-style Customize editor, the layout store preview and downloads, CurseForge support when the proxy is configured, the live Fabric mod engine and the full file manager.
+          tag_name: build-42
+          name: Axolotl Client build-42
+          body: Single-file Axolotl Client HTML (build-42) on WebCraft 26.3.3-beta.92, with Bedrock-style touch controls (d-pad, right action buttons, saved editable layout), the mod report Worker fixes, the FancyMenu-style Customize editor, the layout store preview and downloads (including the built-in og classic layout), CurseForge support when the proxy is configured, the live Fabric mod engine and the full file manager.
           files: dist/axolotl-client.html
 
   curseforge-proxy:
