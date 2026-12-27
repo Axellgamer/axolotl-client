@@ -1,0 +1,50 @@
+name: Merge upstream beta92 and add og
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/build-42.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  merge42:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge upstream and apply the og layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "Buffy"
+          git config user.email "noreply@freebuff.com"
+          if git merge-base --is-ancestor 51680d7 HEAD 2>/dev/null; then
+            echo "Upstream 51680d7 is already merged; nothing to do."
+            exit 0
+          fi
+          git fetch --no-tags https://github.com/chiikabu/webcraft.git main
+          git merge --no-ff --no-edit 51680d7 -m "Merge upstream WebCraft 26.3.3-beta.92 (51680d7)" || true
+          git fetch --no-tags origin build-42
+          git checkout FETCH_HEAD -- scripts/apply_build42.py
+          python3 scripts/apply_build42.py
+          # The workflow token cannot push changes to workflow files, so keep the pipeline as it is.
+          git checkout origin/main -- .github/workflows/pages.yml
+          git add -A
+          git rm -q -f scripts/apply_build42.py
+          grep -q '"name": "og"' layouts/og.json
+          grep -q "BUILTIN_LAYOUTS" worker/layout-store.js
+          grep -q "storeCard" target_teavm_263/wasm-gc/launcher/part3.js.part
+          grep -q "LABEL_ALIASES" target_teavm_263/src/main/java/net/minecraft/client/web/AxolotlLayout.java
+          grep -q "rotateAbout" target_teavm_263/src/main/java/net/minecraft/client/web/AxolotlLayoutRenderer.java
+          if grep -rIl --exclude-dir=.git --exclude-dir=build '^<<<<<<< ' . ; then
+            echo "conflict markers left in the tree"
+            exit 1
+          fi
+          git commit --no-edit -m "Merge upstream WebCraft 26.3.3-beta.92 and add the og layout (build-42)"
+          git log --oneline -3
+          git push origin HEAD:main
