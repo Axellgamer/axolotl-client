@@ -1271,7 +1271,9 @@ public final class WebWorkerServer extends MinecraftServer {
 	}
 
 	private static boolean isAutoModDataPackId(final String packId) {
-		return packId != null && packId.startsWith("file/mod_") && packId.endsWith("_data.zip");
+		return packId != null
+			&& ((packId.startsWith("file/mod_") && packId.endsWith("_data.zip"))
+				|| packId.equals("file/" + net.minecraft.client.web.mods.WebModConventionalTags.PACK_FILE_NAME));
 	}
 
 	private static String collectErrorDiagnostic(final Throwable root) {
