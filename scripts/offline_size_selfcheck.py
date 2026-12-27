@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import hashlib
 import json
 import lzma
@@ -537,6 +538,53 @@ def verify_bundle(
                 errors.append(f"{pid} unknown container magic {magic8!r}")
         except Exception as e:
             errors.append(f"{pid} decode/decompress FAILED: {e}")
+
+    # 4aa. Validate the optional mod-engine Wasm transport independently from
+    # the main archive. Default engine builds remain gzip and use the same
+    # check, while engine-wsc05 bundles must roundtrip MCXC -> WSC05 -> Wasm.
+    if "p-engine" in payloads:
+        try:
+            engine_meta = json.loads(strip_cdata(payloads["p-engine"][1]).decode("utf-8"))
+            if not isinstance(engine_meta, dict):
+                raise ValueError("p-engine metadata is not an object")
+            if "p-engine-wasm" not in payloads:
+                raise ValueError("p-engine metadata exists without p-engine-wasm")
+            ew_attrs, ew_body = payloads["p-engine-wasm"]
+            if is_win1252 and "data-enc" not in ew_attrs and not is_xml:
+                ew_attrs = dict(ew_attrs, **{"data-enc": "win1252"})
+            ew_packed, ew_enc = decode_payload(ew_body, ew_attrs, is_xml)
+            ew_format = engine_meta.get("wasmFormat", "gzip")
+            if ew_format == "wsc05-xz":
+                ew_entries = mxz.unpack_container(ew_packed)
+                ew_flat = ew_entries.get("wsc05")
+                if not ew_flat:
+                    raise ValueError("WSC05 engine MCXC has no wsc05 entry")
+                ew_raw = wsc05.unpack_wsc05(ew_flat, ppmd_decode=ppmd_dec_cb)
+                if ew_raw[:4] != b"\0asm":
+                    raise ValueError("WSC05 engine Wasm has invalid magic")
+                if engine_meta.get("wasmSha256") != hashlib.sha256(ew_raw).hexdigest():
+                    raise ValueError("WSC05 engine Wasm SHA-256 metadata mismatch")
+                if engine_meta.get("wasmRawSize") != len(ew_raw):
+                    raise ValueError("WSC05 engine raw size metadata mismatch")
+                if engine_meta.get("wasmWsc05Size") != len(ew_flat):
+                    raise ValueError("WSC05 engine transform size metadata mismatch")
+                if engine_meta.get("wasmPackedSize") != len(ew_packed):
+                    raise ValueError("WSC05 engine packed size metadata mismatch")
+                print(
+                    f"  [PASS] p-engine-wasm decode({ew_enc}) + MCXC/WSC05 roundtrip: "
+                    f"{len(ew_packed):,} packed -> {len(ew_flat):,} WSC05 -> {len(ew_raw):,} Wasm B"
+                )
+            elif ew_format == "gzip":
+                ew_raw = gzip.decompress(ew_packed)
+                if ew_raw[:4] != b"\0asm":
+                    raise ValueError("gzip engine Wasm has invalid magic")
+                if engine_meta.get("wasmSha256") and engine_meta["wasmSha256"] != hashlib.sha256(ew_raw).hexdigest():
+                    raise ValueError("gzip engine Wasm SHA-256 metadata mismatch")
+                print(f"  [PASS] p-engine-wasm decode({ew_enc}) + gzip: {len(ew_packed):,} -> {len(ew_raw):,} B")
+            else:
+                raise ValueError(f"unsupported p-engine wasmFormat {ew_format!r}")
+        except Exception as e:
+            errors.append(f"p-engine-wasm decode/decompress FAILED: {e}")
 
     # 4a. Unpack p-ppmd (Pass 2 PP7P01 container)
     if "p-ppmd" in payloads:

@@ -73,7 +73,7 @@ public final class WebFrameProbe {
 		}
 		lastCompletion = completion;
 		int frameUs = (int)((t[PHASES - 1] - t[0]) / 1000L);
-		if (spikeLogMs > 0 && frameUs >= spikeLogMs * 1000) {
+		if (spikeLogMs > 0 && (long) frameUs >= (long) spikeLogMs * 1000L) {
 			StringBuilder sb = new StringBuilder("[26.3-web] spike ").append(frameUs / 1000).append(" ms:");
 			for (int i = 1; i < PHASES; i++) {
 				sb.append(' ').append(NAMES[i]).append('=').append((t[i] - t[i - 1]) / 1_000_000L);
