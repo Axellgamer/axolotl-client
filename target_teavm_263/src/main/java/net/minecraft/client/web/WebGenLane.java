@@ -187,8 +187,13 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 	public static void drainResults() {
 		WebGenLane lane = instance;
 		if (lane != null) {
-			lane.drain();
+			lane.drain(0L);
 		}
+	}
+
+	public static boolean drainResults(final long budgetNanos) {
+		WebGenLane lane = instance;
+		return lane != null && lane.drain(budgetNanos);
 	}
 
 	public static String stats() {
@@ -363,7 +368,8 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		return WebGenCodec.bytes(buf);
 	}
 
-	private void drain() {
+	private boolean drain(final long budgetNanos) {
+		final long deadline = budgetNanos > 0L ? System.nanoTime() + budgetNanos : Long.MAX_VALUE;
 		byte[] msg;
 		while ((msg = results.poll()) != null) {
 			try {
@@ -371,6 +377,9 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 			} catch (Throwable e) {
 				notice("bad worker result (" + e + "); worker threads off for this session");
 				disable();
+				break;
+			}
+			if (System.nanoTime() >= deadline) {
 				break;
 			}
 		}
@@ -406,6 +415,7 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 			lastReportMillis = now;
 			System.out.println("[26.3-server] gen lane: " + stats());
 		}
+		return !results.isEmpty();
 	}
 
 	private void handleResult(final byte[] msg) {
@@ -485,12 +495,12 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 	public void onBlockingWait() {
 		// Drain any already-completed worker results without aborting unrelated in-flight jobs;
 		// BlockableEventLoop.managedBlock calls runOnePendingInline() only if pollTask() runs dry.
-		drain();
+		drain(0L);
 	}
 
 	@Override
 	public boolean runOnePendingInline() {
-		drain();
+		drain(0L);
 		if (pending.isEmpty()) {
 			return false;
 		}

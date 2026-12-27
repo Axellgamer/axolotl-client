@@ -414,12 +414,35 @@ def step_compiler(inputs):
     # Only the checked-out source and the generated stamp need to be replaced.
     teavm_root = os.path.join(BUILD, "teavm")
     source = os.path.join(teavm_root, "source")
-    shutil.rmtree(source, ignore_errors=True)
-    os.makedirs(source)
     git = ["git", "-C", source, "-c", "core.autocrlf=false", "-c", "core.longpaths=true"]
-    run(["git", "init", "-q", source])
-    run(git + ["fetch", "-q", "--depth=1", recipe["repository"], recipe["commit"]])
-    run(git + ["checkout", "-q", "--detach", "FETCH_HEAD"])
+    # Keep the shallow checkout between compiler rebuilds. A patch change still
+    # cleans the worktree before applying it, while a pinned commit avoids the
+    # init/fetch/decompress work on every forced rebuild.
+    reusable = os.path.isdir(os.path.join(source, ".git"))
+    head = None
+    if reusable:
+        try:
+            head = subprocess.check_output(git + ["rev-parse", "HEAD"], text=True,
+                                           stderr=subprocess.DEVNULL).strip()
+        except (OSError, subprocess.SubprocessError):
+            reusable = False
+    if reusable and head == recipe["commit"]:
+        run(git + ["reset", "--hard", "-q", recipe["commit"]])
+    else:
+        if reusable:
+            try:
+                run(git + ["fetch", "-q", "--depth=1", recipe["repository"], recipe["commit"]])
+                run(git + ["checkout", "-q", "--detach", recipe["commit"]])
+            except subprocess.CalledProcessError:
+                reusable = False
+        if not reusable:
+            shutil.rmtree(source, ignore_errors=True)
+            os.makedirs(source)
+            git = ["git", "-C", source, "-c", "core.autocrlf=false", "-c", "core.longpaths=true"]
+            run(["git", "init", "-q", source])
+            run(git + ["fetch", "-q", "--depth=1", recipe["repository"], recipe["commit"]])
+            run(git + ["checkout", "-q", "--detach", "FETCH_HEAD"])
+    run(git + ["clean", "-fdx", "-q"])
     run(git + ["apply", "--whitespace=nowarn", patch])
     wrapper = os.path.join(source, "gradlew.bat" if os.name == "nt" else "gradlew")
     run([wrapper, "-p", source, "--no-daemon", "--console=plain", "-Dmaven.repo.local=" + inputs.maven,

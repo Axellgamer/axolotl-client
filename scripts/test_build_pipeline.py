@@ -1326,6 +1326,24 @@ class CommandLine(Workspace):
             build.step_compiler(inputs)
             run.assert_called()
 
+    def test_compiler_reuses_pinned_checkout(self):
+        patch_file = self.write("patches/compiler.patch", b"patch")
+        recipe = {"patch_sha256": build.sha(patch_file), "version": "test",
+                  "repository": "test", "commit": "abc"}
+        maven_marker = self.write("build/teavm/maven/org/teavm/teavm-core/test/teavm-core-test.jar", b"jar")
+        self.write("build/teavm/source/.git/config", b"gitdir")
+        inputs = SimpleNamespace(manifest={"compiler": recipe}, maven=str(self.build / "teavm" / "maven"),
+                                 force=True, need=lambda _: "java")
+        with patch.object(build, "BUILD", self.build), patch.object(build, "PATCHES", patch_file.parent), \
+                patch.object(subprocess, "check_output", return_value="abc\n"), \
+                patch.object(build, "run") as run:
+            build.step_compiler(inputs)
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertTrue(any("reset" in command for command in commands))
+        self.assertTrue(any("clean" in command for command in commands))
+        self.assertFalse(any(command[:2] == ["git", "init"] for command in commands))
+        self.assertFalse(any("fetch" in command for command in commands))
+
     def site_options(self):
         options = self.options("--fast", "--force")
         options.check_jar = Mock()
