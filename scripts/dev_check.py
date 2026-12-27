@@ -31,18 +31,18 @@ MOD_FIXTURES = """
 access_widener animals area_tools armor atomic_fields attachments campaign canopy
 check_table class_pack compare_terrain compat_120 compatibility compiled_calls compressed_stack
 computer crafting crops crosshair_compat cursor decay display engine_arrays engine_download engine_enum
-engine_init engine_time entrypoints exhibit face_storage factories feature_checks
+engine_init engine_time entrypoints exhibit face_storage factories fancymenu_compat feature_checks
 field_slots food frame_capture gallery game_data game_input generated_blocks gson_output habitat
 handling harvest hidden_class_and_executor initializer_readers inspect_actions inspector_pipe key_options
 key_trials ladder lambda_fast landscape litematica_schematic_render live_log loader_evidence market market_evidence
-menus migrations mixin_arguments mixin_capture mixin_md_and_unsafe mod_ui_compat movement open_dir openal_efx orbs pairs pasture
+menus migrations mixin_arguments mixin_capture mixin_md_and_unsafe mod_ui_compat movement open_dir openal_efx oneconfig_compat orbs pairs pasture
 pipeline_capture portable portal prewarm profile_cost recording recovery registry_check
 registry_sync renderer_compat_and_url routes runtime_events runtime_proof scenario screen_probe server_start
 settings_trial shader_pacing shaping shared_save signals slabs smithing spawn_control
-starter station_activity station_evidence station_heat station_hotbar station_service
+spin_yield_and_map_perf starter station_activity station_evidence station_heat station_hotbar station_service
 stations statue stonecutting storage storage_evidence superflat surface_frame
 template_evidence terminal throwable_trace translation_scan translator_data
-translator_text travel unsupported_mods uses vein virtual_paths workbench worker_boot worker_entry
+translator_text travel unsupported_mods uses vein virtual_paths workbench worker_boot worker_boot_diagnostics worker_entry
 worker_threads workshop world_evidence worldedit
 """.split()
 

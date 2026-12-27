@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.87",
+  "version": "26.3.3-beta.90",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-26",
   "feedUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/webcraft-version.json",
@@ -10,6 +10,32 @@
   "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
   "githubUrl": "https://github.com/Axellgamer/axolotl-client",
   "releases": [
+    {
+      "version": "26.3.3-beta.90",
+      "date": "2026-12-26",
+      "changes": [
+        "Fixed OneClient, OneConfig, PolyCompose, OverflowAnimations, and Freelook loading and UI rendering on 26.3.",
+        "Added pure-JS TrueType font parsing and Canvas2D glyph rasterization for LWJGL STBTruetype so PolyCompose text renders crisply.",
+        "Fixed optional macOS-only libjcocoa.dylib rejection in OneConfig and kept PolyCompose meshes on the standard GuiRenderer path."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.89",
+      "date": "2026-12-26",
+      "changes": [
+        "Fixed stale-cache issues after updates by versioning core JS/CSS/WASM/worker/shard URLs with ?v=<sha12>, verifying shard SHA-256 before writing to IndexedDB, and pruning old shader/mixin/engine derived caches on build change without touching saves, worlds, mods, options, or accounts.",
+        "Fixed FancyMenu 26.3 (with Konkrete and Melody) freezing on Loading Minecraft and dropping MixinTitleScreen and MixinSDLMouse, and stopped Konkrete/Melody/Loom JiJ libraries from unnecessarily starting the server mod engine."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.88",
+      "date": "2026-12-26",
+      "changes": [
+        "Fixed Xaero's Minimap and World Map missing terrain background by yielding to background mod threads during main-thread spin waits.",
+        "Sped up JVM mod execution with identity-keyed HashMap/HashSet fast paths, fixed-arity polymorphic call caches, streamlined synchronized monitor locking, cached auth hierarchy checks, and iterator boolean flags.",
+        "Added Safari/WebKit fallbacks for integrated server worker boot (onmessageerror handling, WebAssembly.Module clone fallback, document.baseURI, and storage error propagation) and clearer failure stage diagnostics on the Singleplayer Unavailable screen."
+      ]
+    },
     {
       "version": "26.3.3-beta.87",
       "date": "2026-12-26",
