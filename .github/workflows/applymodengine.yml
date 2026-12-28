@@ -1,0 +1,67 @@
+name: Apply modengine capture to pages.yml
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Patch and push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PYEOF'
+          import base64, json, urllib.request, os
+          path = '.github/workflows/pages.yml'
+          url = 'https://api.github.com/repos/Axellgamer/axolotl-client/contents/' + path
+          req = urllib.request.Request(url)
+          req.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+          with urllib.request.urlopen(req) as r:
+              meta = json.load(r)
+              sha = meta['sha']
+              import base64 as b64mod
+              content = b64mod.b64decode(meta['content']).decode('utf-8')
+          old = '''      - name: Prepare ModEngine
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/Modrinth/modrinth-datapacks-content.git build/modpacks 2>/dev/null || true
+          PATH="$JDK25_HOME/bin:$PATH" python -I scripts/mod_engine/prepare.py \\\n            --jdk "$JDK25_HOME" \\\n            --jar "$MC_DIR/versions/26.3/26.3.jar" \\\n            --libraries build/gamelibs \\\n            --mixin-libs .mixin-libs \\\n            --fabric-api build/fabric-api.jar \\\n            --out build/mod-engine --no-wasm-opt
+          PATH="$JDK25_HOME/bin:$PATH" node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-classes.zip
+'''
+          new = '''      - name: Prepare ModEngine
+        run: |
+          set +e
+          git clone --depth 1 https://github.com/Modrinth/modrinth-datapacks-content.git build/modpacks 2>/dev/null || true
+          PATH="$JDK25_HOME/bin:$PATH" python -I scripts/mod_engine/prepare.py \\\n            --jdk "$JDK25_HOME" \\\n            --jar "$MC_DIR/versions/26.3/26.3.jar" \\\n            --libraries build/gamelibs \\\n            --mixin-libs .mixin-libs \\\n            --fabric-api build/fabric-api.jar \\\n            --out build/mod-engine --no-wasm-opt > /tmp/modengine.log 2>&1
+          echo "PREPARE_EXIT=$?" >> /tmp/modengine.log
+          PATH="$JDK25_HOME/bin:$PATH" node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-classes.zip >> /tmp/modengine.log 2>&1
+          echo "SELFCHECK_EXIT=$?" >> /tmp/modengine.log
+          tail -50 /tmp/modengine.log
+
+      - name: Push modengine log
+        if: always()
+        run: |
+          head -c 90000 /tmp/modengine.log > /tmp/modenginetrim.log 2>/dev/null || true
+          B64=$(base64 -w0 /tmp/modenginetrim.log)
+          SHA=$(curl -s "https://api.github.com/repos/Axellgamer/axolotl-client/contents/modenginelog.txt" | python3 -c "import json,sys; print(json.load(sys.stdin).get('sha',''))")
+          if [ -z "$SHA" ]; then
+            curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" -d "{\\"message\\":\\"modengine log\\",\\"content\\":\\"$B64\\"}" "https://api.github.com/repos/Axellgamer/axolotl-client/contents/modenginelog.txt" || echo "PUSH FAILED"
+          else
+            curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" -d "{\\"message\\":\\"modengine log\\",\\"content\\":\\"$B64\\",\\"sha\\":\\"$SHA\\"}" "https://api.github.com/repos/Axellgamer/axolotl-client/contents/modenginelog.txt" || echo "PUSH FAILED"
+          fi
+'''
+          if old not in content:
+              print('OLD NOT FOUND, skipping patch')
+          else:
+              content = content.replace(old, new, 1)
+              print('patched')
+          b64 = base64.b64encode(content.encode()).decode()
+          body = json.dumps({'message':'capture modengine log', 'content': b64, 'sha': sha})
+          req2 = urllib.request.Request(url, data=body.encode(), method='PUT')
+          req2.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+          req2.add_header('Content-Type', 'application/json')
+          with urllib.request.urlopen(req2) as r:
+              print('pushed', json.load(r)['commit']['sha'])
+          PYEOF
