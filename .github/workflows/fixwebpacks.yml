@@ -1,0 +1,36 @@
+name: Fix WebPacks
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  f:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Modify and push WebPacks.java
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PYEOF'
+          import base64, json, urllib.request, os
+          path = 'target_teavm_263/src/main/java/net/minecraft/client/web/WebPacks.java'
+          url = 'https://api.github.com/repos/Axellgamer/axolotl-client/contents/' + path
+          req = urllib.request.Request(url)
+          req.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+          with urllib.request.urlopen(req) as r:
+              meta = json.load(r)
+              sha = meta['sha']
+              import base64 as b64mod
+              content = b64mod.b64decode(meta['content']).decode('utf-8')
+          old = '\t\tOptions.web263PacksChanged = WebPacks::selectionChanged;\n\t\tOptions.web263PrunePacks = WebPacks::pruneBrokenSelection;'
+          new = '\t\tOptions.web263PacksChanged = WebPacks::selectionChanged;'
+          assert old in content, 'target not found'
+          content = content.replace(old, new, 1)
+          print('modified')
+          b64 = base64.b64encode(content.encode()).decode()
+          body = json.dumps({'message':'remove web263PrunePacks assignment from WebPacks', 'content': b64, 'sha': sha})
+          req2 = urllib.request.Request(url, data=body.encode(), method='PUT')
+          req2.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+          req2.add_header('Content-Type', 'application/json')
+          with urllib.request.urlopen(req2) as r:
+              print('pushed', json.load(r)['commit']['sha'])
+          PYEOF
