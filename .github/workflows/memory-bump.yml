@@ -25,10 +25,10 @@ jobs:
 
           p = root / "target_teavm_263/wasm-gc/minecraft-web-jvm-bridge.js"
           s = p.read_text()
-          assert s.count("getTotalMemorySize(){return makeLong(ctx,1073741824);}") == 1
-          assert s.count("getTotalPhysicalMemorySize(){return makeLong(ctx,1073741824);}") == 1
-          assert s.count("getFreeMemorySize(){return makeLong(ctx,536870912);}") == 1
-          assert s.count("getFreePhysicalMemorySize(){return makeLong(ctx,536870912);}") == 1
+          assert s.count("getTotalMemorySize(){return makeLong(ctx,1073741824);}") == 1, "bridge total"
+          assert s.count("getTotalPhysicalMemorySize(){return makeLong(ctx,1073741824);}") == 1, "bridge phys"
+          assert s.count("getFreeMemorySize(){return makeLong(ctx,536870912);}") == 1, "bridge free"
+          assert s.count("getFreePhysicalMemorySize(){return makeLong(ctx,536870912);}") == 1, "bridge freephys"
           s = s.replace("getTotalMemorySize(){return makeLong(ctx,1073741824);}", "getTotalMemorySize(){return makeLong(ctx,2147483648);}")
           s = s.replace("getTotalPhysicalMemorySize(){return makeLong(ctx,1073741824);}", "getTotalPhysicalMemorySize(){return makeLong(ctx,2147483648);}")
           s = s.replace("getFreeMemorySize(){return makeLong(ctx,536870912);}", "getFreeMemorySize(){return makeLong(ctx,1073741824);}")
@@ -49,11 +49,11 @@ jobs:
 
           p = root / "webcraft-version.json"
           wv = json.loads(p.read_text())
-          assert wv["version"] == "26.3.3-beta.92"
-          wv["version"] = "26.3.3-beta.93"
+          assert wv["version"] == "26.3.3-beta.93", "unexpected version " + wv["version"]
+          wv["version"] = "26.3.3-beta.94"
           wv["releaseDate"] = "2026-12-28"
           wv["releases"].insert(0, {
-              "version": "26.3.3-beta.93",
+              "version": "26.3.3-beta.94",
               "date": "2026-12-28",
               "changes": ["Raised reported JVM memory capacity from 1 GB to 2 GB for memory-hungry mods."]
           })
@@ -66,5 +66,5 @@ jobs:
           git config user.name "Axellgamer"
           git config user.email "axellrodriguez310@gmail.com"
           git add -A
-          git commit -m "Raise reported JVM memory capacity from 1 GB to 2 GB (build-43)" || (echo "nothing to commit"; exit 0)
+          git commit -m "Raise reported JVM memory capacity from 1 GB to 2 GB (beta.94)" || (echo "nothing to commit"; exit 0)
           git push origin main
