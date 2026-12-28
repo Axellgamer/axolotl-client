@@ -95,8 +95,9 @@ public final class WebWorkerInbox {
 
 	public void offer(final String channel, final byte[] data) {
 		if (channel != null && data != null) {
+			boolean wasEmpty = this.count == 0;
 			enqueue(channel, data, 0, data.length, now());
-			if (this.wakeup != null) {
+			if (wasEmpty && this.wakeup != null) {
 				this.wakeup.run();
 			}
 		}
@@ -125,6 +126,7 @@ public final class WebWorkerInbox {
 		if (batchCount == 0) {
 			return;
 		}
+		boolean wasEmpty = this.count == 0;
 		ensureCapacity(this.count + batchCount);
 		long now = now();
 		at = 0;
@@ -142,7 +144,7 @@ public final class WebWorkerInbox {
 			this.tail = (idx + 1) & mask;
 		}
 		this.count += batchCount;
-		if (this.wakeup != null) {
+		if (wasEmpty && this.wakeup != null) {
 			this.wakeup.run();
 		}
 	}

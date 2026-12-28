@@ -4133,6 +4133,18 @@ window.__minecraftBootMain = async function (__ctx) {
 				return window.__minecraftPayloadDecodeAsync(s, enc, loader);
 			}
 			function startEngineWasmCompile(capturedWasmRef) {
+				if (engineMetaObj && engineMetaObj.wasmFormat === "wsc05-xz") {
+					return engineData("wasm").then(async function (packedWasm) {
+						var loader = await getLoaderModPromise();
+						if (!window.__minecraftXZDecode) { throw new Error("WSC05 engine decoder is unavailable"); }
+						var entries = await window.__minecraftXZDecode(packedWasm, loader);
+						var wasmBytes = entries && entries.wasm;
+						if (!wasmBytes || !isWasmMagic(wasmBytes)) { throw new Error("WSC05 engine Wasm decode failed"); }
+						engineWasmBytes = wasmBytes;
+						if (capturedWasmRef) { capturedWasmRef.promise = Promise.resolve(wasmBytes); }
+						return WebAssembly.compile(wasmBytes, { builtins: ["js-string"] });
+					});
+				}
 				return engineData("wasm").then(function (rawWasmGz) {
 					var gz = new Blob([rawWasmGz]);
 					var stream = gz.stream().pipeThrough(new DecompressionStream("gzip"));
@@ -6333,12 +6345,57 @@ def _strip_legacy_wsc01_decoder(source):
         flags=re.S,
     )
 
-def _collect_mod_engine(site):
+def _pack_mod_engine_wsc05(meta_text, payloads):
+    """Replace the gzip-linked mod engine Wasm with an opt-in WSC05 MCXC payload."""
+    if "wasm" not in payloads:
+        raise ValueError("mod engine payload has no Wasm component")
+    try:
+        raw = gzip.decompress(payloads["wasm"])
+    except (OSError, zlib.error) as exc:
+        raise ValueError("mod engine Wasm gzip payload is invalid") from exc
+    if not raw.startswith(b"\0asm"):
+        raise ValueError("mod engine Wasm is missing the Wasm magic")
+    flat = wsc05.pack_wsc05(raw)
+    if not flat:
+        raise ValueError("WSC05 could not pack the mod engine Wasm")
+    packed, raw_len, packed_len = xz_container(
+        {"wsc05": flat}, preset=9, extreme=True, dictionary_mib=64,
+    )
+    unpacked = unpack_container(packed)
+    if unpacked.get("wsc05") != flat or wsc05.unpack_wsc05(unpacked["wsc05"]) != raw:
+        raise ValueError("mod engine WSC05 MCXC roundtrip failed")
+    meta = json.loads(meta_text)
+    if not isinstance(meta, dict):
+        raise ValueError("mod engine metadata is not an object")
+    meta["wasmFormat"] = "wsc05-xz"
+    meta["wasmSha256"] = hashlib.sha256(raw).hexdigest()
+    meta["wasmRawSize"] = len(raw)
+    meta["wasmWsc05Size"] = len(flat)
+    meta["wasmPackedSize"] = len(packed)
+    # The decoded Wasm bytes are cached separately by the runtime. Include the
+    # transport format in the cache identity so an old gzip entry cannot win.
+    meta["cacheTag"] = hashlib.sha256(
+        (str(meta.get("cacheTag", "")) + "|wasmFormat:wsc05-xz").encode("utf-8")
+    ).hexdigest()[:12]
+    payloads = dict(payloads)
+    payloads["wasm"] = packed
+    print("[engine-wsc05] wasm %.2f MB -> WSC05 %.2f MB -> MCXC %.2f MB" % (
+        len(raw) / 1e6, len(flat) / 1e6, len(packed) / 1e6), flush=True)
+    return json.dumps(meta, separators=(",", ":")), payloads
+
+
+def _collect_mod_engine(site, experiments=()):
+    use_wsc05 = "engine-wsc05" in set(experiments or ())
+
+    def collect(root):
+        result = offline_engine.collect(root)
+        return _pack_mod_engine_wsc05(*result) if use_wsc05 and result else result
+
     root = Path(site)
     index = (root / "index.html").read_text(encoding="utf-8")
     parts = offline_engine._descriptor(index)
     if not parts:
-        return offline_engine.collect(root)
+        return collect(root)
     runtime = "wasm-gc/classes263.wasm-runtime.js"
     simd = "minecraft-web-simd-kernels.js"
     needs_view = False
@@ -6352,7 +6409,7 @@ def _collect_mod_engine(site):
         parts[key] = filename
         needs_view = True
     if not needs_view:
-        return offline_engine.collect(root)
+        return collect(root)
     with tempfile.TemporaryDirectory(prefix="offline-engine-") as tmp:
         view = Path(tmp)
         (view / "index.html").write_text("window.__minecraftEngineParts=" + json.dumps(parts), encoding="utf-8")
@@ -6364,10 +6421,10 @@ def _collect_mod_engine(site):
                     os.link(root / filename, dest)
                 except OSError:
                     shutil.copyfile(root / filename, dest)
-        return offline_engine.collect(view)
+        return collect(view)
 
 
-def page_parts(relays_file=None, auto_relays=True):
+def page_parts(relays_file=None, auto_relays=True, experiments=()):
     scripts = []
     # Install minecraft-web-auth-vault.js FIRST in <head> before any other script snapshots browser globals.
     vault_name = "minecraft-web-auth-vault.js"
@@ -6389,7 +6446,7 @@ def page_parts(relays_file=None, auto_relays=True):
             raise ValueError("%s missing from %s: stage the site first" % (required, SRC))
     return {
         "css": text(os.path.join(SRC, "minecraft-web.css")),
-        "mod_engine": _collect_mod_engine(SRC),
+        "mod_engine": _collect_mod_engine(SRC, experiments=experiments),
         "scripts": scripts,
         "logo": _logo_data_uri(os.path.join(SRC, "boot-logo.png")),
         "icon": data_uri(os.path.join(SRC, "favicon.png"), "image/png"),
@@ -6540,7 +6597,7 @@ def render(fmt, parts, archive, variant, html_encoding="uutf4", xml_encoding="xu
     ])
     active_enc = html_encoding if fmt == "html" else xml_encoding
     strip_legacy = (active_enc in ("b64", "uutf4", "xutf3")) and use_p_boot
-    use_wsc05 = (archive.get("wasm_format") == "wsc05") or (archive.get("meta", {}).get("wsc") == "v5")
+    use_wsc05 = (archive.get("wasm_format") == "wsc05") or (archive.get("meta", {}).get("wsc") == "v5") or ("engine-wsc05" in active_exps)
     use_wsc04 = (not use_wsc05) and ((archive.get("wasm_format") == "wsc04") or (archive.get("meta", {}).get("wsc") == "v4"))
     use_wsc03 = (not use_wsc05) and (not use_wsc04) and ((archive.get("wasm_format") == "wsc03") or (archive.get("meta", {}).get("wsc") == "v3"))
     if xml:
@@ -6835,7 +6892,7 @@ def _main():
     xml_encoding = args.xml_encoding if args.xml_encoding else ("b64" if args.profile == "fast" else "xutf3")
     if experiments:
         print("experiments enabled: %s" % ", ".join(experiments), flush=True)
-    parts = page_parts(relays_file=args.relays, auto_relays=(not args.no_relays))
+    parts = page_parts(relays_file=args.relays, auto_relays=(not args.no_relays), experiments=experiments)
 
     if args.reuse_archive_from:
         if parts.get("mod_engine"):

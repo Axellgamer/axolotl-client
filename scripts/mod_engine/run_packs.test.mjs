@@ -203,7 +203,7 @@ test("driver and archive snapshots are deterministic and local to a batch",t=>{
     assert.equal(freezeDriver(a,true),freezeDriver(b,true));
     writeFileSync(join(a,"screen_probe.mjs"),"// changed");
     assert.notEqual(freezeDriver(a,true),freezeDriver(b,true));
-    const paths=readdirSync(a,{recursive:true});
+    const paths=readdirSync(a,{recursive:true}).map(path=>String(path).replaceAll("\\","/"));
     for (const path of ["live_check.mjs","inspector_pipe.mjs","screen_probe.mjs","probe/migrations.mjs","probe/factories.mjs"])
         assert.ok(paths.includes(path));
     const file=join(a,"f");

@@ -2,6 +2,8 @@
 
 import os
 from pathlib import Path
+import struct
+import subprocess
 import sys
 import unittest
 from unittest.mock import patch
@@ -66,6 +68,20 @@ class PairWorkerParity(unittest.TestCase):
         funcs = [[b"A", b"B"] * 5, [b"C"]] * 16_000
         self.assertTrue(self.compare(funcs))
         self.assertEqual(self.compare([[], [b"cold"], []]), [])
+
+    def test_sparse_hot_ids_keep_pair_parity(self):
+        # The native worker must avoid a huge dense table for sparse IDs.
+        binary = wsc_native.executable("bpe")
+        ids = [0xF00000, 0xF00001] * 2_000
+        hot = [0xF00000, 0xF00001]
+        request = struct.pack("=I", len(ids))
+        request += struct.pack("=" + "I" * len(ids), *ids)
+        request += b"P" + struct.pack("=I" + "I" * len(hot), len(hot), *hot)
+        result = subprocess.run([binary], input=request, capture_output=True, check=True)
+        expected = struct.pack("=I", 2)
+        expected += struct.pack("=III", hot[0], hot[1], 2_000)
+        expected += struct.pack("=III", hot[1], hot[0], 1_999)
+        self.assertEqual(result.stdout, expected)
 
 
 if __name__ == "__main__":

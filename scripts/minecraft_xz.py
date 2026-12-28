@@ -58,6 +58,10 @@ EXPERIMENT_SPECS = {
         "summary": "Meta-experiment combining super-compressed-audio + compact-textures + english-only (stays UTF-8 HTTP-safe)",
         "expands": ("super-compressed-audio", "compact-textures", "english-only"),
     },
+    "engine-wsc05": {
+        "summary": "Pack the mod engine Wasm as WSC05 inside an MCXC XZ container (opt-in, requires the WSC05 loader)",
+        "expands": ("engine-wsc05",),
+    },
 }
 EXPERIMENT_ALIASES = {
     "en-only": "english-only",

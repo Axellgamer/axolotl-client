@@ -5,14 +5,18 @@ import {join,relative,sep} from "node:path";
 import {isDeepStrictEqual} from "node:util";
 
 export function evidencePath(path) {
-    if (typeof path !== "string" || !/^build\/(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(path))
+    // Node's Windows path helpers return backslashes, while evidence records
+    // deliberately use forward slashes for stable cross-platform packets.
+    // Normalize the separator before applying the relative build-root policy.
+    const normalized = typeof path === "string" ? path.replaceAll("\\", "/") : path;
+    if (typeof normalized !== "string" || !/^build\/(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(normalized))
         throw Error("Invalid evidence path " + path);
     let parent = ".";
-    for (const part of path.split("/")) {
+    for (const part of normalized.split("/")) {
         parent = join(parent,part);
         if (lstatSync(parent).isSymbolicLink()) throw Error("Symbolic link in " + path);
     }
-    return path;
+    return normalized;
 }
 
 export function hashFile(path,buffer=Buffer.allocUnsafe(512*1024)) {

@@ -178,6 +178,10 @@ public final class WorkerBootDiagnosticsCheck {
     def test_structure_timeout_and_list_watchdog(self):
         server = read(WEB / "WebWorkerServer.java")
         self.assertIn("OPEN_STRUCTURES_TIMEOUT_MS = 15000", server)
+
+    def test_existing_worlds_reenable_conventional_tags_pack(self):
+        server = read(WEB / "WebWorkerServer.java")
+        self.assertIn('packId.equals("file/" + net.minecraft.client.web.mods.WebModConventionalTags.PACK_FILE_NAME)', server)
         self.assertIn("scheduleStructureTimeout(", between(server, "case WebLifecycleMsg.OPEN:", "case WebLifecycleMsg.STOP:"))
         wait = between(server, "void finishStructureWait", "void handleOpenSpec")
         self.assertLess(wait.index("generation != openGeneration"), wait.index("awaitingOpenStructures = null"))

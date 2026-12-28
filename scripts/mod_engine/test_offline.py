@@ -158,6 +158,40 @@ class EnginePayload(unittest.TestCase):
         with self.assertRaises(gzip.BadGzipFile):
             offline.collect(self.site)
 
+    def test_opt_in_wsc05_engine_transport_metadata(self):
+        import make_offline as bundle
+
+        raw = b"\0asm\x01\0\0\0fixture-wasm"
+        meta = json.dumps({"sizes": {}, "fabric": False, "cacheTag": "base"})
+        payloads = {"wasm": gzip.compress(raw, mtime=0), "table": b"table"}
+        with patch.object(bundle.wsc05, "pack_wsc05", return_value=b"WSC05-FIXTURE"), \
+                patch.object(bundle.wsc05, "unpack_wsc05", return_value=raw), \
+                patch.object(bundle, "xz_container", return_value=(b"MCXC-FIXTURE", 42, 13)), \
+                patch.object(bundle, "unpack_container", return_value={"wsc05": b"WSC05-FIXTURE"}):
+            updated, packed = bundle._pack_mod_engine_wsc05(meta, payloads)
+        info = json.loads(updated)
+        self.assertEqual(info["wasmFormat"], "wsc05-xz")
+        self.assertEqual(info["wasmSha256"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(info["wasmRawSize"], len(raw))
+        self.assertEqual(info["wasmWsc05Size"], len(b"WSC05-FIXTURE"))
+        self.assertEqual(info["wasmPackedSize"], len(b"MCXC-FIXTURE"))
+        self.assertNotEqual(info["cacheTag"], "base")
+        self.assertEqual(packed["wasm"], b"MCXC-FIXTURE")
+
+    def test_wsc05_engine_runtime_branch_is_loader_backed(self):
+        import make_offline as bundle
+        self.assertIn('engineMetaObj.wasmFormat === "wsc05-xz"', bundle.BOOT_MAIN)
+        self.assertIn('window.__minecraftXZDecode(packedWasm, loader)', bundle.BOOT_MAIN)
+        self.assertIn('WSC05 engine decoder is unavailable', bundle.BOOT_MAIN)
+
+    def test_default_engine_transport_stays_gzip(self):
+        import make_offline as bundle
+        self.write_page(json.dumps(self.parts))
+        meta, payloads = bundle._collect_mod_engine(self.site)
+        info = json.loads(meta)
+        self.assertNotIn("wasmFormat", info)
+        self.assertEqual(gzip.decompress(payloads["wasm"]), self.files["wasm"][1])
+
 
 if __name__ == "__main__":
     unittest.main()

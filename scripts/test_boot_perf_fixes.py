@@ -211,6 +211,7 @@ class ClientTiming(unittest.TestCase):
                             WebChunkBuildQueue.setLowEnd(false);
                             assert WebChunkBuildQueue.frameBudgetNanos(60,0) == 12000000L;
                             assert WebChunkBuildQueue.LOADING_BUDGET_MS == 50;
+                            WebFrameProbe.spikeLogMs = Integer.MAX_VALUE;
                             for (int i = 0; i < 5000; ++i) {
                                 long t = i * 1100000000L;
                                 WebFrameProbe.record(new long[]{t,t,t,t+1000000000L,t+1000002000L,t+1000003000L},

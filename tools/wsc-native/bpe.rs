@@ -1,6 +1,7 @@
 // Keep the sampled opcode stream here across WSC04/05 BPE rounds. Python still
 // chooses every rule and emits the archive. All words use host byte order.
 use std::cmp::Reverse;
+use std::collections::HashMap;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 
 fn word(input: &mut impl Read) -> io::Result<u32> {
@@ -9,23 +10,15 @@ fn word(input: &mut impl Read) -> io::Result<u32> {
     Ok(u32::from_ne_bytes(bytes))
 }
 
-fn top_pairs(ids: &[u32], hot: &[u32], output: &mut impl Write) -> io::Result<()> {
-    // Map hot IDs to a small dense alphabet. Zero breaks adjacency for
-    // cold opcodes and for the u32::MAX sentinel between functions.
-    let max = hot.iter().copied().max().unwrap_or(0);
-    if max >= 1 << 24 {
-        return Err(io::ErrorKind::InvalidData.into());
-    }
-    let mut labels = vec![0; max as usize + 1];
-    for (i, &id) in hot.iter().enumerate() {
-        labels[id as usize] = i + 1;
-    }
-    let width = hot.len() + 1;
+fn count_pairs<F>(ids: &[u32], width: usize, mut label: F) -> (Vec<u32>, Vec<usize>)
+where
+    F: FnMut(u32) -> usize,
+{
     let mut counts = vec![0u32; width * width];
     let mut seen = Vec::new();
     let mut prev = 0;
     for &id in ids {
-        let next = labels.get(id as usize).copied().unwrap_or(0);
+        let next = label(id);
         if prev != 0 && next != 0 {
             let key = prev * width + next;
             if counts[key] == 0 {
@@ -35,6 +28,42 @@ fn top_pairs(ids: &[u32], hot: &[u32], output: &mut impl Write) -> io::Result<()
         }
         prev = next;
     }
+    (counts, seen)
+}
+
+fn top_pairs(ids: &[u32], hot: &[u32], output: &mut impl Write) -> io::Result<()> {
+    // Map hot IDs to a small dense alphabet. Zero breaks adjacency for
+    // cold opcodes and for the u32::MAX sentinel between functions.
+    let max = hot.iter().copied().max().unwrap_or(0);
+    if max >= 1 << 24 {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    // Token IDs are usually compact, so a dense table is fastest. A sparse
+    // sample can otherwise allocate 64 MiB for every pair round even when it
+    // contains only a few hot IDs.
+    const DENSE_LIMIT: usize = 1 << 20;
+    enum Labels {
+        Dense(Vec<usize>),
+        Sparse(HashMap<u32, usize>),
+    }
+    let labels = if (max as usize) < DENSE_LIMIT {
+        let mut dense = vec![0; max as usize + 1];
+        for (i, &id) in hot.iter().enumerate() {
+            dense[id as usize] = i + 1;
+        }
+        Labels::Dense(dense)
+    } else {
+        let mut sparse = HashMap::with_capacity(hot.len());
+        for (i, &id) in hot.iter().enumerate() {
+            sparse.insert(id, i + 1);
+        }
+        Labels::Sparse(sparse)
+    };
+    let width = hot.len() + 1;
+    let (counts, mut seen) = match labels {
+        Labels::Dense(labels) => count_pairs(ids, width, |id| labels.get(id as usize).copied().unwrap_or(0)),
+        Labels::Sparse(labels) => count_pairs(ids, width, |id| labels.get(&id).copied().unwrap_or(0)),
+    };
     // Counter.most_common(64) breaks ties by first occurrence, including
     // ties across the cutoff. Stable sort retains that order.
     seen.sort_by_key(|&key| Reverse(counts[key]));

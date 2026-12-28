@@ -58,16 +58,7 @@ The Worker accepts `POST /layouts` with a layout JSON object (64 KB limit) and `
 
 ## Touch controls
 
-Phones and tablets get Bedrock-style on-screen controls. The left side has a four-arrow d-pad with a sneak button in the middle. The right side has the Bedrock action cluster: sprint, inventory, chat, attack, use and jump. The top edge has pause, chat and keyboard buttons, and the gear button opens the controls editor. Desktop input is unchanged, and the controls only appear on touch devices or with `?touch=1`.
-
-Open **Settings** in the launcher to pick the button size, or press **Open controls editor in game**. In the editor you can:
-
-- drag any button to move it, and drag its yellow corner to resize it;
-- add buttons, pick what each one does (move, jump, sneak, attack, use, any keyboard key, chat command, open chat, inventory or menu);
-- bind a key by pressing it, hide a button, or delete it;
-- reset the layout.
-
-The layout is saved in this browser, so each device keeps its own buttons. A long press on any in-game button also opens the editor.
+Phones and tablets use the WebCraft touch controls. The movement pad on the left is a four-arrow D-pad or a joystick; tap the gear button to switch between them in the Touch Controls panel. The panel also sets button size, button opacity, canvas tap (tap to use, hold to break) and the extra keys (Pick, Drop, Swap). The right side has the action buttons: attack, use, jump, sneak and sprint. Desktop input is unchanged, and the controls only appear on touch devices or with `?touch=1`.
 
 ## Mod report store
 
