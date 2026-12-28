@@ -1,0 +1,29 @@
+name: Restore pages.yml
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore and bump
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin fcf183a45a6eb5bc889eff250e486218f3c50217 || true
+          git show fcf183a45a6eb5bc889eff250e486218f3c50217:.github/workflows/pages.yml > .github/workflows/pages.yml
+          sed -i 's/build-43/build-44/g; s/beta\.93/beta.94/g' .github/workflows/pages.yml
+          grep -o "build-4[0-9]" .github/workflows/pages.yml | sort -u
+          grep -o "beta\.9[0-9]" .github/workflows/pages.yml | sort -u
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "Axellgamer"
+          git config user.email "axellhuitron82@gmail.com"
+          git add .github/workflows/pages.yml
+          git commit -m "Restore pages.yml and bump to build-44/beta.94" || (echo "nothing to commit"; exit 0)
+          git push origin main
