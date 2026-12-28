@@ -1,0 +1,56 @@
+name: Restore pages.yml v6
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PYEOF'
+          import base64, json, urllib.request, os
+          url = 'https://raw.githubusercontent.com/Axellgamer/axolotl-client/60aff7b9a886201dfa2928093031e40bae38f5c0/.github/workflows/pages.yml'
+          content = urllib.request.urlopen(url).read().decode()
+          api = 'https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml'
+          req = urllib.request.Request(api)
+          req.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+          with urllib.request.urlopen(req) as r:
+              meta = json.load(r)
+              sha = meta['sha']
+          b64 = base64.b64encode(content.encode()).decode()
+          body = json.dumps({'message':'restore pages.yml', 'content': b64, 'sha': sha})
+          req2 = urllib.request.Request(api, data=body.encode(), method='PUT')
+          req2.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+          req2.add_header('Content-Type', 'application/json')
+          try:
+              with urllib.request.urlopen(req2) as r:
+                  resp = json.load(r)
+                  print('SUCCESS:', resp['commit']['sha'])
+                  # Push success marker
+                  marker = 'RESTORED ' + resp['commit']['sha']
+          except urllib.error.HTTPError as e:
+              print('HTTP ERROR:', e.code, e.read().decode()[:500])
+              marker = 'FAILED ' + str(e.code)
+          # Write marker to a status file
+          status_body = json.dumps({'message':'status', 'content': base64.b64encode(marker.encode()).decode()})
+          # Try to get sha of status file
+          try:
+              sr = urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/restorestatus.txt')
+              sr.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+              with urllib.request.urlopen(sr) as r:
+                  ssha = json.load(r)['sha']
+              status_body = json.dumps({'message':'status', 'content': base64.b64encode(marker.encode()).decode(), 'sha': ssha})
+          except Exception:
+              pass
+          sr2 = urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/restorestatus.txt', data=status_body.encode(), method='PUT')
+          sr2.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+          sr2.add_header('Content-Type', 'application/json')
+          try:
+              urllib.request.urlopen(sr2)
+              print('status pushed')
+          except Exception as e:
+              print('status push failed:', e)
+          PYEOF
