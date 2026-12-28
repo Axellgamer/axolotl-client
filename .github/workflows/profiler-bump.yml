@@ -1,0 +1,95 @@
+name: Add profiler beta option
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Apply profiler changes
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          # 1. defaultSettings in part1
+          p = Path("target_teavm_263/wasm-gc/launcher/part1.js.part")
+          s = p.read_text()
+          old = 'function defaultSettings() { return { scale: "", renderScale: "", forceWebgl: false, noShaderWarm: false, nomods: false, touch: false }; }'
+          new = 'function defaultSettings() { return { scale: "", renderScale: "", forceWebgl: false, noShaderWarm: false, nomods: false, touch: false, profiler: false }; }'
+          assert old in s
+          p.write_text(s.replace(old, new))
+
+          # 2. playerUrl in part2
+          p = Path("target_teavm_263/wasm-gc/launcher/part2.js.part")
+          s = p.read_text()
+          old = '\t\t if (settings.touch) { q.push("touch=1"); }'
+          new = '\t\t if (settings.touch) { q.push("touch=1"); }\n\t\t if (settings.profiler) { q.push("profiler=1"); }'
+          assert old in s
+          p.write_text(s.replace(old, new))
+
+          # 3. renderSettings in part4
+          p = Path("target_teavm_263/wasm-gc/launcher/part4.js.part")
+          s = p.read_text()
+          old = '\t\t var cTouch = checkField("ax-set-touch", "Touch controls", "Show on-screen controls on touch devices.", cur.touch);'
+          new = old + '\n\t\t var cProfiler = checkField("ax-set-profiler", "Profiler (beta)", "Log everything the game does to the browser console for testing.", cur.profiler);'
+          assert old in s
+          s = s.replace(old, new)
+          old = '\t\t\t cNoMods.el,\n\t\t\t cTouch.el\n\t\t ));'
+          new = '\t\t\t cNoMods.el,\n\t\t\t cTouch.el,\n\t\t\t cProfiler.el\n\t\t ));'
+          assert old in s
+          s = s.replace(old, new)
+          old = '\t\t\t\t noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked, touch: cTouch.input.checked\n\t\t\t });\n\t\t\t toast("Settings saved. They apply the next time the game launches.");'
+          new = '\t\t\t\t noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked, touch: cTouch.input.checked, profiler: cProfiler.input.checked\n\t\t\t });\n\t\t\t toast("Settings saved. They apply the next time the game launches.");'
+          assert old in s
+          s = s.replace(old, new)
+          old = '\t\t\t\t noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked, touch: cTouch.input.checked\n\t\t\t });\n\t\t\t launchGame({});'
+          new = '\t\t\t\t noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked, touch: cTouch.input.checked, profiler: cProfiler.input.checked\n\t\t\t });\n\t\t\t launchGame({});'
+          assert old in s
+          s = s.replace(old, new)
+          p.write_text(s)
+
+          # 4. index.html hook
+          p = Path("target_teavm_263/wasm-gc/index.html")
+          s = p.read_text()
+          old = '\t\t\t window.__minecraftEarlyWebGpuWanted = earlyGpuWanted;'
+          new = old + '\n\t\t\t window.__axolotlProfiler = /[?&]profiler=1(?:[&]|$)/.test(location.search || "");\n\t\t\t if (window.__axolotlProfiler) { try { console.info("[axolotl-profiler] enabled"); } catch (e) {} }'
+          assert old in s
+          s = s.replace(old, new)
+          old = '\t\t\t\t\t\t\t\t engineMods = await window.EaglerJvmTranslator.engineBegin({\n\t\t\t\t\t\t\t\t\t parts: window.__minecraftEngineParts,\n\t\t\t\t\t\t\t\t\t off: engineNoMods,\n\t\t\t\t\t\t\t\t\t onStage: function (msg) { if (!engineNoMods && msg) stage(msg, null); }\n\t\t\t\t\t\t\t\t });'
+          new = old + '\n\t\t\t\t\t\t\t\t if (window.__axolotlProfiler) { try { console.info("[axolotl-profiler] engine mods ready", engineMods && engineMods.length); } catch (e) {} }'
+          assert old in s
+          s = s.replace(old, new)
+          p.write_text(s)
+
+          # 5. webcraft-version.json bump
+          import json
+          p = Path("webcraft-version.json")
+          wv = json.loads(p.read_text())
+          assert wv["version"] == "26.3.3-beta.94", wv["version"]
+          wv["version"] = "26.3.3-beta.95"
+          wv["releaseDate"] = "2026-12-28"
+          wv["releases"].insert(0, {
+              "version": "26.3.3-beta.95",
+              "date": "2026-12-28",
+              "changes": ["Added a beta Profiler toggle in launcher settings that logs game activity to the console."]
+          })
+          p.write_text(json.dumps(wv, indent=2) + "\n")
+          print("done")
+          PY
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "Axellgamer"
+          git config user.email "axellhuitron82@gmail.com"
+          git add -A
+          git commit -m "Add beta Profiler toggle in launcher settings (beta.95)" || (echo "nothing to commit"; exit 0)
+          git push origin main
