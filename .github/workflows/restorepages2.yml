@@ -1,0 +1,22 @@
+name: Restore pages.yml v2
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout good commit
+        uses: actions/checkout@v4
+        with:
+          ref: 60aff7b9a886201dfa2928093031e40bae38f5c0
+      - name: Copy pages.yml to main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp .github/workflows/pages.yml /tmp/pages_good.yml
+          git checkout main 2>/dev/null || git checkout -b main origin/main 2>/dev/null || true
+          git checkout 60aff7b9a886201dfa2928093031e40bae38f5c0 -- .github/workflows/pages.yml
+          git add .github/workflows/pages.yml
+          git -c user.email=x -c user.name=x commit -m "restore pages.yml" || true
+          git push origin main || echo "PUSH FAILED"
