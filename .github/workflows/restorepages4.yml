@@ -1,0 +1,27 @@
+name: Restore pages.yml v4
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout good commit
+        uses: actions/checkout@v4
+        with:
+          ref: 60aff7b9a886201dfa2928093031e40bae38f5c0
+          path: good
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          path: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Restore and push
+        run: |
+          cp good/.github/workflows/pages.yml main/.github/workflows/pages.yml
+          cd main
+          git config user.email "x@x.com"
+          git config user.name "x"
+          git add .github/workflows/pages.yml
+          git commit -m "restore pages.yml" || echo "nothing to commit"
+          git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/Axellgamer/axolotl-client.git main || echo "PUSH FAILED"
