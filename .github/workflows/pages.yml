@@ -1,1 +1,334 @@
-PLACEHOLDER
+name: Build and deploy Axolotl Client
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+env:
+  JDK17_HOME: ${{ github.workspace }}/.jdks/17
+  JDK25_HOME: ${{ github.workspace }}/.jdks/25
+  MC_DIR: ${{ github.workspace }}/.minecraft
+  PYTHONUNBUFFERED: "1"
+  CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
+  LAYOUT_STORE_URL: ${{ vars.LAYOUT_STORE_URL }}
+  MOD_REPORTS_URL: ${{ vars.MOD_REPORTS_URL }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          architecture: x64
+
+      - name: Install JDK 25 next to JDK 17
+        run: |
+          set -euo pipefail
+          mkdir -p "$JDK17_HOME" "$JDK25_HOME"
+          cp -a "$JAVA_HOME/." "$JDK17_HOME/"
+          url="https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse"
+          curl -fsSL "$url" -o /tmp/jdk25.tgz
+          tar xzf /tmp/jdk25.tgz -C "$JDK25_HOME" --strip-components=1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Python packages
+        run: python -m pip install --upgrade pip && python -m pip install -r scripts/requirements-ci.txt brotli
+
+      - name: Deploy layout store Worker
+        id: store
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "::notice title=Layout store deploy skipped::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to deploy the layout store Worker."
+            exit 0
+          fi
+          npx --yes wrangler@4 kv namespace list > /tmp/kv-list.json
+          if python3 - <<'PY' > /tmp/ns_id.txt
+          import json, re
+          raw = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', open('/tmp/kv-list.json').read())
+          data = []
+          start = raw.find('[')
+          if start >= 0:
+              try:
+                  data = json.loads(raw[start:])
+              except Exception:
+                  data = []
+          if not data:
+              for m in re.finditer(r'\{[^{}]*\}', raw):
+                  try:
+                      obj = json.loads(m.group(0))
+                      if isinstance(obj, dict):
+                          data.append(obj)
+                  except Exception:
+                      pass
+          print(next((str(x.get('id', '')) for x in data if isinstance(x, dict) and x.get('title') == 'axolotl-layout-store'), ''))
+          PY
+          then
+            true
+          fi
+          NS_ID=$(cat /tmp/ns_id.txt)
+          if [ -n "$NS_ID" ]; then
+            echo "Using existing layout store KV namespace."
+          else
+            npx --yes wrangler@4 kv namespace create axolotl-layout-store > /tmp/kv-create.txt 2>&1 || true
+            cat /tmp/kv-create.txt
+            python3 - <<'PY' > /tmp/ns_id.txt
+          import re
+          raw = open('/tmp/kv-create.txt').read()
+          m = re.search(r'id\s*=\s*"([0-9a-f]{32})"', raw)
+          if not m:
+              m = re.search(r'([0-9a-f]{32})', raw)
+          print(m.group(1) if m else '')
+          PY
+            NS_ID=$(cat /tmp/ns_id.txt)
+          fi
+          if [ -z "$NS_ID" ]; then
+            echo "Could not find or create the layout store KV namespace."
+            exit 1
+          fi
+          printf 'name = "axolotl-layout-store"\nmain = "worker/layout-store.js"\ncompatibility_date = "2026-01-01"\n\n[[kv_namespaces]]\nbinding = "LAYOUTS"\nid = "%s"\n' "$NS_ID" > .layout-store.wrangler.toml
+          if ! npx --yes wrangler@4 deploy --config .layout-store.wrangler.toml > /tmp/store-deploy.txt 2>&1; then
+            cat /tmp/store-deploy.txt
+            rm -f .layout-store.wrangler.toml
+            exit 1
+          fi
+          rm -f .layout-store.wrangler.toml
+          cat /tmp/store-deploy.txt
+          URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/store-deploy.txt | head -1 || true)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          npx --yes wrangler@4 kv namespace list > /tmp/kv-list2.json
+          if python3 - <<'PY' > /tmp/ns2_id.txt
+          import json, re
+          raw = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', open('/tmp/kv-list2.json').read())
+          data = []
+          start = raw.find('[')
+          if start >= 0:
+              try:
+                  data = json.loads(raw[start:])
+              except Exception:
+                  data = []
+          if not data:
+              for m in re.finditer(r'\{[^{}]*\}', raw):
+                  try:
+                      obj = json.loads(m.group(0))
+                      if isinstance(obj, dict):
+                          data.append(obj)
+                  except Exception:
+                      pass
+          print(next((str(x.get('id', '')) for x in data if isinstance(x, dict) and x.get('title') == 'axolotl-mod-reports'), ''))
+          PY
+          then
+            true
+          fi
+          NS2_ID=$(cat /tmp/ns2_id.txt)
+          if [ -z "$NS2_ID" ]; then
+            npx --yes wrangler@4 kv namespace create axolotl-mod-reports > /tmp/kv2-create.txt 2>&1 || true
+            cat /tmp/kv2-create.txt
+            python3 - <<'PY' > /tmp/ns2_id.txt
+          import re
+          raw = open('/tmp/kv2-create.txt').read()
+          m = re.search(r'id\s*=\s*"([0-9a-f]{32})"', raw)
+          if not m:
+              m = re.search(r'([0-9a-f]{32})', raw)
+          print(m.group(1) if m else '')
+          PY
+            NS2_ID=$(cat /tmp/ns2_id.txt)
+          fi
+          if [ -z "$NS2_ID" ]; then
+            echo "Could not find or create the mod reports KV namespace."
+            exit 1
+          fi
+          printf 'name = "mod-reports"\nmain = "worker/mod-reports.js"\ncompatibility_date = "2026-01-01"\n\n[[kv_namespaces]]\nbinding = "REPORTS"\nid = "%s"\n' "$NS2_ID" > .mod-reports.wrangler.toml
+          if ! npx --yes wrangler@4 deploy --config .mod-reports.wrangler.toml > /tmp/reports-deploy.txt 2>&1; then
+            cat /tmp/reports-deploy.txt
+            rm -f .mod-reports.wrangler.toml
+            exit 1
+          fi
+          rm -f .mod-reports.wrangler.toml
+          cat /tmp/reports-deploy.txt
+          REPORTS_URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/reports-deploy.txt | head -1 || true)
+          echo "modreports_url=$REPORTS_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Minecraft files and build outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            .minecraft
+            build/teavm
+            build/engine-cache
+            build/stage-cache
+          key: axolotl-${{ hashFiles('port_version.json', 'patches/manifest.json') }}
+          restore-keys: axolotl-
+
+      - name: Fetch Minecraft 26.3 files
+        run: |
+          python scripts/fetch_minecraft.py --minecraft-dir "$MC_DIR" \
+            --mixin-libs .mixin-libs --fabric-api build/fabric-api.jar
+          mkdir -p build/gamelibs
+          find "$MC_DIR/libraries" -name '*.jar' -exec ln -sf {} build/gamelibs/ \;
+
+      - name: Decompile and patch the game sources
+        run: python build.py sources --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 2
+
+      - name: Apply the Axolotl title screen layout
+        run: python tools/brand/patch_title_screen.py
+
+      - name: Add the AXOLOCHI-SMP server
+        run: python tools/brand/patch_axolotl_game.py
+
+      - name: Compile the patched game jar
+        run: python build.py jar --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
+      - name: Build the patched TeaVM compiler
+        run: python build.py compiler --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
+      - name: Link the plain client
+        run: python build.py link --fast --no-wasm-opt --link-memory-mb 8192 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
+      - name: Link the Java mod engine
+        env:
+          JAVA_HOME: ${{ env.JDK17_HOME }}
+          JAVA_TOOL_OPTIONS: -Xss32m
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs=-Xmx2G \
+            "-Dmaven.repo.local=$PWD/build/teavm/maven" \
+            "-Porg.gradle.java.installations.paths=$JDK17_HOME,$JDK25_HOME" \
+            "-Pgame263.reconstructedJar=$PWD/build/client-26.3-patched.jar" \
+            "-Pweb263.modEngine=true" "-Pweb263.linkMemoryMb=6144" \
+            :target_teavm_263:generateWasmGC
+
+      - name: Prepare the mod engine class packs
+        run: |
+          set -euo pipefail
+          PATH="$JDK25_HOME/bin:$PATH" python -I scripts/mod_engine/prepare.py \
+            --jdk "$JDK25_HOME" \
+            --jar "$MC_DIR/versions/26.3/26.3.jar" \
+            --libraries build/gamelibs \
+            --mixin-libs .mixin-libs \
+            --fabric-api build/fabric-api.jar \
+            --out build/mod-engine --no-wasm-opt
+          PATH="$JDK25_HOME/bin:$PATH" node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-classes.zip
+
+      - name: Build the brand images
+        run: python scripts/apply_brand.py
+
+      - name: Stage the playable site with the mod engine
+        env:
+          PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
+        run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --relays relays.txt
+
+      - name: Add the touch settings to the launcher
+        run: python tools/brand/patch_launcher_touch.py
+
+      - name: Apply the launcher design and pack manager
+        run: python tools/brand/patch_launcher.py
+
+      - name: Apply the page branding
+        env:
+          LAYOUT_STORE_URL: ${{ vars.LAYOUT_STORE_URL || steps.store.outputs.url }}
+          MOD_REPORTS_URL: ${{ vars.MOD_REPORTS_URL || steps.store.outputs.modreports_url }}
+          CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
+        run: python scripts/apply_stage_brand.py --web site
+
+      - name: Add the launcher art styles
+        run: python scripts/apply_art_css.py --web site
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Pack the single-file download
+        id: pack
+        continue-on-error: true
+        run: |
+          python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html
+          ls -lh dist/
+
+      - name: Publish the single-file download
+        if: steps.pack.outcome == 'success'
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-44
+          name: Axolotl Client build-44
+          body: Single-file Axolotl Client HTML (build-44) on WebCraft 26.3.3-beta.94, with reported JVM memory capacity raised to 2 GB, Bedrock-style touch controls (d-pad, right action buttons, saved editable layout), the mod report Worker fixes, the FancyMenu-style Customize editor, the layout store preview and downloads (including the built-in og classic layout), CurseForge support when the proxy is configured, the live Fabric mod engine and the full file manager.
+          files: dist/axolotl-client.html
+
+  curseforge-proxy:
+    runs-on: ubuntu-latest
+    continue-on-error: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check whether Cloudflare deploy is configured
+        id: cf
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CURSEFORGE_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Cloudflare secrets found; deploying CurseForge proxy Worker."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=CurseForge proxy deploy skipped::Add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CURSEFORGE_API_KEY repository secrets to deploy the Worker. Build stays green."
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.cf.outputs.enabled == 'true'
+        with:
+          node-version: "24"
+
+      - name: Deploy CurseForge proxy Worker
+        if: steps.cf.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy worker/curseforge-proxy.js \
+            --name axolotl-curseforge-proxy \
+            --compatibility-date 2026-01-01 \
+            --var "CURSEFORGE_API_KEY:$CURSEFORGE_API_KEY"
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
