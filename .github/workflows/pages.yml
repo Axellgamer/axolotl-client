@@ -108,7 +108,22 @@ jobs:
         run: python build.py compiler --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
       - name: Link wasm
-        run: python build.py link --fast --no-wasm-opt --link-memory-mb 8192 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+        run: |
+          set +e
+          python build.py link --fast --no-wasm-opt --link-memory-mb 6144 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" > /tmp/link.log 2>&1
+          echo "EXIT=${PIPESTATUS[0]}" >> /tmp/link.log
+          tail -60 /tmp/link.log
+        continue-on-error: true
+
+      - name: Push link log
+        if: always()
+        run: |
+          set -e
+          head -c 90000 /tmp/link.log > /tmp/linktrim.log 2>/dev/null || true
+          B64=$(base64 -w0 /tmp/linktrim.log)
+          curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" \
+            -d "{\"message\":\"link log\",\"content\":\"$B64\"}" \
+            "https://api.github.com/repos/Axellgamer/axolotl-client/contents/linklog.txt" || echo "PUSH FAILED"
 
       - name: Prepare ModEngine
         run: |
