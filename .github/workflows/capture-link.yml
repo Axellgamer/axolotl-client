@@ -1,0 +1,35 @@
+name: Fix link step
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Modify link step to capture output
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('.github/workflows/pages.yml')
+          s = p.read_text()
+          old = '        run: python build.py link --fast --no-wasm-opt --link-memory-mb 8192 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"'
+          new = '        run: |
+          set +e
+          python build.py link --fast --no-wasm-opt --link-memory-mb 6144 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" > /tmp/link.log 2>&1
+          echo "EXIT=${PIPESTATUS[0]}" >> /tmp/link.log
+          tail -80 /tmp/link.log
+        continue-on-error: true'
+          assert old in s, 'link step not found'
+          s = s.replace(old, new)
+          p.write_text(s)
+          print('modified')
+          PY
+          git config user.email "axellhuitron82@gmail.com"
+          git config user.name "agaluma"
+          git add .github/workflows/pages.yml
+          git commit -m "Capture link step output (6144MB)" || echo "nothing to commit"
+          git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/Axellgamer/axolotl-client.git main 2>&1 || echo "PUSH FAILED"
