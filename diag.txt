@@ -1,0 +1,4 @@
+exists: True
+LINE: '        run: python build.py link --fast --no-wasm-opt --link-memory-mb 8192 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"'
+contains 8192: True
+len: 7807
