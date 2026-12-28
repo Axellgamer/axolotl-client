@@ -91,6 +91,25 @@ jobs:
           fi
           cat /tmp/deploy.log
 
+      - name: Fetch Minecraft
+        run: |
+          set -euo pipefail
+          python scripts/fetch_minecraft.py --minecraft-dir "$MC_DIR" \
+            --mixin-libs .mixin-libs --fabric-api build/fabric-api.jar
+          find "$MC_DIR/libraries" -name '*.jar' -exec ln -sf {} build/gamelibs/ \;
+
+      - name: Build sources
+        run: python build.py sources --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 2
+
+      - name: Build jar
+        run: python build.py jar --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
+      - name: Build compiler
+        run: python build.py compiler --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
+      - name: Link wasm
+        run: python build.py link --fast --no-wasm-opt --link-memory-mb 8192 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
+
       - name: Prepare ModEngine
         run: |
           set -euo pipefail
