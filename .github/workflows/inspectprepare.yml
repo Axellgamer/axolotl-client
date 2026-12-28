@@ -1,0 +1,12 @@
+name: Capture ModEngine log
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Show prepare.py head
+        run: sed -n '1,80p' scripts/mod_engine/prepare.py
