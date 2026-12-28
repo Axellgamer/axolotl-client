@@ -17,12 +17,14 @@ jobs:
           p = Path('.github/workflows/pages.yml')
           s = p.read_text()
           old = '        run: python build.py link --fast --no-wasm-opt --link-memory-mb 8192 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"'
-          new = '        run: |
-          set +e
-          python build.py link --fast --no-wasm-opt --link-memory-mb 6144 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" > /tmp/link.log 2>&1
-          echo "EXIT=${PIPESTATUS[0]}" >> /tmp/link.log
-          tail -80 /tmp/link.log
-        continue-on-error: true'
+          new = (
+            '        run: |\n'
+            '          set +e\n'
+            '          python build.py link --fast --no-wasm-opt --link-memory-mb 6144 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" > /tmp/link.log 2>&1\n'
+            '          echo "EXIT=${PIPESTATUS[0]}" >> /tmp/link.log\n'
+            '          tail -80 /tmp/link.log\n'
+            '        continue-on-error: true'
+          )
           assert old in s, 'link step not found'
           s = s.replace(old, new)
           p.write_text(s)
