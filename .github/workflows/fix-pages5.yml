@@ -1,0 +1,44 @@
+name: Fix pages.yml v5
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore full pages.yml via Python
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json, base64, os, traceback
+          err = ''
+          try:
+              url = 'https://raw.githubusercontent.com/Axellgamer/axolotl-client/0365d9545c4ec97e19093668947150aa06fdc7ca/.github/workflows/pages.yml'
+              content = urllib.request.urlopen(url).read().decode()
+              old = "      - name: Add the touch settings to the launcher\n        run: python tools/brand/patch_launcher_touch.py\n\n"
+              assert old in content, 'anchor missing'
+              content = content.replace(old, '')
+              req = urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml?ref=main', headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN']})
+              sha = json.loads(urllib.request.urlopen(req).read())['sha']
+              body = json.dumps({'message': 'Restore full pages.yml', 'content': base64.b64encode(content.encode()).decode(), 'sha': sha, 'branch': 'main'}).encode()
+              req2 = urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml', data=body, method='PUT', headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Content-Type': 'application/json'})
+              resp = urllib.request.urlopen(req2).read().decode()
+              print('SUCCESS:', json.loads(resp)['commit']['sha'])
+          except Exception as e:
+              err = traceback.format_exc()
+              print(err)
+          # write error to file and push it
+          if err:
+              body2 = json.dumps({'message': 'error log', 'content': base64.b64encode(err.encode()).decode(), 'branch': 'main'}).encode()
+              # need sha if file exists; try create
+              try:
+                  r = urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/error.txt?ref=main', headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN']})
+                  s2 = json.loads(urllib.request.urlopen(r).read())['sha']
+                  body2 = json.dumps({'message': 'error log', 'content': base64.b64encode(err.encode()).decode(), 'sha': s2, 'branch': 'main'}).encode()
+              except Exception:
+                  pass
+              req3 = urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/error.txt', data=body2, method='PUT', headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Content-Type': 'application/json'})
+              urllib.request.urlopen(req3)
+              print('wrote error.txt')
+          PY
