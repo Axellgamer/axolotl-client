@@ -1,0 +1,25 @@
+name: Diag pages
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Diag
+        run: |
+          python3 - <<'PYEOF'
+          from pathlib import Path
+          p = Path('.github/workflows/pages.yml')
+          print('exists:', p.exists())
+          s = p.read_text()
+          import re
+          for line in s.splitlines():
+            if 'link-memory-mb' in line:
+              print('LINE:', repr(line))
+          print('contains 8192:', '--link-memory-mb 8192' in s)
+          print('len:', len(s))
+          PYEOF
