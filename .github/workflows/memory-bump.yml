@@ -1,0 +1,70 @@
+name: Bump reported JVM memory capacity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Apply memory capacity bump
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path(".")
+
+          p = root / "target_teavm_263/wasm-gc/minecraft-web-jvm-bridge.js"
+          s = p.read_text()
+          assert s.count("getTotalMemorySize(){return makeLong(ctx,1073741824);}") == 1
+          assert s.count("getTotalPhysicalMemorySize(){return makeLong(ctx,1073741824);}") == 1
+          assert s.count("getFreeMemorySize(){return makeLong(ctx,536870912);}") == 1
+          assert s.count("getFreePhysicalMemorySize(){return makeLong(ctx,536870912);}") == 1
+          s = s.replace("getTotalMemorySize(){return makeLong(ctx,1073741824);}", "getTotalMemorySize(){return makeLong(ctx,2147483648);}")
+          s = s.replace("getTotalPhysicalMemorySize(){return makeLong(ctx,1073741824);}", "getTotalPhysicalMemorySize(){return makeLong(ctx,2147483648);}")
+          s = s.replace("getFreeMemorySize(){return makeLong(ctx,536870912);}", "getFreeMemorySize(){return makeLong(ctx,1073741824);}")
+          s = s.replace("getFreePhysicalMemorySize(){return makeLong(ctx,536870912);}", "getFreePhysicalMemorySize(){return makeLong(ctx,1073741824);}")
+          p.write_text(s)
+
+          p = root / "target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js"
+          s = p.read_text()
+          old = ('"freeMemory()J"(){return 268435456n;},\n'
+                 '"totalMemory()J"(){return 536870912n;},\n'
+                 '"maxMemory()J"(){return 1073741824n;},')
+          new = ('"freeMemory()J"(){return 536870912n;},\n'
+                 '"totalMemory()J"(){return 1073741824n;},\n'
+                 '"maxMemory()J"(){return 2147483648n;},')
+          assert old in s, "translator block not found"
+          s = s.replace(old, new)
+          p.write_text(s)
+
+          p = root / "webcraft-version.json"
+          wv = json.loads(p.read_text())
+          assert wv["version"] == "26.3.3-beta.92"
+          wv["version"] = "26.3.3-beta.93"
+          wv["releaseDate"] = "2026-12-28"
+          wv["releases"].insert(0, {
+              "version": "26.3.3-beta.93",
+              "date": "2026-12-28",
+              "changes": ["Raised reported JVM memory capacity from 1 GB to 2 GB for memory-hungry mods."]
+          })
+          p.write_text(json.dumps(wv, indent=2) + "\n")
+          print("done")
+          PY
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "Axellgamer"
+          git config user.email "axellrodriguez310@gmail.com"
+          git add -A
+          git commit -m "Raise reported JVM memory capacity from 1 GB to 2 GB (build-43)" || (echo "nothing to commit"; exit 0)
+          git push origin main
