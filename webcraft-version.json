@@ -1,16 +1,22 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.93",
+  "version": "26.3.3-beta.94",
   "minecraftVersion": "26.3",
-  "releaseDate": "2026-12-27",
+  "releaseDate": "2026-12-28",
   "feedUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/webcraft-version.json",
   "downloadUrl": "https://axellgamer.github.io/axolotl-client/",
   "offlineHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
   "offlineSilentHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
   "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
   "githubUrl": "https://github.com/Axellgamer/axolotl-client",
-
   "releases": [
+    {
+      "version": "26.3.3-beta.94",
+      "date": "2026-12-28",
+      "changes": [
+        "Raised reported JVM memory capacity from 1 GB to 2 GB for memory-hungry mods."
+      ]
+    },
     {
       "version": "26.3.3-beta.93",
       "date": "2026-12-27",
@@ -707,7 +713,7 @@
       "date": "2026-12-15",
       "changes": [
         "Fixed server Mixins that need argument converter types to verify local variables",
-        "Added the game’s original command-line parser to the mod engine",
+        "Added the game\u2019s original command-line parser to the mod engine",
         "Fixed abbreviated options and missing argument messages for mods using JOpt Simple"
       ]
     },
@@ -811,7 +817,7 @@
         "Fixed missing blocks and recipes when Fabric mods register startup callbacks during launch",
         "Restored custom language adapters for dynamically added mod callbacks",
         "Fixed missing block and item models when Mixins use a Java deserializer",
-        "Restored server startup callbacks that need the integrated server’s offline services"
+        "Restored server startup callbacks that need the integrated server\u2019s offline services"
       ]
     },
     {

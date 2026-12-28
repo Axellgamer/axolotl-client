@@ -16308,9 +16308,9 @@ methods:{
 "getRuntime()Ljava/lang/Runtime;"(){return runtimeSingleton;},
 "version()Ljava/lang/Runtime$Version;"(){return _runtimeVer25;},
 "availableProcessors()I"(){return(typeof navigator!=="undefined"&&navigator.hardwareConcurrency)?(navigator.hardwareConcurrency|0):4;},
-"freeMemory()J"(){return 268435456n;},
-"totalMemory()J"(){return 536870912n;},
-"maxMemory()J"(){return 1073741824n;},
+"freeMemory()J"(){return 536870912n;},
+"totalMemory()J"(){return 1073741824n;},
+"maxMemory()J"(){return 2147483648n;},
 "addShutdownHook(Ljava/lang/Thread;)V":_NOOP,
 "removeShutdownHook(Ljava/lang/Thread;)Z":_RET1,
 "gc()V":_NOOP}});
