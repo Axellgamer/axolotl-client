@@ -1,0 +1,33 @@
+name: Fix pages.yml v2
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore pages.yml via GitHub API
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          curl -fsSL "https://raw.githubusercontent.com/Axellgamer/axolotl-client/0365d9545c4ec97e19093668947150aa06fdc7ca/.github/workflows/pages.yml" -o /tmp/pages.yml
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('/tmp/pages.yml')
+          s = p.read_text()
+          old = "      - name: Add the touch settings to the launcher\n        run: python tools/brand/patch_launcher_touch.py\n\n"
+          assert old in s, 'anchor missing'
+          p.write_text(s.replace(old, ''))
+          print('edited ok')
+          PY
+          echo "python exit: $?"
+          SHA=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml?ref=main" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('sha','NOSHA')); print('msg:', d.get('message',''))" )
+          echo "SHA result: $SHA"
+          B64=$(base64 -w0 /tmp/pages.yml)
+          RESP=$(curl -s -X PUT \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"message\":\"Restore pages.yml\",\"content\":\"$B64\",\"sha\":\"$(echo $SHA | head -1)\",\"branch\":\"main\"}" \
+            "https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml")
+          echo "RESPONSE: $RESP"
