@@ -270,7 +270,7 @@
 	}
 
 	/* ---------- settings + counters ---------- */
-	function defaultSettings() { return { scale: "", renderScale: "", forceWebgl: false, noShaderWarm: false, nomods: false, touch: false }; }
+	function defaultSettings() { return { scale: "", renderScale: "", forceWebgl: false, noShaderWarm: false, nomods: false, touch: false, profiler: false }; }
 	function loadSettings() {
 		var out = defaultSettings();
 		var obj = readJson(LS_SETTINGS, null);

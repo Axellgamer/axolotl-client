@@ -1350,6 +1350,7 @@
 		var cNoWarm = checkField("ax-set-nowarm", "Skip shader warm-up", "Start a little faster; shaders compile on first use.", cur.noShaderWarm);
 		var cNoMods = checkField("ax-set-nomods", "Start without mods", "Load the vanilla game only. Mods stay installed.", cur.nomods);
 		var cTouch = checkField("ax-set-touch", "Touch controls", "Show on-screen controls on touch devices.", cur.touch);
+		var cProfiler = checkField("ax-set-profiler", "Profiler (beta)", "Log everything the game does to the browser console for testing.", cur.profiler);
 		el.appendChild(h("div", { class: "ax-form" }, [
 			h("div", { class: "ax-field" }, [
 				h("label", { for: "ax-set-scale", text: "Viewport render scale" }),
@@ -1368,12 +1369,13 @@
 			]),
 			cNoWarm.el,
 			cNoMods.el,
-			cTouch.el
+			cTouch.el,
+			cProfiler.el
 		]));
 		var saveBtn = h("button", { type: "button", class: "btn primary", onclick: function () {
 			saveSettings({
 				scale: scaleSel.value, renderScale: rsSel.value, forceWebgl: gfxSel.value === "webgl2",
-				noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked, touch: cTouch.input.checked
+				noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked, touch: cTouch.input.checked, profiler: cProfiler.input.checked
 			});
 			toast("Settings saved. They apply the next time the game launches.");
 		} }, ["Save settings"]);
@@ -1385,7 +1387,7 @@
 		var launchBtn = h("button", { type: "button", class: "btn", onclick: function () {
 			saveSettings({
 				scale: scaleSel.value, renderScale: rsSel.value, forceWebgl: gfxSel.value === "webgl2",
-				noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked, touch: cTouch.input.checked
+				noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked, touch: cTouch.input.checked, profiler: cProfiler.input.checked
 			});
 			launchGame({});
 		} }, [iconEl("play", 16), "Save and launch"]);

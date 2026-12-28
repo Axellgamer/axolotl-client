@@ -357,6 +357,7 @@
 		if (settings.noShaderWarm) { q.push("noshaderwarm=1"); }
 		if (settings.nomods) { q.push("nomods=1"); }
 		if (settings.touch) { q.push("touch=1"); }
+		if (settings.profiler) { q.push("profiler=1"); }
 		if (launchExtra.offline) { q.push("offline=1"); }
 		if (launchExtra.server) { q.push("server=" + encodeURIComponent(launchExtra.server)); }
 		if (launchExtra.world) { q.push("world=" + encodeURIComponent(launchExtra.world)); }

@@ -73,6 +73,8 @@
 				if (sp.get("webgpushaders") === "0" && localStorage.getItem("minecraft.shaderpack.selected")) { earlyGpuWanted = false; }
 			} catch (e) {}
 			window.__minecraftEarlyWebGpuWanted = earlyGpuWanted;
+			window.__axolotlProfiler = /[?&]profiler=1(?:[&]|$)/.test(location.search || "");
+			if (window.__axolotlProfiler) { try { console.info("[axolotl-profiler] enabled"); } catch (e) {} }
 			// GPU shader warm-up. The engine links ~120 GL programs during its first resource reload;
 			// starting the warm-up worker right in <head> overlaps shader-warm.json fetch + ANGLE parallel
 			// compilation with script load, WASM compilation, and asset shard unpack. WebGL2 only; ?noshaderwarm disables.
@@ -1443,6 +1445,7 @@
 									off: engineNoMods,
 									onStage: function (msg) { if (!engineNoMods && msg) stage(msg, null); }
 								});
+								if (window.__axolotlProfiler) { try { console.info("[axolotl-profiler] engine mods ready", engineMods && engineMods.length); } catch (e) {} }
 							} else if (!engineNoMods) {
 								throw new Error("The Java mod runtime did not load");
 							}
