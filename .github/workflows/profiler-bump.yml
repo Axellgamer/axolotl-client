@@ -80,7 +80,7 @@ jobs:
           wv["releases"].insert(0, {
               "version": "26.3.3-beta.95",
               "date": "2026-12-28",
-              "changes": ["Added a beta Profiler toggle in launcher settings that logs game activity to the console."]
+              "changes": ["Added a beta Profiler toggle in launcher settings that logs game activity to the browser console."]
           })
           p.write_text(json.dumps(wv, indent=2) + "\n")
           print("done")
