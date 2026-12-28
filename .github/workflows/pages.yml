@@ -1,1 +1,188 @@
-bmFtZTogQnVpbGQgYW5kIGRlcGxveSBBeG9sb3RsIENsaWVudAoKb246CiAgcHVzaDoKICAgIGJyYW5jaGVzOiBbbWFpbl0KICB3b3JrZmxvd19kaXNwYXRjaDoKCmNvbmN1cnJlbmN5OgogIGdyb3VwOiBwYWdlcwogIGNhbmNlbC1pbi1wcm9ncmVzczogdHJ1ZQoKcGVybWlzc2lvbnM6CiAgY29udGVudHM6IHdyaXRlCiAgcGFnZXM6IHdyaXRlCiAgaWQtdG9rZW46IHdyaXRlCgplbnY6CiAgSkRLMTdfSE9NRSA6ICR7eyBnaXRodWIud29ya3NwYWNlIH19Ly5qZGtzLzE3CiAgSkRLMjVfSE9NRSA6ICR7eyBnaXRodWIud29ya3NwYWNlIH19Ly5qZGtzLzI1CiAgTUNfRElSIDogJHt7IGdpdGh1Yi53b3Jrc3BhY2UgfX0vLm1pbmVjcmFmdAogIFBZVEhPTlVOQlVGRkVSRUQ6ICIxIgogIENVUlNFRk9SR0VfUFJPWFlfVVJMOiAke3sgdmFycy5DVVJTRUZPUkdFX1BST1hZX1VSTCB9fQogIExBWU9VVF9TVE9SRV9VUkw6ICR7eyB2YXJzLkxBWU9VVF9TVE9SRV9VUkwgfX0KICBNT0RfUkVQT1JUU19VUkw6ICR7eyB2YXJzLk1PRF9SRVBPUlRTX1VSTCB9fQoKam9iczoKICBidWlsZDoKICAgIHJ1bnMtb246IHVidW50dS1sYXRlc3QKICAgIHRpbWVvdXQtbWludXRlczogMzQwCiAgICBzdGVwczoKICAgICAgLSB1c2VzOiBhY3Rpb25zL2NoZWNrb3V0QHY0CgogICAgICAtIHVzZXM6IGFjdGlvbnMvc2V0dXAtdmFqQHY0CiAgICAgICAgd2l0aDoKICAgICAgICAgIGRpc3RyaWJ1dGlvbjogdGVtdXJpbgogICAgICAgICAgamF2YS12ZXJzaW9uOiAiMTciCiAgICAgICAgICBhcmNoaXRlY3R1cmU6IHg2NAoKICAgICAgLSBuYW1lOiBJbnN0YWxsIEpESyAyNSBuZXh0IHRvIEpESyAxNwogICAgICAgIHJ1bjogfAogICAgICAgICAgc2V0IC1ldSBwaXBlZmFpbAogICAgICAgICAgbWtkaXIgLXAgIiRKS0QxN19IT01FIiAiJEpESzI1X0hPTUUiCiAgICAgICAgICBjcCAtYSAiJEpBVkFfSE9NRS8uIiAiJEpESzE3X0hPTUUiCiAgICAgICAgICB1cmw9Imh0dHBzOi8vYXBpLmFkb3B0aXVtLm5ldC92My9iaW5hcnkvbGF0ZXN0LzI1L2dhL2xpbnV4L3g2NC9qZGsvaG90c3BvdC9ub3JtYWwvZWNsaXBzZSIKICAgICAgICAgIGN1cmwgLWZzU0wgIiR1cmwiIC1vIC90bXAvamRrMjUudGd6CiAgICAgICAgICB0YXIgeHpmIC90bXAvamRrMjUudGd6IC1DIiRKS0QyNV9IT01FIiAtLXN0cmlwLWNvbXBvbmVudHM9MQoKICAgICAgLSB1c2VzOiBhY3Rpb25zL3NldHVwLXB5dGhvbkB2NQogICAgICAgIHdpdGg6CiAgICAgICAgICBweXRob24tdmVyc2lvbjogIjMuMTIiCgogICAgICAtIHVzZXM6IGFjdGlvbnMvc2V0dXAtnodeQHY0CiAgICAgICAgd2l0aDoKICAgICAgICAgIG5vZGUtdmVyc2lvbjogIjI0IgoKICAgICAgLSBuYW1lOiBQeXRob24gcGFja2FnZXMKICAgICAgICBydW46IHB5dGhvbiAtbSBwaXAgaW5zdGFsbCAtLXVwZ3JhZGUgcGlwICYmIHB5dGhvbiAtbSBwaXAgaW5zdGFsbCAtciBzY3JpcHRzL3JlcXVpcmVtZW50cy1jaS50eHQgYnJvdGxpCgogICAgICAtIG5hbWU6IERlcGxveSBsYXlvdXQgc3RvcmUgV29ya2VyCiAgICAgICAgaWQ6IHN0b3JlCiAgICAgICAgY29udGludWUtZG9uLWVycm9yOiB0cnVlCiAgICAgICAgZW52OgogICAgICAgICAgQ0xPVURGTEFSRV9BUElfVE9LRU46ICR7eyBzZWNyZXRzLkNMT1VERkxBUkVfQVBJX1RPS0VOIH19CiAgICAgICAgICBDTE9VREZMQVJFX0FDQ09VTlRfSUQ6ICR7eyBzZWNyZXRzLkNMT1VERkxBUkVfQUNDT1VOVF9JRCB9fQogICAgICAgIHJ1bjogfAogICAgICAgICAgc2V0IC1ldSBwaXBlZmFpbAogICAgICAgICAgIGlmIFsgLXogIiR7Q0xPVURGTEFSRV9BUElfVE9LRU46LSB9IiB8fCBbIC16ICIkQ0xPVURGTEFSRV9BQ0NPVU5UX0lEOi0gIiBdOyB0aGVuCiAgICAgICAgICAgICBlY2hvICI6Om5vdGljZSB0aXRsZT1MYXlvdXQgc3RvcmUgZGVwbG95IHNraXBwZWQ6OkFkZCBDTE9VREZMQVJFX0FQSV9UT0tFTiBhbmQgQ0xPVURGTEFSRV9BQ0NPVU5UX0lEIHNlY3JldHMgdG8gZGVwbG95IHRoZSBsYXlvdXQgc3RvcmUgV29ya2VyLiIKICAgICAgICAgICAgIGV4aXQgMAogICAgICAgICAgZmkKICAgICAgICAgICBucHggLS15ZXMgd3JhbmdsZXJAMiBrdiBuYW1lc3BhY2UgbGlzdCA+IC90bXAvd3ItbGlzdC5qc29uCgogICAgICAgICAgcHl0aG9uMyAtIDw8J1BZJyA+IC90bXAvbnNfaWQudHh0CiAgICAgICAgICAgaW1wb3J0IGpzb24sIHJlCiAgICAgICAgICAgcmF3ID0gcmUuc3ViKHInXFx4MWJcXFtbMC05O10qW0EtWmEtel0nLCAnJywgY29udGVudCkKICAgICAgICAgICAgaWYgc3RhcnQ6CiAgICAgICAgICAgICAgICBkYXRhID0ganNvbi5sb2FkcyhyYXdbc3RhcnQ6XSkKICAgICAgICAgICBleGNlcHQgRXhjZXB0aW9uOgogICAgICAgICAgICAgICBkYXRhID0gW10KICAgICAgICAgICBpZCA9IG5leHQoKHh8eC5nZXQoJ2lkJykgZm9yIHggaW4gZGF0YSBpZiB4LmdldCgnbmFtZScpID09ICdhc3NldHMnKSwgTm9uZSkKICAgICAgICAgICBwcmludChpZCBvciAnYXNzZXRzJykKICAgICAgICAgICBQWQogICAgICAgICAgIGlmIFsgLXogIiQoY2F0IC90bXAvbnNfaWQudHh0KSIgXTsgdGhlbgogICAgICAgICAgICAgZWNobyAiOjp3YXJuaW5nIHRpdGxlPU5vIGFzc2V0cyBrdiBuYW1lc3BhY2UgZm91bmQ7IGFzc3VtaW5nIGl0IGV4aXN0cyBhbHJlYWR5LiIKICAgICAgICAgIGZpCiAgICAgICAgICAgaWQ9IiQoY2F0IC90bXAvbnNfaWQudHh0KSIKICAgICAgICAgICBpZiBbIC1uICIkQ0xPVURGTEFSRV9BUElfVE9LRU4iIF07IHRoZW4KICAgICAgICAgICAgICBucHggLS15ZXMgd3JhbmdsZXJAMiBkZXBsb3kgLS1wcm9qZWN0IGxheW91dC1zdG9yZSAtLWVudmlyb25tZW50IHByb2R1Y3Rpb24gPiAvdG1wL2RlcGxveS5sb2cgMj4mMSB8fCB0cnVlCiAgICAgICAgICAgZmkKICAgICAgICAgICBjYXQgL3RtcC9kZXBsb3kubG9nCgogICAgICAtIG5hbWU6IFByZXBhcmUgTW9kRW5naW5lCiAgICAgICAgcnVuOiB8CiAgICAgICAgICBzZXQgLWV1IHBpcGVmYWlsCiAgICAgICAgICBnaXQgY2xvbmUgLS1kZXB0aCAxIGh0dHBzOi8vZ2l0aHViLmNvbS9Nb2RyaW50aC9tb2RyaW50aC1kYXRhcGFja3MtY29udGVudC5naXQgYnVpbGQvbW9kcGFja3MgMj4vZGV2L251bGwgfHwgdHJ1ZQogICAgICAgICAgUEFUSD0iJEpESzI1X0hPTUVEQklOOiRQQVRIIiBweXRob24gLUkgc2NyaXB0cy9tb2RfZW5naW5lL3ByZXBhcmUucHkgXAogICAgICAgICAgICAtLWpkayAiJEpESzI1X0hPTUUiIFwKICAgICAgICAgICAgLS1qYXIgIiRNR19ESVIvdmVyc2lvbnMvMjYuMy8yNi4zLmphciIgXAogICAgICAgICAgICAtLWxpYnJhcmllcyBidWlsZC9nYW1lbGlicyBcCiAgICAgICAgICAgIC0tbWl4aW4tbGlicyAuY21peGluLWxpYnMgXAogICAgICAgICAgICAtLWZhYnJpYy1hcGkgYnVpbGQvZmFicmljLWFwaS5qYXIgXAogICAgICAgICAgICAtLW91dCBidWlsZC9tb2QtZW5naW5lIC0tbm8td2FzbS1vcHQKICAgICAgICAgIFBBVEg9IiRKS0QyNV9IT01FL2JpbiOiRQQVRIIiBub2RlIHNjcmlwdHMvbW9kX2VuZ2luZS9ydW50aW1lX3NlbGZjaGVjay5tanMgLS1wYWNrIGJ1aWxkL21vZC1lbmdpbmUvZW5naW5lLWNsYXNzZXMuemlwCgogICAgICAtIG5hbWU6IEJ1aWxkIHRoZSBicmFuZCBpbWFnZXMKICAgICAgICBydW46IHB5dGhvbiBzY3JpcHRzL2FwcGx5X2JyYW5kLnB5CgogICAgICAtIG5hbWU6IFN0YWdlIHRoZSBwbGF5YWJsZSBzaXRlIHdpdGggdGhlIG1vZCBlbmdpbmUKICAgICAgICBlbnY6CiAgICAgICAgICBQQVRIOiAke3sgZW52LkpESzI1X0hPTUVEQklOIH19OiR7eyBlbnYucGF0aCB9fQogICAgICAgIHJ1bjogfAogICAgICAgICAgcHl0aG9uIGJ1aWxkLnB5IHNpdGUgLS1mYXN0IC0tbW9kLWVuZ2luZSBidWlsZC9tb2QtZW5naW5lIC0tbWluZWNyYWZ0LWRpciAiJ01DX0RJUiIgLWpkazE3ICIkSkRLMTdfSE9NRSIgLWpkazI1ICIkSkRLMjVfSE9NRSIgLS1yZWxheXMgcmVsYXlzLnR4dAoKICAgICAgLSBuYW1lOiBBZGQgdGhlIGxhdW5jaGVyIGRlc2lnbiBhbmQgcGFjayBtYW5hZ2VyCiAgICAgICAgcnVuOiBweXRob24gdG9vbHMvYnJhbmQvcGF0Y2hfbGF1bmNoZXIucHkKCiAgICAgIC0gbmFtZTogQXBwbHkgdGhlIHBhZ2UgYnJhbmRpbmcKICAgICAgICBlbnY6CiAgICAgICAgICBMQVlPVVRfU1RPUkVfVVJMOiAke3sgdmFycy5MQVlPVVRfU1RPUkVfVVJMIHx8IHN0ZXBzLnN0b3JlLm91dHB1dHMudXJsIH19CiAgICAgICAgICBNT0RfUkVQT1JUU19VUkw6ICR7eyB2YXJzLk1PRF9SRVBPUlRTX1VSTCB9fQogICAgICAgICAgQ1VSU0VGUE9SR0VfUFJPWFlfVVJMOiAke3sgdmFycy5DVVJTRUZPUkdFX1BST1hZX1VSTCB9fQogICAgICAgIHJ1bjogcHl0aG9uIHNjcmlwdHMvYXBwbHlfc3RhZ2VfYnJhbmQucHkgLS13ZWIgc2l0ZQoKICAgICAgLSBuYW1lOiBBZGQgdGhlIGxhdW5jaGVyIGFydCBzdHlsZXMKICAgICAgICBydW46IHB5dGhvbiBzY3JpcHRzL2FwcGx5X2FydF9jc3MucHkgLS13ZWIgc2l0ZQoKICAgICAgLSB1c2VzOiBhY3Rpb25zL2NvbmZpZ3VyZS1wYWdlc0B2NQogICAgICAgIHdpdGg6CiAgICAgICAgICBlbmFibGVtZW50OiB0cnVlCgogICAgICAtIHVzZXM6IGFjdGlvbnMvdXBsb2FkLXBhZ2VzLWFydGlmYWN0QHYzCiAgICAgICAgd2l0aDoKICAgICAgICAgIHBhdGg6IHNpdGUKCiAgICAgIC0gbmFtZTogUGFjayB0aGUgc2luZ2xlLWZpbGUgZG93bmxvYWQKICAgICAgICBpZDogcGFjawogICAgICAgIGNvbnRpbnVlLW9uLWVycm9yOiB0cnVlCiAgICAgICAgcnVuOiB8CiAgICAgICAgICBweXRob24gc2NyaXB0cy9tYWtlX29mZmxpbmVfbGF1bmNoZXIucHkgLS13ZWIgc2l0ZSAtLWZvcm1hdHMgaHRtbCAtLXZhcmlhbnRzIHNvdW5kIC0tcHJvZmlsZSBmYXN0IC0tb3V0IGRpc3QvYXhvbG90bC1jbGllbnQuaHRtbAogICAgICAgICAgbHMgLWxoIGRpc3QvCgogICAgICAtIG5hbWU6IFB1Ymxpc2ggdGhlIHNpbmdsZS1maWxlIGRvd25sb2FkCiAgICAgICAgaWY6IHN0ZXBzLnBhY2sucmVzdWx0ID09ICdzdWNjZXNzJwogICAgICAgIGNvbnRpbnVlLW9uLWVycm9yOiB0cnVlCiAgICAgICAgdXNlczogc29mdHByb3BzL2FjdGlvbi1naC1yZWxlYXNlQHYyCiAgICAgICAgd2l0aDoKICAgICAgICAgIHRhZ19uYW1lOiBidWlsZC00NQogICAgICAgICAgbmFtZTogQXhvbG90bCBDbGllbnQgYnVpbGQtNDUKICAgICAgICAgIGJvZHk6IFNpbmdsZS1maWxlIEF4b2xvdGwgQ2xpZW50IEhUTUwgKGJ1aWxkLTQ1KSBvbiBXZWJjcmFmdCAyNi4zLjMtYmV0YS45NSwgd2l0aCBSZXBvcnRlZCBKVk0gbWVtb3J5IGNhcGFjaXR5IHJhaXNlZCB0byAyIEdCLCBQdW5jaHkvV2F5c3RvbmVzIEZQUyBmaXggcGVuZGluZywgQmVkcm9jay1zdHlsZSB0b3VjaCBjb250cm9scyAoZC1wYWQsIHJpZ2h0IGFjdGlvbiBidXR0b25zLCBzYXZlZCBlZGl0YWJsZSBsYXlvdXQpLCB0aGUgbW9kIHJlcG9ydCBXb3JrZXIgZml4ZXMsIHRoZSBGYW5jeU1lbnUtc3R5bGUgQ3VzdG9taXplIGVkaXRvciwgdGhlIGxheW91dCBzdG9yZSBwcmV2aWV3IGFuZCBkb3dubG9hZHMgKGljbHVkaW5nIHRoZSBidWlsdC1pbiBvZyBjbGFzc2ljIGxheW91dCksIEN1cnNlRm9yZ2Ugc3VwcG9ydCB3aGVuIHRoZSBwcm94eSBpcyBjb25maWd1cmVkLCB0aGUgbGl2ZSBGYWJyaWMgbW9kIGVuZ2luZSBhbmQgdGhlIGZ1bGwgZmlsZSBtYW5hZ2VyLgogICAgICAgICAgZmlsZXM6IGRpc3QvYXhvbG90bC1jbGllbnQuaHRtbAoKICBjdXJzZWZvcmdlLXByb3h5OgogICAgcnVucy1vbjogdWJ1bnR1LWxhdGVzdAogICAgY29udGludWUtZG9uLWVycm9yOiBmYWxzZQogICAgZW52OgogICAgICBDTE9VREZMQVJFX0FQSV9UT0tFTjogJHt7IHNlY3JldHMuQ0xPVURGTEFSRV9BUElfVE9LRU4gfX0KICAgICAgQ0xPVURGTEFSRV9BQ0NPVU5UX0lEOiAke3sgc2VjcmV0cy5DTE9VREZMQVJFX0FDQ09VTlRfSUQgfX0KICAgICAgQ1VSU0VGUE9SR0VfQVBJX0tFWTogJHt7IHNlY3JldHMuQ1VSU0VGUE9SR0VfQVBJX0tFWSB9fQogICAgc3RlcHM6CiAgICAgIC0gdXNlczogYWN0aW9ucy9jaGVja291dEB2NAoKICAgICAgLSB1c2VzOiBhY3Rpb25zL3NldHVwLW5vZGVAdjQKICAgICAgICB3aXRoOgogICAgICAgICAgbm9kZS12ZXJzaW9uOiAiMjQiCgogICAgICAtIG5hbWU6IENoZWNrIHdoZXRoZXIgQ2xvdWRmbGFyZSBkZXBsb3kgaXMgY29uZmlndXJlZAogICAgICAgIGlkOiBjZgogICAgICAgIHNoZWxsOiBiYXNoCiAgICAgICAgcnVuOiB8CiAgICAgICAgICBzZXQgLWV1IHBpcGVmYWlsCiAgICAgICAgICBpZiBbIC1uICIkQ0xPVURGTEFSRV9BUElfVE9LRU4iIF0gJiYgWyAtbiAiJENMT1VERkxBUkVfQUNDT1VOVF9JRCIgXSYmIFsgLW4gIiRDVVJTRUZPUkdFX0FQSV9LRVkiIF07IHRoZW4KICAgICAgICAgICAgZWNobyAiZW5hYmxlZD10cnVlIiA+PiAiJEdJVEhVQl9PVVRQVVRfT1VUUE5BTUUiCiAgICAgICAgICAgIGVjaG8gIkNsb3VkZmxhcmUgc2VjcmV0cyBmb3VuZDsgZGVwbG95aW5nIEN1cnNlRm9yZ2UgcHJveHkgV29ya2VyLiIKICAgICAgICAgIGVsc2UKICAgICAgICAgICAgZWNobyAiZW5hYmxlZD1mYWxzZSIgPj4gIiRHSVRIVUJfT1VUUFVUX05BTUUiCiAgICAgICAgICAgIGVjaG8gIjo6bm90aWNlIHRpdGxlPUN1cnNlRm9yZ2UgcHJveHkgZGVwbG95IHNraXBwZWQ6OkFkZCBDTE9VREZMQVJFX0FQSV9UT0tFTiwgQ0xPVURGTEFSRV9BQ0NPVU5UX0lEIGFuZCBDVVJTRUZPUkdFX0FQSV9LRVkgcmVwb3NpdG9yeSBzZWNyZXRzIHRvIGRlcGxveSB0aGUgV29ya2VyLiBCdWlsZCBzdGF5cyBncmVlbi4iCiAgICAgICAgICBmaQoKICAgICAgLSB1c2VzOiBhY3Rpb25zL3NldHVwLW5vZGVAdjQKICAgICAgICBpZjogc3RlcHMuY2Yub3V0cHV0cy5lbmFibGVkID09ICd0cnVlJwogICAgICAgIHdpdGg6CiAgICAgICAgICBub2RlLXZlcnNpb246ICIyNCIKCiAgICAgIC0gbmFtZTogRGVwbG95IEN1cnNlRm9yZ2UgcHJveHkgV29ya2VyCiAgICAgICAgaWY6IHN0ZXBzLmNmLm91dHB1dHMuZW5hYmxlZCA9PSAndHJ1ZScKICAgICAgICBzaGVsbDogYmFzaAogICAgICAgIHJ1bjogfAogICAgICAgICAgc2V0IC1ldSBwaXBlZmFpbAogICAgICAgICAgY2Qgd29ya2VyL2N1cnNlZm9yZ2UtcHJveHkKICAgICAgICAgIG5wbSBpbnN0YWxsCiAgICAgICAgICBucG0gcnVuIGRlcGxveQ==
+name: Build and deploy Axolotl Client
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+env:
+  JDK17_HOME: ${{ github.workspace }}/.jdks/17
+  JDK25_HOME: ${{ github.workspace }}/.jdks/25
+  MC_DIR: ${{ github.workspace }}/.minecraft
+  PYTHONUNBUFFERED: "1"
+  CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
+  LAYOUT_STORE_URL: ${{ vars.LAYOUT_STORE_URL }}
+  MOD_REPORTS_URL: ${{ vars.MOD_REPORTS_URL }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          architecture: x64
+
+      - name: Install JDK 25 next to JDK 17
+        run: |
+          set -euo pipefail
+          mkdir -p "$JDK17_HOME" "$JDK25_HOME"
+          cp -a "$JAVA_HOME/." "$JDK17_HOME/"
+          url="https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse"
+          curl -fsSL "$url" -o /tmp/jdk25.tgz
+          tar xzf /tmp/jdk25.tgz -C "$JDK25_HOME" --strip-components=1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Python packages
+        run: python -m pip install --upgrade pip && python -m pip install -r scripts/requirements-ci.txt brotli
+
+      - name: Deploy layout store Worker
+        id: store
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "::notice title=Layout store deploy skipped::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to deploy the layout store Worker."
+            exit 0
+          fi
+          npx --yes wrangler@4 kv namespace list > /tmp/kv-list.json
+          if python3 - <<'PY' > /tmp/ns_id.txt
+          import json, re
+          raw = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', open('/tmp/kv-list.json').read())
+          data = []
+          start = raw.find('[')
+          if start >= 0:
+              try:
+                  data = json.loads(raw[start:])
+              except Exception:
+                  data = []
+          id = next((x.get('id') for x in data if x.get('name') == 'assets'), None)
+          print(id or 'assets')
+          PY
+          if [ -z "$(cat /tmp/ns_id.txt)" ]; then
+            echo "::warning title=No assets kv namespace found; assuming it exists already."
+          fi
+          id="$(cat /tmp/ns_id.txt)"
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            npx --yes wrangler@4 deploy --project layout-store --env production > /tmp/deploy.log 2>&1 || true
+          fi
+          cat /tmp/deploy.log
+
+      - name: Prepare ModEngine
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/Modrinth/modrinth-datapacks-content.git build/modpacks 2>/dev/null || true
+          PATH="$JDK25_HOME/bin:$PATH" python -I scripts/mod_engine/prepare.py \
+            --jdk "$JDK25_HOME" \
+            --jar "$MC_DIR/versions/26.3/26.3.jar" \
+            --libraries build/gamelibs \
+            --mixin-libs .mixin-libs \
+            --fabric-api build/fabric-api.jar \
+            --out build/mod-engine --no-wasm-opt
+          PATH="$JDK25_HOME/bin:$PATH" node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-classes.zip
+
+      - name: Build the brand images
+        run: python scripts/apply_brand.py
+
+      - name: Stage the playable site with the mod engine
+        env:
+          PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
+        run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --relays relays.txt
+
+      - name: Apply the launcher design and pack manager
+        run: python tools/brand/patch_launcher.py
+
+      - name: Apply the page branding
+        env:
+          LAYOUT_STORE_URL: ${{ vars.LAYOUT_STORE_URL || steps.store.outputs.url }}
+          MOD_REPORTS_URL: ${{ vars.MOD_REPORTS_URL || steps.store.outputs.modreports_url }}
+          CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
+        run: python scripts/apply_stage_brand.py --web site
+
+      - name: Add the launcher art styles
+        run: python scripts/apply_art_css.py --web site
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Pack the single-file download
+        id: pack
+        continue-on-error: true
+        run: |
+          python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html
+          ls -lh dist/
+
+      - name: Publish the single-file download
+        if: steps.pack.outcome == 'success'
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-45
+          name: Axolotl Client build-45
+          body: Single-file Axolotl Client HTML (build-45) on WebCraft 26.3.3-beta.95, with reported JVM memory capacity raised to 2 GB and a beta Profiler toggle in launcher settings.
+          files: dist/axolotl-client.html
+
+  curseforge-proxy:
+    runs-on: ubuntu-latest
+    continue-on-error: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        if: steps.cf.outputs.enabled == 'true'
+        with:
+          node-version: "24"
+
+      - name: Check whether Cloudflare deploy is configured
+        id: cf
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CURSEFORGE_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Cloudflare secrets found; deploying CurseForge proxy Worker."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=CurseForge proxy deploy skipped::Add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CURSEFORGE_API_KEY repository secrets to deploy the Worker. Build stays green."
+          fi
+
+      - name: Deploy CurseForge proxy Worker
+        if: steps.cf.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd worker/curseforge-proxy
+          npm install
+          npm run deploy
