@@ -1,0 +1,31 @@
+name: Fix pages.yml v3
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore full pages.yml via Python
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json, base64
+          # fetch original pages.yml from last good commit
+          url = 'https://raw.githubusercontent.com/Axellgamer/axolotl-client/0365d9545c4ec97e19093668947150aa06fdc7ca/.github/workflows/pages.yml'
+          content = urllib.request.urlopen(url).read().decode()
+          old = "      - name: Add the touch settings to the launcher\n        run: python tools/brand/patch_launcher_touch.py\n\n"
+          assert old in content, 'anchor missing'
+          content = content.replace(old, '')
+          print('edited, len=', len(content))
+          # get current sha
+          req = urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml?ref=main', headers={'Authorization': 'Bearer ' + __import__('os').environ['GH_TOKEN']})
+          sha = json.loads(urllib.request.urlopen(req).read())['sha']
+          print('sha=', sha)
+          # put
+          body = json.dumps({'message': 'Restore full pages.yml (remove stale touch step)', 'content': base64.b64encode(content.encode()).decode(), 'sha': sha, 'branch': 'main'}).encode()
+          req2 = urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml', data=body, method='PUT', headers={'Authorization': 'Bearer ' + __import__('os').environ['GH_TOKEN'], 'Content-Type': 'application/json'})
+          resp = urllib.request.urlopen(req2).read().decode()
+          print('PUT ok:', json.loads(resp)['commit']['sha'])
+          PY
