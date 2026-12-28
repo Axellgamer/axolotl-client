@@ -63,7 +63,6 @@ public final class WebPacks {
 	public static void install() {
 		saveFailure = WebSaves::saveFailureReason;
 		Options.web263PacksChanged = WebPacks::selectionChanged;
-		Options.web263PrunePacks = WebPacks::pruneBrokenSelection;
 		installFileInput(WebPacks::accept, WebMods::beginBatch, WebMods::endBatch);
 		PackSelectionScreen.openPackFolderOverride = WebPacks::choosePack;
 		PackSelectionScreen.openPackFolderTitleOverride =
