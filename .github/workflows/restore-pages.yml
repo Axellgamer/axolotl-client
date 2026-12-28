@@ -1,0 +1,27 @@
+name: Restore pages.yml
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore pages.yml from last good commit and remove stale touch step
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://raw.githubusercontent.com/Axellgamer/axolotl-client/0365d9545c4ec97e19093668947150aa06fdc7ca/.github/workflows/pages.yml" -o .github/workflows/pages.yml
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('.github/workflows/pages.yml')
+          s = p.read_text()
+          old = "      - name: Add the touch settings to the launcher\n        run: python tools/brand/patch_launcher_touch.py\n\n"
+          assert old in s, 'touch step anchor not found'
+          p.write_text(s.replace(old, ''))
+          print('edited')
+          PY
+          git config user.email "axellhuitron82@gmail.com"
+          git config user.name "agaluma"
+          git add .github/workflows/pages.yml
+          git commit -m "Restore pages.yml and remove stale touch step"
+          git push
