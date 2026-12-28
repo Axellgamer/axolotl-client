@@ -1,0 +1,32 @@
+name: Restore pages.yml
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PYEOF'
+          import base64, json, urllib.request, os
+          # Fetch good version from commit 60aff7b9
+          url = 'https://raw.githubusercontent.com/Axellgamer/axolotl-client/60aff7b9a886201dfa2928093031e40bae38f5c0/.github/workflows/pages.yml'
+          content = urllib.request.urlopen(url).read().decode()
+          # push
+          api = 'https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml'
+          req = urllib.request.Request(api)
+          req.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+          with urllib.request.urlopen(req) as r:
+              meta = json.load(r)
+              sha = meta['sha']
+          b64 = base64.b64encode(content.encode()).decode()
+          body = json.dumps({'message':'restore pages.yml', 'content': b64, 'sha': sha})
+          req2 = urllib.request.Request(api, data=body.encode(), method='PUT')
+          req2.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+          req2.add_header('Content-Type', 'application/json')
+          with urllib.request.urlopen(req2) as r:
+              print('restored', json.load(r)['commit']['sha'])
+          PYEOF
