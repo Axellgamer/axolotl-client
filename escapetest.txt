@@ -1,0 +1,2 @@
+line with "quotes" and $VAR
+second line
