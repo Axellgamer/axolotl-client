@@ -87,7 +87,7 @@
   {
     "start": 14263,
     "delete": 0,
-    "insert": "   public static java.util.function.@Nullable BiPredicate<List<String>, List<String>> web263PacksChanged;\n"
+    "insert": "   public static java.util.function.@Nullable BiPredicate<List<String>, List<String>> web263PacksChanged;\n   public static java.util.function.@Nullable Predicate<net.minecraft.server.packs.repository.PackRepository> web263PrunePacks;\n"
   },
   {
     "start": 24658,
