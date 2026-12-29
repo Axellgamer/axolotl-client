@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "updated": "2026-12-29",
+  "configs": [
+    {
+      "id": "potato-web",
+      "name": "Potato Web",
+      "author": "Axolotl",
+      "version": "1.0",
+      "tags": ["performance", "potato", "chromebook"],
+      "devices": ["lowend", "chromebook", "intel"],
+      "notes": "Lowest pixels and no warm-up. The fastest way to play on a weak laptop or a school Chromebook.",
+      "featured": true,
+      "recommended": true,
+      "settings": { "scale": "0.5", "renderScale": "0.5", "forceWebgl": true, "noShaderWarm": true, "nomods": false, "touch": false, "profiler": false },
+      "mods": [
+        { "slug": "entityculling", "title": "EntityCulling" },
+        { "slug": "immediatelyfast", "title": "ImmediatelyFast" }
+      ],
+      "packs": [],
+      "options": { "renderDistance": 4, "particles": "minimal", "graphics": "fast", "clouds": "off", "entityShadows": false, "mipmapLevels": 0 }
+    },
+    {
+      "id": "balanced",
+      "name": "Balanced",
+      "author": "Axolotl",
+      "version": "1.0",
+      "tags": ["performance", "desktop"],
+      "devices": ["desktop"],
+      "notes": "Normal pixels with the safe performance mods on. Good starting point for most desktops.",
+      "recommended": true,
+      "settings": { "scale": "", "renderScale": "", "forceWebgl": false, "noShaderWarm": true, "nomods": false, "touch": false, "profiler": false },
+      "mods": [
+        { "slug": "entityculling", "title": "EntityCulling" },
+        { "slug": "moreculling", "title": "MoreCulling" },
+        { "slug": "ferrite-core", "title": "FerriteCore" }
+      ],
+      "packs": [],
+      "options": { "renderDistance": 8, "particles": "all", "graphics": "fast", "clouds": "fast", "entityShadows": true, "mipmapLevels": 2 }
+    },
+    {
+      "id": "big-mobs",
+      "name": "Big Mobs",
+      "author": "Axolotl",
+      "version": "1.0",
+      "tags": ["performance", "fun"],
+      "devices": ["desktop", "lowend"],
+      "notes": "For packs with huge entity models like Ice and Fire ports. Cuts hidden faces and shortens mob draw range.",
+      "settings": { "scale": "", "renderScale": "0.75", "forceWebgl": false, "noShaderWarm": true, "nomods": false, "touch": false, "profiler": false },
+      "mods": [
+        { "slug": "entityculling", "title": "EntityCulling" },
+        { "slug": "moreculling", "title": "MoreCulling" },
+        { "slug": "modelfix", "title": "Model Gap Fix" }
+      ],
+      "packs": [],
+      "options": { "entityShadows": false, "renderDistance": 6, "entityDistance": "75%", "particles": "decreased" }
+    },
+    {
+      "id": "phone-lite",
+      "name": "Phone Lite",
+      "author": "Axolotl",
+      "version": "1.0",
+      "tags": ["performance", "phone"],
+      "devices": ["phone", "android"],
+      "notes": "Touch controls on, low pixels, no shader warm-up. Built for phones and tablets.",
+      "settings": { "scale": "0.5", "renderScale": "0.5", "forceWebgl": true, "noShaderWarm": true, "nomods": false, "touch": true, "profiler": false },
+      "mods": [
+        { "slug": "entityculling", "title": "EntityCulling" }
+      ],
+      "packs": [],
+      "options": { "renderDistance": 4, "particles": "minimal", "graphics": "fast", "clouds": "off", "entityShadows": false }
+    },
+    {
+      "id": "qol-fun-pack",
+      "name": "QoL and Fun Starter",
+      "author": "Axolotl",
+      "version": "1.0",
+      "tags": ["qol", "fun", "modpackish"],
+      "devices": ["desktop"],
+      "notes": "Not a pure performance config. Adds quality-of-life mods on top of the performance set.",
+      "settings": { "scale": "", "renderScale": "", "forceWebgl": false, "noShaderWarm": true, "nomods": false, "touch": false, "profiler": false },
+      "mods": [
+        { "slug": "entityculling", "title": "EntityCulling" },
+        { "slug": "ferrite-core", "title": "FerriteCore" }
+      ],
+      "packs": [],
+      "options": { "renderDistance": 8 }
+    },
+    {
+      "id": "visual-lite",
+      "name": "Visual Lite",
+      "author": "Axolotl",
+      "version": "1.0",
+      "tags": ["visuals", "performance"],
+      "devices": ["desktop"],
+      "notes": "Keeps the picture sharp but drops the costly parts: no entity shadows, no animated textures.",
+      "settings": { "scale": "", "renderScale": "1", "forceWebgl": false, "noShaderWarm": false, "nomods": false, "touch": false, "profiler": false },
+      "mods": [
+        { "slug": "immediatelyfast", "title": "ImmediatelyFast" }
+      ],
+      "packs": [],
+      "options": { "entityShadows": false, "animatedTextures": false, "clouds": "fast", "mipmapLevels": 2 }
+    }
+  ]
+}

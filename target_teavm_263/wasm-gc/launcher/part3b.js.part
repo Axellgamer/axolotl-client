@@ -1,0 +1,700 @@
+	/* ---------- performance panel: working mods, settings, community configs ---------- */
+	I.speed = I.speed || "M13 2L4 14h6l-1 8 9-12h-6z";
+	var CFG_OVERLAY_KEY = "axolotl.community.overlay";
+	var CFG_SAVE_DIR = "/config/axolotl-configs";
+	var perfState = { tab: "mods", tag: "all", openId: "", busy: "", configs: null, error: "", device: null, send: false, pending: null, pendingError: "" };
+	var PERF_TAGS = ["all", "performance", "qol", "fun", "visuals", "modpackish", "potato", "chromebook", "phone", "desktop", "featured", "recommended"];
+
+	// Every entry is a Fabric mod that runs on the browser client (pure Java or safe client code).
+	// test: "tested" means we have run it here. "untested" means it should work but nobody checked.
+	var PERF_MODS = [
+		{ slug: "entityculling", name: "EntityCulling", keys: ["entityculling"], test: "tested",
+			note: "Stops drawing mobs and blocks that a wall hides.", gain: "Big gain with many mobs." },
+		{ slug: "moreculling", name: "MoreCulling", keys: ["moreculling"], test: "tested",
+			note: "Skips hidden block and mob faces. Good with big models.", gain: "Good gain with big entity models." },
+		{ slug: "immediatelyfast", name: "ImmediatelyFast", keys: ["immediatelyfast"], test: "tested",
+			note: "Faster text, maps and items held in the hand.", gain: "Small to medium gain everywhere." },
+		{ slug: "lithium", name: "Lithium", keys: ["lithium"], test: "tested",
+			note: "Faster game logic: mobs, blocks and ticks.", gain: "Medium gain in busy worlds." },
+		{ slug: "ferrite-core", name: "FerriteCore", keys: ["ferritecore", "ferrite-core"], test: "tested",
+			note: "Saves memory. It does not raise frame rate.", gain: "Memory only. Helps big modpacks." },
+		{ slug: "c2me-fabric", name: "C2ME", keys: ["c2me"], test: "tested",
+			note: "Faster chunk load and world generation.", gain: "Big gain when you move fast." },
+		{ slug: "krypton", name: "Krypton", keys: ["krypton"], test: "tested",
+			note: "Faster network code. Mostly helps on servers.", gain: "Helps on busy servers." },
+		{ slug: "noisium", name: "Noisium", keys: ["noisium"], test: "untested",
+			note: "Faster world generation. No visual change.", gain: "Faster new land." },
+		{ slug: "scalablelux", name: "ScalableLux", keys: ["scalablelux"], test: "untested",
+			note: "Faster light updates. Uses the same light engine results.", gain: "Removes light lag spikes." },
+		{ slug: "modelfix", name: "Model Gap Fix", keys: ["modelfix", "model-gap-fix"], test: "untested",
+			note: "Cheaper drawing for mobs with many small parts.", gain: "Helps Ice and Fire style models." },
+		{ slug: "badoptimizations", name: "BadOptimizations", keys: ["badoptimizations"], test: "untested",
+			note: "Many small fixes that remove stutter.", gain: "Small gain in many places." },
+		{ slug: "modernfix", name: "ModernFix", keys: ["modernfix"], test: "untested",
+			note: "Faster start and less memory. Some options change game behaviour.", gain: "Faster start." },
+		{ slug: "dynamic-fps", name: "Dynamic FPS", keys: ["dynamicfps", "dynamic-fps"], test: "tested",
+			note: "Lowers frame rate when the window is in the back.", gain: "Saves battery. No gain in play." }
+	];
+	var PERF_BLOCKED = [
+		["Sodium", "It replaces the renderer with desktop OpenGL."],
+		["Embeddium", "Same as Sodium, for Forge."],
+		["Rubidium", "Same as Sodium, for Forge."],
+		["Iris", "Shader loader that needs Sodium."],
+		["OptiFabric", "Needs OptiFine, which is a closed desktop renderer."],
+		["VulkanMod", "Native Vulkan renderer."],
+		["Nvidium", "Native NVIDIA renderer."],
+		["Voxy", "Needs Sodium."],
+		["Canvas", "Replaces the renderer."],
+		["Ixeris", "Hooks desktop GLFW threads."],
+		["Physics Mod", "Ships a native C++ binary."]
+	];
+
+	function perfNorm(v) { return String(v === null || v === undefined ? "" : v).toLowerCase().replace(/[^a-z0-9]+/g, ""); }
+	function perfModMatch(mods, entry) {
+		for (var i = 0; i < mods.length; i++) {
+			var m = mods[i];
+			var file = String(m.file || "").toLowerCase();
+			var id = perfNorm(m.id);
+			var name = perfNorm(m.name);
+			for (var k = 0; k < entry.keys.length; k++) {
+				var key = String(entry.keys[k]).toLowerCase();
+				if (file.indexOf(key) >= 0) { return m; }
+				if (id && id === perfNorm(key)) { return m; }
+			}
+			if (name && name === perfNorm(entry.name)) { return m; }
+		}
+		return null;
+	}
+
+	/* ---- device profile: GPU, memory, cores and screen ---- */
+	function perfDevice() {
+		if (perfState.device) { return perfState.device; }
+		var out = { gpu: "", ram: 0, cores: 0, touch: false, kind: "desktop", words: [] };
+		try {
+			var canvas = doc.createElement("canvas");
+			var gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+			if (gl) {
+				var ext = gl.getExtension("WEBGL_debug_renderer_info");
+				out.gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : (gl.getParameter(gl.RENDERER) || ""));
+			}
+		} catch (e) { out.gpu = ""; }
+		out.ram = Number(navigator.deviceMemory || 0);
+		out.cores = Number(navigator.hardwareConcurrency || 0);
+		out.touch = ("ontouchstart" in window) || (Number(navigator.maxTouchPoints) > 0);
+		var gpu = out.gpu.toLowerCase();
+		if (out.touch) { out.kind = "phone"; }
+		if (/adreno|mali|powervr|videocore/.test(gpu)) { out.kind = "phone"; }
+		if (/android|iphone|ipad|cros/.test(String(navigator.userAgent || "").toLowerCase())) { out.kind = "chromebook"; }
+		if (out.kind === "desktop" && out.ram && out.ram <= 4) { out.kind = "lowend"; }
+		if (out.kind === "desktop" && /intel.*(hd|uhd) graphics/.test(gpu)) { out.kind = "lowend"; }
+		if (out.kind === "desktop" && /rtx|radeon rx|apple m/.test(gpu)) { out.kind = "desktop"; }
+		out.words = [out.kind, gpu];
+		if (out.touch) { out.words.push("touch"); }
+		if (out.ram) { out.words.push(out.ram + "gb"); }
+		perfState.device = out;
+		return out;
+	}
+	function perfDeviceLabel() {
+		var d = perfDevice();
+		var bits = [];
+		if (d.gpu) { bits.push(d.gpu.slice(0, 44)); }
+		if (d.ram) { bits.push(d.ram + " GB RAM"); }
+		if (d.cores) { bits.push(d.cores + " cores"); }
+		if (!bits.length) { bits.push("Unknown device"); }
+		return bits.join(" \u00b7 ");
+	}
+	function perfConfigFitsDevice(cfg) {
+		var d = perfDevice(), want = [], i;
+		var devices = Array.isArray(cfg.devices) ? cfg.devices : [];
+		for (i = 0; i < devices.length; i++) { want.push(perfNorm(devices[i])); }
+		var tags = Array.isArray(cfg.tags) ? cfg.tags : [];
+		for (i = 0; i < tags.length; i++) { want.push(perfNorm(tags[i])); }
+		var mine = [];
+		for (i = 0; i < d.words.length; i++) { mine.push(perfNorm(d.words[i])); }
+		for (i = 0; i < mine.length; i++) {
+			if (!mine[i]) { continue; }
+			for (var j = 0; j < want.length; j++) {
+				if (want[j] && (want[j].indexOf(mine[i]) >= 0 || mine[i].indexOf(want[j]) >= 0)) { return true; }
+			}
+		}
+		return false;
+	}
+
+	/* ---- community config list: one JSON file in the repo, embedded at stage time ---- */
+	function perfBuiltinConfigs() {
+		return { schema: 1, configs: [
+			{ id: "potato-web", name: "Potato Web", author: "Axolotl", tags: ["performance", "potato", "chromebook"], devices: ["lowend", "chromebook"],
+			  notes: "Lowest pixels and no warm-up. The fastest way to play on a weak laptop.",
+			  featured: true, recommended: true,
+			  settings: { scale: "0.5", renderScale: "0.5", forceWebgl: true, noShaderWarm: true, nomods: false, touch: false, profiler: false },
+			  mods: [{ slug: "entityculling", title: "EntityCulling" }, { slug: "immediatelyfast", title: "ImmediatelyFast" }],
+			  packs: [], options: { renderDistance: 4, particles: "minimal", graphics: "fast", clouds: "off", entityShadows: false } },
+			{ id: "balanced", name: "Balanced", author: "Axolotl", tags: ["performance", "recommended"], devices: ["desktop"],
+			  notes: "Normal render scale with the safe performance mods on.",
+			  recommended: true,
+			  settings: { scale: "", renderScale: "", forceWebgl: false, noShaderWarm: true, nomods: false, touch: false, profiler: false },
+			  mods: [{ slug: "entityculling", title: "EntityCulling" }, { slug: "moreculling", title: "MoreCulling" }, { slug: "ferrite-core", title: "FerriteCore" }],
+			  packs: [], options: { renderDistance: 8, particles: "all", graphics: "fast", clouds: "fast", entityShadows: true } }
+		] };
+	}
+	function perfLoadConfigs() {
+		if (perfState.configs) { return Promise.resolve(perfState.configs); }
+		var helper = window.__axolotlCommunityConfigs;
+		if (helper && typeof helper.list === "function") {
+			return helper.list().then(function (list) {
+				perfState.configs = perfNormalizeConfigs({ configs: list });
+				return perfState.configs;
+			}, function () {
+				perfState.configs = perfNormalizeConfigs(perfBuiltinConfigs());
+				return perfState.configs;
+			});
+		}
+		var inline = window.__AXOLOTL_COMMUNITY_CONFIGS;
+		var take = function (data) {
+			return perfNormalizeConfigs(data);
+		};
+		if (inline) {
+			perfState.configs = take(inline);
+			return Promise.resolve(perfState.configs);
+		}
+		return fetch("configs/community.json", { cache: "no-store" }).then(function (r) {
+			if (!r.ok) { throw new Error("HTTP " + r.status); }
+			return r.json();
+		}).then(function (data) {
+			perfState.configs = take(data);
+			return perfState.configs;
+		}).catch(function (e) {
+			perfState.error = "Could not load the community list (" + (e && e.message ? e.message : e) + "). Showing the built-in presets.";
+			perfState.configs = take(perfBuiltinConfigs());
+			return perfState.configs;
+		});
+	}
+	function perfNormalizeConfigs(data) {
+		var list = data && Array.isArray(data.configs) ? data.configs : (Array.isArray(data) ? data : []);
+		var out = [];
+		for (var i = 0; i < list.length; i++) {
+			var c = list[i];
+			if (!c || !c.id || !c.name) { continue; }
+			out.push({
+				id: String(c.id), name: String(c.name), author: String(c.author || "Unknown"),
+				version: String(c.version || ""), notes: String(c.notes || ""),
+				tags: Array.isArray(c.tags) ? c.tags.map(String) : [],
+				devices: Array.isArray(c.devices) ? c.devices.map(String) : [],
+				featured: !!c.featured, recommended: !!c.recommended,
+				settings: c.settings && typeof c.settings === "object" ? c.settings : {},
+				mods: Array.isArray(c.mods) ? c.mods : [],
+				packs: Array.isArray(c.packs) ? c.packs : [],
+				options: c.options && typeof c.options === "object" ? c.options : {}
+			});
+		}
+		return out;
+	}
+	function perfOverlay() {
+		var o = readJson(CFG_OVERLAY_KEY, null);
+		return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+	}
+	function perfSetFlag(id, flag, on) {
+		var o = perfOverlay(), rec = o[id] && typeof o[id] === "object" ? o[id] : {};
+		if (on) { rec[flag] = true; } else { delete rec[flag]; }
+		o[id] = rec;
+		writeJson(CFG_OVERLAY_KEY, o);
+	}
+	function perfFlags(cfg) {
+		var over = perfOverlay()[cfg.id] || {};
+		return {
+			featured: over.featured === undefined ? !!cfg.featured : !!over.featured,
+			recommended: over.recommended === undefined ? !!cfg.recommended : !!over.recommended
+		};
+	}
+	function perfSortedConfigs(list) {
+		var copy = list.slice();
+		copy.sort(function (a, b) {
+			var fa = perfFlags(a), fb = perfFlags(b);
+			if (fa.featured !== fb.featured) { return fa.featured ? -1 : 1; }
+			if (fa.recommended !== fb.recommended) { return fa.recommended ? -1 : 1; }
+			return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1;
+		});
+		return copy;
+	}
+	function perfTagList() {
+		var seen = {}, out = [];
+		for (var i = 0; i < PERF_TAGS.length; i++) { seen[PERF_TAGS[i]] = true; out.push(PERF_TAGS[i]); }
+		var list = perfState.configs || [];
+		for (var j = 0; j < list.length; j++) {
+			var tags = list[j].tags;
+			for (var k = 0; k < tags.length; k++) {
+				var t = String(tags[k]).toLowerCase();
+				if (!seen[t]) { seen[t] = true; out.push(t); }
+			}
+		}
+		return out;
+	}
+	function perfConfigMatches(cfg, tag) {
+		if (!tag || tag === "all") { return true; }
+		var flags = perfFlags(cfg);
+		if (tag === "featured") { return flags.featured; }
+		if (tag === "recommended") { return flags.recommended; }
+		for (var i = 0; i < cfg.tags.length; i++) { if (String(cfg.tags[i]).toLowerCase() === tag) { return true; } }
+		for (var j = 0; j < cfg.devices.length; j++) { if (perfNorm(cfg.devices[j]).indexOf(perfNorm(tag)) >= 0) { return true; } }
+		return false;
+	}
+
+	/* ---- render: page + tabs ---- */
+	function renderPerformancePage(el) {
+		el.appendChild(pageIntro("Performance tools for this browser: the mods that work, the settings that change speed, and community configs made by other players.", [
+			btnEl("Mods and settings", function () { perfState.tab = "mods"; perfState.openId = ""; renderPanel("performance"); }, perfState.tab === "mods" ? "primary" : "", "speed"),
+			btnEl("Community configs", function () { perfState.tab = "configs"; perfState.openId = ""; renderPanel("performance"); }, perfState.tab === "configs" ? "primary" : "", "list")
+		]));
+		if (perfState.tab === "configs") { renderPerfConfigs(el); } else { renderPerfMods(el); }
+	}
+
+	function renderPerfMods(el) {
+		el.appendChild(h("h3", { text: "Performance mods that work here" }));
+		el.appendChild(h("p", { class: "ax-note", style: "display:block;margin:0 0 10px", text: "Install the ones you want, then switch them off or on without removing them. Mods apply at the next launch." }));
+		var list = h("div", { class: "ax-list" }, [emptyEl("Checking installed mods...")]);
+		el.appendChild(list);
+		loadMods(true).then(function (st) {
+			if (page !== "performance" || perfState.tab !== "mods") { return; }
+			clear(list);
+			PERF_MODS.forEach(function (entry) {
+				var found = perfModMatch(st.mods || [], entry);
+				var actions = [];
+				if (found) {
+					var toggle = h("input", { type: "checkbox" });
+					toggle.checked = !!found.enabled;
+					toggle.addEventListener("change", function () {
+						toggleModFile(found.file).then(function (onNow) {
+							toast(entry.name + (onNow ? " enabled." : " disabled.") + " Relaunch the game to apply.");
+						}).catch(function (e) { toggle.checked = !!found.enabled; toast("Could not change " + entry.name + ": " + (e && e.message ? e.message : e)); });
+					});
+					actions.push(h("label", { class: "ax-switch", title: "Enable or disable " + entry.name }, [toggle, h("span")]));
+				} else {
+					var installing = perfState.busy === entry.slug;
+					var installBtn = btnEl(installing ? "Installing..." : "Install", function () {
+						if (perfState.busy) { return; }
+						perfInstall(entry);
+					}, "primary", "download");
+					installBtn.disabled = !!perfState.busy;
+					actions.push(installBtn);
+				}
+				var sub = entry.note + " " + entry.gain + (entry.test === "untested" ? " Not checked in this client yet." : " Checked in this client.");
+				var row = rowEl(entry.name + (found ? (found.enabled ? "" : "  (disabled)") : ""), sub, actions, h("div", { class: "ax-icon-box" }, [iconEl("speed", 20)]));
+				if (entry.test === "untested") { row.querySelector(".rowmain").appendChild(h("div", { class: "rowsub", text: "Untested" })); }
+				list.appendChild(row);
+			});
+		}).catch(function (e) {
+			clear(list);
+			list.appendChild(emptyEl("Could not read the mod store: " + (e && e.message ? e.message : e)));
+		});
+
+		el.appendChild(h("h3", { text: "Do not install these" }));
+		var blocked = h("div", { class: "ax-list" });
+		PERF_BLOCKED.forEach(function (pair) {
+			blocked.appendChild(rowEl(pair[0], pair[1], [], h("div", { class: "ax-icon-box" }, [iconEl("help", 20)])));
+		});
+		el.appendChild(blocked);
+
+		renderPerfSettings(el);
+		renderPerfTips(el);
+	}
+
+	function perfInstall(entry) {
+		perfState.busy = entry.slug;
+		renderPanel("performance");
+		installModProject({ title: entry.name, slug: entry.slug }, entry.slug).then(function () {
+			perfState.busy = "";
+			toast("Installed " + entry.name + ". Relaunch the game to load it.");
+			loadMods(true);
+			renderPanel("performance");
+			refreshHomeData();
+		}).catch(function (e) {
+			perfState.busy = "";
+			toast("Could not install " + entry.name + ": " + (e && e.message ? e.message : e));
+			renderPanel("performance");
+		});
+	}
+
+	function perfCheckField(id, title, desc, checked) {
+		var input = h("input", { type: "checkbox", id: id });
+		input.checked = !!checked;
+		return { input: input, el: h("div", { class: "ax-field ax-check" }, [
+			h("div", null, [h("label", { for: id, text: title }), h("small", { text: desc })]),
+			h("label", { class: "ax-switch" }, [input, h("span")])
+		]) };
+	}
+
+	function renderPerfSettings(el, onChange) {
+		var cur = loadSettings();
+		el.appendChild(h("h3", { text: "Settings that change speed" }));
+		var scaleSel = h("select", { "aria-label": "Viewport render scale" }, [
+			h("option", { value: "", text: "Auto (recommended)" }),
+			h("option", { value: "0.5", text: "0.5x" }),
+			h("option", { value: "0.75", text: "0.75x" }),
+			h("option", { value: "1", text: "1x" }),
+			h("option", { value: "1.5", text: "1.5x" }),
+			h("option", { value: "2", text: "2x" })
+		]);
+		scaleSel.value = cur.scale || "";
+		var rsSel = h("select", { "aria-label": "3D scene scale" }, [
+			h("option", { value: "", text: "Auto" }),
+			h("option", { value: "1", text: "100%" }),
+			h("option", { value: "0.75", text: "75%" }),
+			h("option", { value: "0.5", text: "50%" })
+		]);
+		rsSel.value = cur.renderScale || "";
+		var gfxSel = h("select", { "aria-label": "Graphics API" }, [
+			h("option", { value: "auto", text: "Auto (WebGPU when available, else WebGL2)" }),
+			h("option", { value: "webgl2", text: "WebGL2" })
+		]);
+		gfxSel.value = cur.forceWebgl ? "webgl2" : "auto";
+		var cNoWarm = perfCheckField("ax-perf-nowarm", "Skip shader warm-up", "Starts faster. Shaders build on first use.", cur.noShaderWarm);
+		var cNoMods = perfCheckField("ax-perf-nomods", "Start without mods", "Loads the vanilla game only.", cur.nomods);
+		var cTouch = perfCheckField("ax-perf-touch", "Touch controls", "On-screen controls for touch screens.", cur.touch);
+		el.appendChild(h("div", { class: "ax-form" }, [
+			h("div", { class: "ax-field" }, [h("label", { text: "Viewport render scale" }), scaleSel,
+				h("small", { text: "Lower values draw fewer pixels. This is the strongest speed change." })]),
+			h("div", { class: "ax-field" }, [h("label", { text: "3D scene scale" }), rsSel,
+				h("small", { text: "Draws the world at a fraction of the window. The interface stays sharp." })]),
+			h("div", { class: "ax-field" }, [h("label", { text: "Graphics API" }), gfxSel,
+				h("small", { text: "WebGL2 is the safest. Auto tries WebGPU first." })]),
+			cNoWarm.el, cNoMods.el, cTouch.el
+		]));
+		var read = function () {
+			return {
+				scale: scaleSel.value, renderScale: rsSel.value, forceWebgl: gfxSel.value === "webgl2",
+				noShaderWarm: cNoWarm.input.checked, nomods: cNoMods.input.checked,
+				touch: cTouch.input.checked, profiler: !!cur.profiler
+			};
+		};
+		el.appendChild(h("div", { class: "ax-actions" }, [
+			btnEl("Save settings", function () {
+				saveSettings(read());
+				toast("Performance settings saved. They apply at the next launch.");
+				if (onChange) { onChange(); }
+			}, "primary", "gear"),
+			btnEl("Potato preset", function () {
+				saveSettings({ scale: "0.5", renderScale: "0.5", forceWebgl: true, noShaderWarm: true, nomods: false, touch: cur.touch, profiler: !!cur.profiler });
+				toast("Potato preset saved. Lowest pixels for weak devices.");
+				renderPanel("performance");
+			}, "", "speed"),
+			btnEl("Quality preset", function () {
+				saveSettings({ scale: "", renderScale: "", forceWebgl: false, noShaderWarm: false, nomods: false, touch: cur.touch, profiler: !!cur.profiler });
+				toast("Quality preset saved. Full pixels and shader warm-up on.");
+				renderPanel("performance");
+			}, "", "gear")
+		]));
+	}
+
+	function renderPerfTips(el) {
+		el.appendChild(h("h3", { text: "Resource pack tips" }));
+		el.appendChild(h("p", { class: "ax-note", style: "display:block;margin:0 0 10px", text: "Packs cost speed too. These changes are free and need no mod." }));
+		var rows = [
+			["Keep 16x textures", "HD packs use memory and load time. Drop 128x and 256x packs on weak devices."],
+			["No animated textures", "Fire, water and portals upload a new picture every frame. A pack without them is a big win."],
+			["No connected textures", "A pack with connected glass and blocks costs extra draw calls."],
+			["Small mob textures", "Big modded mobs often ship 128x or 256x skins. Half-size skins help a lot."],
+			["Mipmap 0 or 1", "High mipmaps blur the picture and cost memory. The game video settings hold this."],
+			["Entity shadows off", "Shadows for many mobs cost draw calls. The game video settings hold this."]
+		];
+		var list = h("div", { class: "ax-list" });
+		rows.forEach(function (r) { list.appendChild(rowEl(r[0], r[1], [], h("div", { class: "ax-icon-box" }, [iconEl("palette", 20)]))); });
+		el.appendChild(list);
+	}
+
+	/* ---- community configs tab ---- */
+	function renderPerfConfigs(el) {
+		var dev = perfDevice();
+		el.appendChild(h("p", { class: "ax-note", style: "display:block;margin:0 0 8px", text: "Your device: " + perfDeviceLabel() + "." }));
+		var tagRow = h("div", { class: "ax-row-actions", style: "flex-wrap:wrap;margin-bottom:10px" });
+		el.appendChild(tagRow);
+		var body = h("div", null, [emptyEl("Loading community configs...")]);
+		el.appendChild(body);
+		perfLoadConfigs().then(function (list) {
+			if (page !== "performance" || perfState.tab !== "configs") { return; }
+			clear(tagRow);
+			perfTagList().forEach(function (tag) {
+				var label = tag === "all" ? "All" : tag.charAt(0).toUpperCase() + tag.slice(1);
+				var btn = btnEl(label, function () { perfState.tag = tag; perfState.openId = ""; renderPanel("performance"); }, perfState.tag === tag ? "primary" : "");
+				tagRow.appendChild(btn);
+			});
+			clear(body);
+			if (perfState.error) { body.appendChild(h("p", { class: "ax-note", style: "display:block", text: perfState.error })); }
+			var sendRow = h("div", { class: "ax-row-actions", style: "flex-wrap:wrap;margin-bottom:10px" });
+			sendRow.appendChild(btnEl(perfState.send ? "Close the form" : "Send your config", function () {
+				perfState.send = !perfState.send;
+				renderPanel("performance");
+			}, perfState.send ? "" : "primary", "upload"));
+			if (devPassword()) {
+				sendRow.appendChild(btnEl("Pending configs", function () { perfState.pending = "loading"; renderPanel("performance"); }, "", "help"));
+			}
+			body.appendChild(sendRow);
+			if (perfState.send) { body.appendChild(perfSendForm()); }
+			if (perfState.pending === "loading") { body.appendChild(perfPendingList()); }
+			if (perfState.openId) {
+				var open = null;
+				for (var i = 0; i < list.length; i++) { if (list[i].id === perfState.openId) { open = list[i]; break; } }
+				if (open) { body.appendChild(perfConfigDetail(open)); }
+			}
+			var shown = perfSortedConfigs(list).filter(function (c) { return perfConfigMatches(c, perfState.tag); });
+			var listEl = h("div", { class: "ax-list" });
+			if (!shown.length) { listEl.appendChild(emptyEl("No config matches this tag yet.")); }
+			shown.forEach(function (cfg) {
+				var flags = perfFlags(cfg);
+				var parts = [];
+				if (perfConfigFitsDevice(cfg)) { parts.push("For your device"); }
+				if (cfg.author) { parts.push("by " + cfg.author); }
+				if (cfg.version) { parts.push("v" + cfg.version); }
+				parts.push((cfg.mods || []).length + " mods");
+				if ((cfg.packs || []).length) { parts.push(cfg.packs.length + " packs"); }
+				var sub = parts.join(" \u00b7 ") + (cfg.notes ? " \u00b7 " + cfg.notes : "");
+				var openBtn = btnEl(perfState.openId === cfg.id ? "Close" : "Details", function () {
+					perfState.openId = perfState.openId === cfg.id ? "" : cfg.id;
+					renderPanel("performance");
+				}, perfState.openId === cfg.id ? "" : "primary", "file");
+				var row = rowEl((flags.featured ? "[Featured] " : "") + (flags.recommended ? "[Recommended] " : "") + cfg.name, sub, [openBtn], h("div", { class: "ax-icon-box" }, [iconEl("speed", 20)]));
+				var tagLine = h("div", { class: "rowsub" });
+				(cfg.tags || []).forEach(function (t) {
+					tagLine.appendChild(h("span", { class: "ax-tag", style: "display:inline-block;padding:1px 6px;margin:2px 4px 0 0;border-radius:6px;background:#ffffff1a", text: String(t) }));
+				});
+				if (tagLine.childNodes.length) { row.querySelector(".rowmain").appendChild(tagLine); }
+				listEl.appendChild(row);
+			});
+			body.appendChild(listEl);
+		});
+	}
+
+	function perfConfigDetail(cfg) {
+		var flags = perfFlags(cfg);
+		var wrap = h("div", { class: "ax-section", style: "margin-bottom:14px" });
+		wrap.appendChild(h("h3", { text: (flags.featured ? "[Featured] " : "") + (flags.recommended ? "[Recommended] " : "") + cfg.name }));
+		var meta = [];
+		if (cfg.author) { meta.push("by " + cfg.author); }
+		if (cfg.version) { meta.push("version " + cfg.version); }
+		if (cfg.notes) { meta.push(cfg.notes); }
+		wrap.appendChild(h("p", { class: "ax-note", style: "display:block;margin:0 0 10px", text: meta.join(" \u00b7 ") }));
+		var s = cfg.settings || {};
+		var lines = [
+			["Viewport render scale", s.scale ? s.scale + "x" : "Auto"],
+			["3D scene scale", s.renderScale ? Math.round(Number(s.renderScale) * 100) + "%" : "Auto"],
+			["Graphics API", s.forceWebgl ? "WebGL2" : "Auto"],
+			["Skip shader warm-up", s.noShaderWarm ? "On" : "Off"],
+			["Start without mods", s.nomods ? "On" : "Off"],
+			["Touch controls", s.touch ? "On" : "Off"]
+		];
+		var table = h("div", { class: "ax-list" });
+		lines.forEach(function (pair) { table.appendChild(rowEl(pair[0], pair[1], [], h("div", { class: "ax-icon-box" }, [iconEl("gear", 20)]))); });
+		wrap.appendChild(table);
+		if ((cfg.mods || []).length) {
+			wrap.appendChild(h("h3", { text: "Mods in this config" }));
+			var mods = h("div", { class: "ax-list" });
+			cfg.mods.forEach(function (m) {
+				var slug = String(m.slug || m.project || m.title || "");
+				mods.appendChild(rowEl(String(m.title || slug), "Modrinth: " + slug, [], h("div", { class: "ax-icon-box" }, [iconEl("puzzle", 20)])));
+			});
+			wrap.appendChild(mods);
+		}
+		if ((cfg.packs || []).length) {
+			wrap.appendChild(h("h3", { text: "Resource packs in this config" }));
+			var packs = h("div", { class: "ax-list" });
+			cfg.packs.forEach(function (p) { packs.appendChild(rowEl(String(p.name || p), "", [], h("div", { class: "ax-icon-box" }, [iconEl("palette", 20)]))); });
+			wrap.appendChild(packs);
+		}
+		var optKeys = cfg.options ? Object.keys(cfg.options) : [];
+		if (optKeys.length) {
+			wrap.appendChild(h("h3", { text: "Game video options" }));
+			wrap.appendChild(h("p", { class: "ax-note", style: "display:block;margin:0 0 8px", text: "Set these in the game video settings. The launcher does not change them." }));
+			var optList = h("div", { class: "ax-list" });
+			optKeys.forEach(function (k) {
+				var v = cfg.options[k];
+				optList.appendChild(rowEl(String(k), String(v === true ? "On" : (v === false ? "Off" : v)), [], h("div", { class: "ax-icon-box" }, [iconEl("gear", 20)])));
+			});
+			wrap.appendChild(optList);
+		}
+		var actions = h("div", { class: "ax-actions", style: "flex-wrap:wrap;margin-top:12px" });
+		actions.appendChild(btnEl("Download config", function () { perfDownloadConfig(cfg); }, "", "download"));
+		actions.appendChild(btnEl("Use these settings", function () {
+			if (!window.confirm("Use the settings from " + cfg.name + "? Your current launcher settings will be replaced.")) { return; }
+			perfApplySettings(cfg);
+			toast("Settings from " + cfg.name + " saved. They apply at the next launch.");
+			renderPanel("performance");
+		}, "primary", "gear"));
+		if ((cfg.mods || []).length) {
+			actions.appendChild(btnEl("Install its mods", function () {
+				if (perfState.busy) { return; }
+				if (!window.confirm("Install " + cfg.mods.length + " mods from Modrinth? This can take a while.")) { return; }
+				perfInstallConfigMods(cfg);
+			}, "", "download"));
+		}
+		wrap.appendChild(actions);
+		if (devPassword()) {
+			var admin = h("div", { class: "ax-row-actions", style: "flex-wrap:wrap;margin-top:8px" });
+			admin.appendChild(btnEl(flags.recommended ? "Remove Recommended" : "Mark Recommended", function () {
+				perfSetFlag(cfg.id, "recommended", !flags.recommended);
+				toast(flags.recommended ? "Recommended tag removed." : "Recommended tag added.");
+				renderPanel("performance");
+			}, "", "help"));
+			admin.appendChild(btnEl(flags.featured ? "Remove Featured" : "Mark Featured", function () {
+				perfSetFlag(cfg.id, "featured", !flags.featured);
+				toast(flags.featured ? "Featured tag removed." : "Featured tag added.");
+				renderPanel("performance");
+			}, "", "store"));
+			wrap.appendChild(h("p", { class: "ax-note", style: "display:block;margin:10px 0 4px", text: "Dev tools: tags are saved in this browser. Featured configs sort to the top." }));
+			wrap.appendChild(admin);
+		}
+		return wrap;
+	}
+
+	function perfSendForm() {
+		var wrap = h("div", { class: "ax-section", style: "margin-bottom:14px" });
+		wrap.appendChild(h("h3", { text: "Send your config" }));
+		wrap.appendChild(h("p", { class: "ax-note", style: "display:block;margin:0 0 8px", text: "Your config goes to the dev first. When the dev approves it, every player sees it without a new download. Fill the name, then pick tags." }));
+		var nameIn = h("input", { type: "text", value: "", placeholder: "Config name", "aria-label": "Config name", style: "width:220px" });
+		var authorIn = h("input", { type: "text", value: String(accountName() || "Player"), placeholder: "Your name", "aria-label": "Your name", style: "width:160px" });
+		var deviceIn = h("input", { type: "text", value: perfDevice().kind, placeholder: "Device, for example school chromebook", "aria-label": "Device", style: "width:200px" });
+		var tagsIn = h("input", { type: "text", value: "performance", placeholder: "performance, qol, fun", "aria-label": "Tags", style: "width:220px" });
+		var notesIn = h("input", { type: "text", value: "", placeholder: "One line about this config", "aria-label": "Notes", style: "width:280px" });
+		wrap.appendChild(h("div", { class: "ax-form" }, [
+			h("div", { class: "ax-field" }, [h("label", { text: "Name" }), nameIn]),
+			h("div", { class: "ax-field" }, [h("label", { text: "Author" }), authorIn]),
+			h("div", { class: "ax-field" }, [h("label", { text: "Device" }), deviceIn]),
+			h("div", { class: "ax-field" }, [h("label", { text: "Tags" }), tagsIn]),
+			h("div", { class: "ax-field" }, [h("label", { text: "Notes" }), notesIn])
+		]));
+		var status = h("p", { class: "ax-note", style: "display:block;margin:6px 0 0", text: "It sends your current launcher settings: viewport scale, world scale, graphics API, warm-up and touch." });
+		var sendBtn = btnEl("Send for approval", function () {
+			var name = String(nameIn.value || "").replace(/^\s+|\s+$/g, "");
+			if (name.length < 3) { status.textContent = "Type a name of at least 3 letters."; return; }
+			var helper = window.__axolotlCommunityConfigs;
+			if (!helper || typeof helper.submit !== "function" || !helper.url()) {
+				status.textContent = "The config service is not set up yet. Ask the dev for the URL.";
+				return;
+			}
+			var tags = String(tagsIn.value || "").split(",").map(function (t) { return String(t).replace(/^\s+|\s+$/g, "").toLowerCase(); }).filter(function (t) { return !!t; });
+			var cur = loadSettings();
+			sendBtn.disabled = true;
+			status.textContent = "Sending...";
+			helper.submit({
+				name: name,
+				author: String(authorIn.value || "").replace(/^\s+|\s+$/g, ""),
+				notes: String(notesIn.value || "").replace(/^\s+|\s+$/g, ""),
+				tags: tags.length ? tags : ["performance"],
+				devices: [String(deviceIn.value || "").replace(/^\s+|\s+$/g, "")],
+				settings: cur, mods: [], packs: [], options: {}
+			}).then(function () {
+				sendBtn.disabled = false;
+				status.textContent = "Sent. The dev will look at it soon.";
+				toast("Config sent for approval.");
+			}, function (e) {
+				sendBtn.disabled = false;
+				status.textContent = "Could not send: " + (e && e.message ? e.message : e);
+			});
+		}, "primary", "upload");
+		wrap.appendChild(h("div", { class: "ax-row-actions", style: "margin-top:10px" }, [sendBtn]));
+		wrap.appendChild(status);
+		return wrap;
+	}
+
+	function perfPendingList() {
+		var wrap = h("div", { class: "ax-section", style: "margin-bottom:14px" });
+		wrap.appendChild(h("h3", { text: "Pending configs" }));
+		var list = h("div", { class: "ax-list" }, [emptyEl("Loading...")]);
+		wrap.appendChild(list);
+		var helper = window.__axolotlCommunityConfigs;
+		if (!helper || typeof helper.pending !== "function" || !helper.url()) {
+			clear(list);
+			list.appendChild(emptyEl("The config service is not set up yet."));
+			return wrap;
+		}
+		helper.pending(devPassword()).then(function (data) {
+			clear(list);
+			var items = data && Array.isArray(data.configs) ? data.configs : [];
+			if (!items.length) { list.appendChild(emptyEl("No configs wait for approval.")); }
+			items.forEach(function (c) {
+				var id = String(c.id || "");
+				var approve = btnEl("Approve", function () {
+					helper.approve(devPassword(), id).then(function () {
+						toast("Config approved. Players see it now.");
+						perfState.configs = null;
+						renderPanel("performance");
+					}, function (e) { toast("Could not approve: " + (e && e.message ? e.message : e)); });
+				}, "primary", "play");
+				var reject = btnEl("Reject", function () {
+					helper.reject(devPassword(), id).then(function () {
+						toast("Config rejected.");
+						renderPanel("performance");
+					}, function (e) { toast("Could not reject: " + (e && e.message ? e.message : e)); });
+				}, "danger", "trash");
+				list.appendChild(rowEl(String(c.name || id), "by " + String(c.author || "Unknown") + (c.notes ? " \u00b7 " + c.notes : ""), [approve, reject], h("div", { class: "ax-icon-box" }, [iconEl("speed", 20)])));
+			});
+		}).catch(function (e) {
+			clear(list);
+			list.appendChild(emptyEl("Could not read pending configs: " + (e && e.message ? e.message : e)));
+		});
+		return wrap;
+	}
+
+	function perfApplySettings(cfg) {
+		var s = cfg.settings || {};
+		var cur = loadSettings();
+		saveSettings({
+			scale: s.scale === undefined ? cur.scale : String(s.scale),
+			renderScale: s.renderScale === undefined ? cur.renderScale : String(s.renderScale),
+			forceWebgl: s.forceWebgl === undefined ? !!cur.forceWebgl : !!s.forceWebgl,
+			noShaderWarm: s.noShaderWarm === undefined ? !!cur.noShaderWarm : !!s.noShaderWarm,
+			nomods: s.nomods === undefined ? !!cur.nomods : !!s.nomods,
+			touch: s.touch === undefined ? !!cur.touch : !!s.touch,
+			profiler: s.profiler === undefined ? !!cur.profiler : !!s.profiler
+		});
+	}
+	function perfInstallConfigMods(cfg) {
+		var list = (cfg.mods || []).slice();
+		var next = function () {
+			if (!list.length) {
+				perfState.busy = "";
+				toast("All mods from " + cfg.name + " are installed. Relaunch the game to load them.");
+				loadMods(true);
+				renderPanel("performance");
+				return;
+			}
+			var m = list.shift();
+			var slug = String(m.slug || m.project || m.title || "");
+			perfState.busy = slug;
+			installModProject({ title: String(m.title || slug), slug: slug }, slug).then(function () {
+				next();
+			}).catch(function (e) {
+				toast("Skipped " + slug + ": " + (e && e.message ? e.message : e));
+				next();
+			});
+		};
+		next();
+	}
+	function perfConfigJson(cfg) {
+		return JSON.stringify({
+			schema: 1, id: cfg.id, name: cfg.name, author: cfg.author, version: cfg.version,
+			tags: cfg.tags, devices: cfg.devices, notes: cfg.notes,
+			settings: cfg.settings || {}, mods: cfg.mods || [], packs: cfg.packs || [], options: cfg.options || {}
+		}, null, 2);
+	}
+	function perfDownloadConfig(cfg) {
+		var text = perfConfigJson(cfg);
+		var safe = String(cfg.id).replace(/[^a-zA-Z0-9._-]+/g, "-");
+		var name = "axolotl-config-" + safe + ".json";
+		try {
+			var blob = new Blob([text], { type: "application/json" });
+			var url = URL.createObjectURL(blob);
+			var a = h("a", { href: url, download: name });
+			doc.body.appendChild(a);
+			a.click();
+			doc.body.removeChild(a);
+			setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+		} catch (e) {}
+		try {
+			putFileBytes(CFG_SAVE_DIR + "/" + safe + ".json", utf8Encode(text)).then(function () {
+				toast("Downloaded " + name + " and saved it in the game files.");
+			}, function () {
+				toast("Downloaded " + name + ".");
+			});
+		} catch (e2) {
+			toast("Downloaded " + name + ".");
+		}
+	}

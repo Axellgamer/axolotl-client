@@ -120,6 +120,26 @@ def patch_mod_reports(text):
     return text
 
 
+def community_configs_url():
+    """Public community config Worker URL (never a secret)."""
+    url = os.environ.get("COMMUNITY_CONFIGS_URL", "").strip()
+    if not url:
+        cfg = REPO / "branding" / "community-configs.txt"
+        if cfg.is_file():
+            first = cfg.read_text(encoding="utf-8").strip()
+            url = first.splitlines()[0].strip() if first else ""
+    return url.rstrip("/")
+
+
+def patch_community_configs(text):
+    url = community_configs_url()
+    text = re.sub(r'\s*<meta name="axolotl-community-configs" content="[^"]*"\s*/?>', "", text)
+    if url and "</head>" in text:
+        meta = '<meta name="axolotl-community-configs" content="%s" />' % html_lib.escape(url, quote=True)
+        text = text.replace("</head>", meta + "\n</head>", 1)
+    return text
+
+
 def patch_html(text):
     pairs = [
         ("<title>webcraft</title>", "<title>Axolotl Client</title>"),
@@ -206,6 +226,162 @@ def launcher_js():
     return "".join(path.read_text(encoding="utf-8") for path in sorted(LAUNCHER_DIR.glob("part*.js.part")))
 
 
+COMMUNITY_CONFIGS = REPO / "configs" / "community.json"
+
+
+COMMUNITY_HELPER = """window.__axolotlCommunityConfigs = (function () {
+\tvar META = "axolotl-community-configs";
+\tvar KEY_CACHE = "axolotl.community.configs";
+\tvar KEY_SETTINGS = "axolotl.launcher.settings";
+\tvar base = (window.__AXOLOTL_COMMUNITY_CONFIGS && window.__AXOLOTL_COMMUNITY_CONFIGS.configs) || [];
+\tvar current = [];
+\tfunction read(key) { try { var raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+\tfunction write(key, value) { try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+\tfunction url() {
+\t\tvar u = "";
+\t\ttry {
+\t\t\tvar m = document.querySelector('meta[name="' + META + '"]');
+\t\t\tif (m) { u = String(m.getAttribute("content") || ""); }
+\t\t} catch (e) {}
+\t\tif (!u && window.__AXOLOTL_COMMUNITY_CONFIGS_URL) { u = String(window.__AXOLOTL_COMMUNITY_CONFIGS_URL); }
+\t\treturn String(u || "").replace(/^\\s+|\\s+$/g, "").replace(/\\/+$/, "");
+\t}
+\tfunction clean(v) { return String(v === null || v === undefined ? "" : v); }
+\tfunction normalize(list) {
+\t\tvar out = [], i, c;
+\t\tfor (i = 0; i < (list || []).length; i++) {
+\t\t\tc = list[i];
+\t\t\tif (!c || !c.id || !c.name) { continue; }
+\t\t\tout.push({
+\t\t\t\tid: clean(c.id), name: clean(c.name), author: clean(c.author), version: clean(c.version),
+\t\t\t\tnotes: clean(c.notes), tags: Array.isArray(c.tags) ? c.tags : [], devices: Array.isArray(c.devices) ? c.devices : [],
+\t\t\t\tfeatured: !!c.featured, recommended: !!c.recommended,
+\t\t\t\tsettings: c.settings && typeof c.settings === "object" ? c.settings : {},
+\t\t\t\tmods: Array.isArray(c.mods) ? c.mods : [], packs: Array.isArray(c.packs) ? c.packs : [],
+\t\t\t\toptions: c.options && typeof c.options === "object" ? c.options : {}
+\t\t\t});
+\t\t}
+\t\treturn out;
+\t}
+\tfunction all() {
+\t\tif (current.length) { return current; }
+\t\tvar cached = normalize(read(KEY_CACHE) || []);
+\t\treturn cached.length ? cached : normalize(base);
+\t}
+\tfunction find(id) {
+\t\tvar items = all(), i;
+\t\tfor (i = 0; i < items.length; i++) { if (items[i].id === clean(id)) { return items[i]; } }
+\t\treturn null;
+\t}
+\tfunction list() {
+\t\tvar cfgUrl = url();
+\t\tif (!cfgUrl) { current = normalize(base); return Promise.resolve(current.slice()); }
+\t\treturn fetch(cfgUrl + "/list", { headers: { Accept: "application/json" } }).then(function (r) {
+\t\t\tif (!r.ok) { throw new Error("HTTP " + r.status); }
+\t\t\treturn r.json();
+\t\t}).then(function (live) {
+\t\t\tvar items = normalize(live && live.configs ? live.configs : []);
+\t\t\tif (!items.length) { current = normalize(base); return current.slice(); }
+\t\t\tcurrent = items;
+\t\t\twrite(KEY_CACHE, items);
+\t\t\treturn items.slice();
+\t\t}).catch(function () {
+\t\t\tcurrent = all();
+\t\t\treturn current.slice();
+\t\t});
+\t}
+\tfunction useSettings(id) {
+\t\tvar cfg = find(id);
+\t\tif (!cfg) { return false; }
+\t\tvar s = cfg.settings || {};
+\t\tvar cur = read(KEY_SETTINGS) || {};
+\t\twrite(KEY_SETTINGS, {
+\t\t\tscale: s.scale === undefined ? clean(cur.scale) : clean(s.scale),
+\t\t\trenderScale: s.renderScale === undefined ? clean(cur.renderScale) : clean(s.renderScale),
+\t\t\tforceWebgl: s.forceWebgl === undefined ? !!cur.forceWebgl : !!s.forceWebgl,
+\t\t\tnoShaderWarm: s.noShaderWarm === undefined ? !!cur.noShaderWarm : !!s.noShaderWarm,
+\t\t\tnomods: s.nomods === undefined ? !!cur.nomods : !!s.nomods,
+\t\t\ttouch: s.touch === undefined ? !!cur.touch : !!s.touch,
+\t\t\tprofiler: s.profiler === undefined ? !!cur.profiler : !!s.profiler
+\t\t});
+\t\treturn true;
+\t}
+\tfunction submit(payload) {
+\t\tvar cfgUrl = url();
+\t\tif (!cfgUrl) { return Promise.reject(new Error("The config service is not set up")); }
+\t\treturn fetch(cfgUrl + "/submit", {
+\t\t\tmethod: "POST",
+\t\t\theaders: { "Content-Type": "application/json", Accept: "application/json" },
+\t\t\tbody: JSON.stringify(payload || {})
+\t\t}).then(function (r) {
+\t\t\treturn r.text().then(function (text) {
+\t\t\t\tvar data = {};
+\t\t\t\ttry { data = text ? JSON.parse(text) : {}; } catch (e) { data = {}; }
+\t\t\t\tif (!r.ok) { throw new Error(data && data.error ? String(data.error) : ("HTTP " + r.status)); }
+\t\t\t\treturn data;
+\t\t\t});
+\t\t});
+\t}
+\tfunction pending(password) {
+\t\tvar cfgUrl = url();
+\t\tif (!cfgUrl) { return Promise.reject(new Error("The config service is not set up")); }
+\t\treturn fetch(cfgUrl + "/pending", { headers: { Accept: "application/json", "X-Admin-Password": String(password || "") } }).then(function (r) {
+\t\t\treturn r.text().then(function (text) {
+\t\t\t\tvar data = {};
+\t\t\t\ttry { data = text ? JSON.parse(text) : {}; } catch (e) { data = {}; }
+\t\t\t\tif (!r.ok) { throw new Error(data && data.error ? String(data.error) : ("HTTP " + r.status)); }
+\t\t\t\treturn data;
+\t\t\t});
+\t\t});
+\t}
+\tfunction decide(password, id, action) {
+\t\tvar cfgUrl = url();
+\t\tif (!cfgUrl) { return Promise.reject(new Error("The config service is not set up")); }
+\t\treturn fetch(cfgUrl + "/" + String(action), {
+\t\t\tmethod: "POST",
+\t\t\theaders: { "Content-Type": "application/json", Accept: "application/json", "X-Admin-Password": String(password || "") },
+\t\t\tbody: JSON.stringify({ id: String(id || "") })
+\t\t}).then(function (r) {
+\t\t\treturn r.text().then(function (text) {
+\t\t\t\tvar data = {};
+\t\t\t\ttry { data = text ? JSON.parse(text) : {}; } catch (e) { data = {}; }
+\t\t\t\tif (!r.ok) { throw new Error(data && data.error ? String(data.error) : ("HTTP " + r.status)); }
+\t\t\t\treturn data;
+\t\t\t});
+\t\t});
+\t}
+\treturn {
+\t\turl: url,
+\t\tlist: list,
+\t\tfind: find,
+\t\tjson: function (id) { var cfg = find(id); return cfg ? JSON.stringify(cfg, null, 2) : ""; },
+\t\tuseSettings: useSettings,
+\t\tsubmit: submit,
+\t\tpending: pending,
+\t\tapprove: function (password, id) { return decide(password, id, "approve"); },
+\t\treject: function (password, id) { return decide(password, id, "reject"); }
+\t};
+})();
+"""
+
+
+def community_configs_js():
+    """Embed configs/community.json and the shared helper so the page and the game both work."""
+    if not COMMUNITY_CONFIGS.is_file():
+        return ""
+    try:
+        data = json.loads(COMMUNITY_CONFIGS.read_text(encoding="utf-8"))
+    except ValueError as err:
+        raise SystemExit("configs/community.json is not valid JSON: %s" % err)
+    text = json.dumps(data, ensure_ascii=True, separators=(",", ":"))
+    out = "window.__AXOLOTL_COMMUNITY_CONFIGS = " + text + ";\n" + COMMUNITY_HELPER
+    lowered = out.lower()
+    for bad in ("</script", "<!--", "]]>"):
+        if bad in lowered:
+            raise SystemExit("community config script contains a forbidden sequence: %s" % bad)
+    return out
+
+
 def _gate_script(html, needle):
     """Wrap the inline game script that contains needle so it runs only in the game frame (?game=1)."""
     def fix(m):
@@ -230,7 +406,7 @@ def inject_launcher(html):
         return html
     if 'id="ax-launcher"' in html:
         return html
-    js = launcher_js()
+    js = community_configs_js() + launcher_js()
     if not js:
         return html
     css = LAUNCHER_CSS.read_text(encoding="utf-8")
@@ -308,6 +484,7 @@ def main():
     index_text = patch_curseforge_proxy(index_text)
     index_text = patch_layout_store(index_text)
     index_text = patch_mod_reports(index_text)
+    index_text = patch_community_configs(index_text)
     index.write_text(rename(inject_launcher(index_text)), encoding="utf-8")
 
     css = site / "minecraft-web.css"
