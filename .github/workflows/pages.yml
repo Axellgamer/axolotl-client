@@ -19,9 +19,6 @@ env:
   JDK25_HOME: ${{ github.workspace }}/.jdks/25
   MC_DIR: ${{ github.workspace }}/.minecraft
   PYTHONUNBUFFERED: "1"
-  CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
-  LAYOUT_STORE_URL: ${{ vars.LAYOUT_STORE_URL }}
-  MOD_REPORTS_URL: ${{ vars.MOD_REPORTS_URL }}
 
 jobs:
   build:
@@ -56,41 +53,6 @@ jobs:
       - name: Python packages
         run: python -m pip install --upgrade pip && python -m pip install -r scripts/requirements-ci.txt brotli
 
-      - name: Deploy layout store Worker
-        id: store
-        continue-on-error: true
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "::notice title=Layout store deploy skipped::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to deploy the layout store Worker."
-            exit 0
-          fi
-          npx --yes wrangler@4 kv namespace list > /tmp/kv-list.json
-          if python3 - <<'PY' > /tmp/ns_id.txt
-          import json, re
-          raw = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', open('/tmp/kv-list.json').read())
-          data = []
-          start = raw.find('[')
-          if start >= 0:
-              try:
-                  data = json.loads(raw[start:])
-              except Exception:
-                  data = []
-          id = next((x.get('id') for x in data if x.get('name') == 'assets'), None)
-          print(id or 'assets')
-          PY
-          if [ -z "$(cat /tmp/ns_id.txt)" ]; then
-            echo "::warning title=No assets kv namespace found; assuming it exists already."
-          fi
-          id="$(cat /tmp/ns_id.txt)"
-          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
-            npx --yes wrangler@4 deploy --project layout-store --env production > /tmp/deploy.log 2>&1 || true
-          fi
-          cat /tmp/deploy.log
-
       - name: Fetch Minecraft
         run: |
           set -euo pipefail
@@ -103,6 +65,23 @@ jobs:
               curl -fsSL "https://repo1.maven.org/maven2/$jar" -o "build/gamelibs/$(basename $jar)" || true
             fi
           done
+
+      - name: Download prepare.py from webcraft
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/chiikabu/webcraft/main/scripts/mod_engine/prepare.py -o scripts/mod_engine/prepare.py
+          # Apply commons-compress download fix
+          python3 - <<'PY'
+          p = 'scripts/mod_engine/prepare.py'
+          s = open(p).read()
+          old = '    game_libs = sorted(args.libraries.glob("*.jar"))\n    for library in ("commons-compress", "jopt-simple"):\n        if not any(p.name.startswith(library + "-") for p in game_libs):\n            raise ValueError(f"Missing {library} in the local game library directory")'
+          new = '    game_libs = sorted(args.libraries.glob("*.jar"))\n    _m = "https://repo1.maven.org/maven2"\n    for lib, rel in {"commons-compress": "org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar", "jopt-simple": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar"}.items():\n        if not any(p.name.startswith(lib + "-") for p in game_libs):\n            import urllib.request as u\n            u.urlretrieve(_m + "/" + rel, str(__import__("pathlib").Path("build/gamelibs") / rel.split("/")[-1]))\n            game_libs = sorted(__import__("pathlib").Path("build/gamelibs").glob("*.jar"))'
+          if old in s:
+            s = s.replace(old, new)
+            open(p, 'w').write(s)
+            print('patched')
+          else:
+            print('pattern not found, using original')
+          PY
 
       - name: Build sources
         run: python build.py sources --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 2
@@ -121,16 +100,6 @@ jobs:
           tail -60 /tmp/link.log
         continue-on-error: true
 
-      - name: Push link log
-        if: always()
-        run: |
-          set -e
-          head -c 90000 /tmp/link.log > /tmp/linktrim.log 2>/dev/null || true
-          B64=$(base64 -w0 /tmp/linktrim.log)
-          curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" \
-            -d "{\"message\":\"link log\",\"content\":\"$B64\"}" \
-            "https://api.github.com/repos/Axellgamer/axolotl-client/contents/linklog.txt" || echo "PUSH FAILED"
-
       - name: Prepare ModEngine
         run: |
           set +e
@@ -145,25 +114,6 @@ jobs:
           echo "EXIT=$?" >> /tmp/modengine.log
           tail -40 /tmp/modengine.log
 
-      - name: Push modengine log
-        if: always()
-        run: |
-          head -c 90000 /tmp/modengine.log > /tmp/modenginetrim.log 2>/dev/null || true
-          B64=$(base64 -w0 /tmp/modenginetrim.log)
-          SHA=$(curl -s "https://api.github.com/repos/Axellgamer/axolotl-client/contents/modenginelog.txt" | python3 -c "import json,sys; print(json.load(sys.stdin).get('sha',''))" 2>/dev/null)
-          if [ -n "$SHA" ]; then
-            curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" \
-              -d "{\"message\":\"modengine log\",\"content\":\"$B64\",\"sha\":\"$SHA\"}" \
-              "https://api.github.com/repos/Axellgamer/axolotl-client/contents/modenginelog.txt" || echo "PUSH FAILED"
-          else
-            curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" \
-              -d "{\"message\":\"modengine log\",\"content\":\"$B64\"}" \
-              "https://api.github.com/repos/Axellgamer/axolotl-client/contents/modenginelog.txt" || echo "PUSH FAILED"
-          fi
-
-      - name: Build the brand images
-        run: python scripts/apply_brand.py
-
       - name: Stage the playable site with the mod engine
         env:
           PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
@@ -173,10 +123,6 @@ jobs:
         run: python tools/brand/patch_launcher.py
 
       - name: Apply the page branding
-        env:
-          LAYOUT_STORE_URL: ${{ vars.LAYOUT_STORE_URL || steps.store.outputs.url }}
-          MOD_REPORTS_URL: ${{ vars.MOD_REPORTS_URL || steps.store.outputs.modreports_url }}
-          CURSEFORGE_PROXY_URL: ${{ vars.CURSEFORGE_PROXY_URL }}
         run: python scripts/apply_stage_brand.py --web site
 
       - name: Add the launcher art styles
@@ -204,42 +150,5 @@ jobs:
         with:
           tag_name: build-45
           name: Axolotl Client build-45
-          body: Single-file Axolotl Client HTML (build-45) on WebCraft 26.3.3-beta.95, with reported JVM memory capacity raised to 2 GB and a beta Profiler toggle in launcher settings.
+          body: Single-file Axolotl Client HTML (build-45) on WebCraft 26.3.3-beta.95.
           files: dist/axolotl-client.html
-
-  curseforge-proxy:
-    runs-on: ubuntu-latest
-    continue-on-error: false
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        if: steps.cf.outputs.enabled == 'true'
-        with:
-          node-version: "24"
-
-      - name: Check whether Cloudflare deploy is configured
-        id: cf
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CURSEFORGE_API_KEY" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-            echo "Cloudflare secrets found; deploying CurseForge proxy Worker."
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=CurseForge proxy deploy skipped::Add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CURSEFORGE_API_KEY repository secrets to deploy the Worker. Build stays green."
-          fi
-
-      - name: Deploy CurseForge proxy Worker
-        if: steps.cf.outputs.enabled == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd worker/curseforge-proxy
-          npm install
-          npm run deploy
