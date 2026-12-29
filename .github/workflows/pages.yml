@@ -62,26 +62,16 @@ jobs:
           find "$MC_DIR/libraries" -name '*.jar' -exec ln -sf {} build/gamelibs/ \;
           for jar in org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar; do
             if [ ! -f "build/gamelibs/$(basename $jar)" ]; then
-              curl -fsSL "https://repo1.maven.org/maven2/$jar" -o "build/gamelibs/$(basename $jar)" || true
+              curl -fsSL "https://repo1.maven.org/maven2/$jar" -o "build/gamelibs/$(basename $jar)"
             fi
           done
+          echo "gamelibs count: $(ls build/gamelibs/*.jar | wc -l)"
+          ls build/gamelibs/commons-compress*.jar build/gamelibs/jopt-simple*.jar
 
       - name: Download prepare.py from webcraft
         run: |
           curl -fsSL https://raw.githubusercontent.com/chiikabu/webcraft/main/scripts/mod_engine/prepare.py -o scripts/mod_engine/prepare.py
-          # Apply commons-compress download fix
-          python3 - <<'PY'
-          p = 'scripts/mod_engine/prepare.py'
-          s = open(p).read()
-          old = '    game_libs = sorted(args.libraries.glob("*.jar"))\n    for library in ("commons-compress", "jopt-simple"):\n        if not any(p.name.startswith(library + "-") for p in game_libs):\n            raise ValueError(f"Missing {library} in the local game library directory")'
-          new = '    game_libs = sorted(args.libraries.glob("*.jar"))\n    _m = "https://repo1.maven.org/maven2"\n    for lib, rel in {"commons-compress": "org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar", "jopt-simple": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar"}.items():\n        if not any(p.name.startswith(lib + "-") for p in game_libs):\n            import urllib.request as u\n            u.urlretrieve(_m + "/" + rel, str(__import__("pathlib").Path("build/gamelibs") / rel.split("/")[-1]))\n            game_libs = sorted(__import__("pathlib").Path("build/gamelibs").glob("*.jar"))'
-          if old in s:
-            s = s.replace(old, new)
-            open(p, 'w').write(s)
-            print('patched')
-          else:
-            print('pattern not found, using original')
-          PY
+          head -5 scripts/mod_engine/prepare.py
 
       - name: Build sources
         run: python build.py sources --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 2
@@ -97,12 +87,12 @@ jobs:
           set +e
           python build.py link --fast --no-wasm-opt --link-memory-mb 6144 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" > /tmp/link.log 2>&1
           echo "EXIT=${PIPESTATUS[0]}" >> /tmp/link.log
-          tail -60 /tmp/link.log
+          tail -20 /tmp/link.log
         continue-on-error: true
 
       - name: Prepare ModEngine
         run: |
-          set +e
+          set -e
           git clone --depth 1 https://github.com/Modrinth/modrinth-datapacks-content.git build/modpacks 2>/dev/null || true
           PATH="$JDK25_HOME/bin:$PATH" python -I scripts/mod_engine/prepare.py \
             --jdk "$JDK25_HOME" \
@@ -110,9 +100,9 @@ jobs:
             --libraries build/gamelibs \
             --mixin-libs .mixin-libs \
             --fabric-api build/fabric-api.jar \
-            --out build/mod-engine --no-wasm-opt > /tmp/modengine.log 2>&1
-          echo "EXIT=$?" >> /tmp/modengine.log
-          tail -40 /tmp/modengine.log
+            --out build/mod-engine --no-wasm-opt
+          echo "Prepare exit: $?"
+          ls -la build/mod-engine/classes263m.wasm
 
       - name: Stage the playable site with the mod engine
         env:
