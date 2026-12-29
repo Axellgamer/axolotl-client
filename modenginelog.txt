@@ -1,7 +1,0 @@
-Traceback (most recent call last):
-  File "/home/runner/work/axolotl-client/axolotl-client/scripts/mod_engine/prepare.py", line 418, in <module>
-    prepare(args)
-  File "/home/runner/work/axolotl-client/axolotl-client/scripts/mod_engine/prepare.py", line 357, in prepare
-    raise ValueError(f"Missing {library} in the local game library directory")
-ValueError: Missing commons-compress in the local game library directory
-EXIT=1
