@@ -96,6 +96,7 @@ jobs:
           set -euo pipefail
           python scripts/fetch_minecraft.py --minecraft-dir "$MC_DIR" \
             --mixin-libs .mixin-libs --fabric-api build/fabric-api.jar
+          mkdir -p build/gamelibs
           find "$MC_DIR/libraries" -name '*.jar' -exec ln -sf {} build/gamelibs/ \;
           for jar in org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar; do
             if [ ! -f "build/gamelibs/$(basename $jar)" ]; then
