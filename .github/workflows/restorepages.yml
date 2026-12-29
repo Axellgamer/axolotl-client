@@ -1,60 +1,52 @@
-name: restore pages.yml
+name: patch prepare.py
 on:
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  restore:
+  patch:
     runs-on: ubuntu-latest
     steps:
-      - name: step1 fetch
+      - name: fetch, patch, push prepare.py
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
           import urllib.request, base64, json, os
           token=os.environ['GH_TOKEN']
-          url='https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml?ref=de93a50968a21e4a5bcc742b10fd738576eb27c8'
+          url='https://api.github.com/repos/Axellgamer/axolotl-client/contents/scripts/mod_engine/prepare.py'
           req=urllib.request.Request(url)
           req.add_header('Authorization','Bearer '+token)
           meta=json.load(urllib.request.urlopen(req))
           content=base64.b64decode(meta['content'])
           text=content.decode('utf-8')
-          # Add commons-compress download
-          old='          git clone --depth 1 https://github.com/Modrinth/modrinth-datapacks-content.git build/modpacks 2>/dev/null || true'
-          new='''          git clone --depth 1 https://github.com/Modrinth/modrinth-datapacks-content.git build/modpacks 2>/dev/null || true
-          for jar in org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar; do
-            if [ ! -f "build/gamelibs/$(basename $jar)" ]; then
-              curl -fsSL "https://repo1.maven.org/maven2/$jar" -o "build/gamelibs/$(basename $jar)" || true
-            fi
-          done'''
+          old='''    game_libs = sorted(args.libraries.glob("*.jar"))
+    for library in ("commons-compress", "jopt-simple"):
+        if not any(p.name.startswith(library + "-") for p in game_libs):
+            raise ValueError(f"Missing {library} in the local game library directory")'''
+          new='''    game_libs = sorted(args.libraries.glob("*.jar"))
+    _maven = "https://repo1.maven.org/maven2"
+    _needed = {
+        "commons-compress": "org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar",
+        "jopt-simple": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+    }
+    for library, rel in _needed.items():
+        if not any(p.name.startswith(library + "-") for p in game_libs):
+            dest = args.libraries / rel.split("/")[-1]
+            try:
+                import urllib.request
+                urllib.request.urlretrieve(f"{_maven}/{rel}", dest)
+                print(f"prepare: downloaded {dest.name}", flush=True)
+                game_libs = sorted(args.libraries.glob("*.jar"))
+            except Exception as exc:
+                raise ValueError(f"Missing {library} in the local game library directory: {exc}")'''
           assert old in text, 'pattern not found'
           text=text.replace(old,new)
-          open('/tmp/pages.yml','w').write(text)
-          print('fetched and modified, size:', len(text))
-          PY
-      - name: step2 push via contents api
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 - <<'PY'
-          import urllib.request, base64, json, os
-          token=os.environ['GH_TOKEN']
-          text=open('/tmp/pages.yml').read()
           b64=base64.b64encode(text.encode('utf-8')).decode()
-          # Get current sha
-          req=urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml')
-          req.add_header('Authorization','Bearer '+token)
-          cur=json.load(urllib.request.urlopen(req))
-          sha=cur['sha']
-          data={'message':'restore pages.yml with commons-compress fix','content':b64,'sha':sha,'branch':'main'}
-          req2=urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml', data=json.dumps(data).encode(), method='PUT')
+          data={'message':'fix prepare.py to download missing jars','content':b64,'sha':meta['sha'],'branch':'main'}
+          req2=urllib.request.Request(url, data=json.dumps(data).encode(), method='PUT')
           req2.add_header('Authorization','Bearer '+token)
           req2.add_header('Content-Type','application/json')
-          try:
-            resp=urllib.request.urlopen(req2)
-            print('pushed', resp.status)
-          except urllib.error.HTTPError as e:
-            print('HTTP error:', e.code, e.read().decode()[:500])
-            raise
+          resp=urllib.request.urlopen(req2)
+          print('pushed', resp.status)
           PY
