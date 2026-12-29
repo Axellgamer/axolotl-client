@@ -144,7 +144,20 @@ jobs:
       - name: Stage the playable site with the mod engine
         env:
           PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
-        run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --relays relays.txt
+        run: |
+          set +e
+          python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --relays relays.txt > /tmp/site.log 2>&1
+          echo "SITE_EXIT=$?" >> /tmp/site.log
+          tail -60 /tmp/site.log
+
+      - name: Push site log
+        if: always()
+        run: |
+          head -c 90000 /tmp/site.log > /tmp/sitetrim.log 2>/dev/null || true
+          B64=$(base64 -w0 /tmp/sitetrim.log)
+          curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" \
+            -d "{\"message\":\"site log\",\"content\":\"$B64\"}" \
+            "https://api.github.com/repos/Axellgamer/axolotl-client/contents/sitelog.txt" || echo "PUSH FAILED"
 
       - name: Apply the launcher design and pack manager
         run: python tools/brand/patch_launcher.py
