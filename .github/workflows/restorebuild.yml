@@ -5,36 +5,42 @@ jobs:
   restore:
     runs-on: ubuntu-latest
     steps:
-      - name: fetch, patch, and push build.py
+      - name: step1 fetch original
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
-          import urllib.request, base64, json, os, traceback
+          import urllib.request, base64, json, os
           token=os.environ['GH_TOKEN']
-          try:
-            url='https://api.github.com/repos/Axellgamer/axolotl-client/contents/build.py?ref=882a90d6'
-            req=urllib.request.Request(url)
-            req.add_header('Authorization','Bearer '+token)
-            meta=json.load(urllib.request.urlopen(req))
-            content=base64.b64decode(meta['content'])
-            text=content.decode('utf-8')
-            old='        "-Pgame263.reconstructedJar=" + inputs.patched_jar,\n        "-Pweb263.linkMemoryMb=%d" % inputs.link_memory_mb,\n    ]'
-            new='        "-Pgame263.reconstructedJar=" + inputs.patched_jar,\n        "-Pweb263.linkMemoryMb=%d" % inputs.link_memory_mb,\n        "-Pweb263.modEngine",\n    ]'
-            assert old in text, 'pattern not found in original'
-            text=text.replace(old,new)
-            b64=base64.b64encode(text.encode('utf-8')).decode()
-            req2=urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/build.py')
-            req2.add_header('Authorization','Bearer '+token)
-            cur=json.load(urllib.request.urlopen(req2))
-            sha=cur['sha']
-            data={'message':'restore build.py with mod engine fix','content':b64,'sha':sha,'branch':'main'}
-            req3=urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/build.py', data=json.dumps(data).encode(), method='PUT')
-            req3.add_header('Authorization','Bearer '+token)
-            req3.add_header('Content-Type','application/json')
-            resp=urllib.request.urlopen(req3)
-            print('pushed', resp.status, json.load(resp)['content']['size'])
-          except Exception as e:
-            traceback.print_exc()
-            raise
+          url='https://api.github.com/repos/Axellgamer/axolotl-client/contents/build.py?ref=882a90d6'
+          req=urllib.request.Request(url)
+          req.add_header('Authorization','Bearer '+token)
+          meta=json.load(urllib.request.urlopen(req))
+          content=base64.b64decode(meta['content'])
+          text=content.decode('utf-8')
+          old='        "-Pgame263.reconstructedJar=" + inputs.patched_jar,\n        "-Pweb263.linkMemoryMb=%d" % inputs.link_memory_mb,\n    ]'
+          assert old in text, 'pattern not found'
+          text=text.replace(old, old.replace('    ]', '        "-Pweb263.modEngine",\n    ]'))
+          open('/tmp/build.py','w').write(text)
+          print('patched, size:', len(text))
+          PY
+      - name: step2 push file
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request, base64, json, os
+          token=os.environ['GH_TOKEN']
+          text=open('/tmp/build.py').read()
+          b64=base64.b64encode(text.encode('utf-8')).decode()
+          req=urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/build.py')
+          req.add_header('Authorization','Bearer '+token)
+          cur=json.load(urllib.request.urlopen(req))
+          sha=cur['sha']
+          data={'message':'restore build.py with mod engine fix','content':b64,'sha':sha,'branch':'main'}
+          req2=urllib.request.Request('https://api.github.com/repos/Axellgamer/axolotl-client/contents/build.py', data=json.dumps(data).encode(), method='PUT')
+          req2.add_header('Authorization','Bearer '+token)
+          req2.add_header('Content-Type','application/json')
+          resp=urllib.request.urlopen(req2)
+          print('pushed', resp.status)
           PY
