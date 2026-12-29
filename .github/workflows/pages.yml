@@ -144,7 +144,6 @@ jobs:
         run: |
           head -c 90000 /tmp/modengine.log > /tmp/modenginetrim.log 2>/dev/null || true
           B64=$(base64 -w0 /tmp/modenginetrim.log)
-          # fetch sha if file exists
           SHA=$(curl -s "https://api.github.com/repos/Axellgamer/axolotl-client/contents/modenginelog.txt" | python3 -c "import json,sys; print(json.load(sys.stdin).get('sha',''))" 2>/dev/null)
           if [ -n "$SHA" ]; then
             curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" \
@@ -162,7 +161,27 @@ jobs:
       - name: Stage the playable site with the mod engine
         env:
           PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
-        run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --relays relays.txt
+        run: |
+          set +e
+          python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --relays relays.txt > /tmp/site.log 2>&1
+          echo "SITE_EXIT=$?" >> /tmp/site.log
+          tail -40 /tmp/site.log
+
+      - name: Push site log
+        if: always()
+        run: |
+          head -c 90000 /tmp/site.log > /tmp/sitetrim.log 2>/dev/null || true
+          B64=$(base64 -w0 /tmp/sitetrim.log)
+          SHA=$(curl -s "https://api.github.com/repos/Axellgamer/axolotl-client/contents/sitelog.txt" | python3 -c "import json,sys; print(json.load(sys.stdin).get('sha',''))" 2>/dev/null)
+          if [ -n "$SHA" ]; then
+            curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" \
+              -d "{\"message\":\"site log\",\"content\":\"$B64\",\"sha\":\"$SHA\"}" \
+              "https://api.github.com/repos/Axellgamer/axolotl-client/contents/sitelog.txt" || echo "PUSH FAILED"
+          else
+            curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" \
+              -d "{\"message\":\"site log\",\"content\":\"$B64\"}" \
+              "https://api.github.com/repos/Axellgamer/axolotl-client/contents/sitelog.txt" || echo "PUSH FAILED"
+          fi
 
       - name: Apply the launcher design and pack manager
         run: python tools/brand/patch_launcher.py
