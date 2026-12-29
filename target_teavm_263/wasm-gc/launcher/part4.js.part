@@ -1422,6 +1422,52 @@
 				btnEl("Lock dev tools", function () { lsSet(DEV_PW_KEY, ""); toast("Dev tools locked."); renderPanel("settings"); }, "", "gear")
 			]));
 		}
+		el.appendChild(h("h3", { text: "Troubleshooting", style: "margin-top:16px" }));
+		el.appendChild(h("p", { class: "ax-note", style: "display:block;margin-bottom:8px", text: "If the game shows a black screen or fails to start, clear the cached game data here. This keeps your profile, settings, mods and worlds." }));
+		function clearGameData(wipeAll) {
+			var task = taskStart(wipeAll ? "Resetting all game data" : "Clearing cached game data");
+			try { if (dbPromise) { dbPromise.then(function (db) { try { db.close(); } catch (e) {} }).catch(function () {}); dbPromise = null; } } catch (e) { dbPromise = null; }
+			var dbs = wipeAll ? ["minecraft_web263", "minecraft-web-shader-cache", "minecraft_web263_mxcache"] : ["minecraft-web-shader-cache", "minecraft_web263_mxcache"];
+			var chain = Promise.resolve();
+			dbs.forEach(function (name) {
+				chain = chain.then(function () {
+					return new Promise(function (resolve) {
+						if (!window.indexedDB || !window.indexedDB.deleteDatabase) { resolve(); return; }
+						var done = false;
+						var finish = function () { if (!done) { done = true; resolve(); } };
+						try {
+							var req = window.indexedDB.deleteDatabase(name);
+							req.onsuccess = req.onerror = req.onblocked = finish;
+							setTimeout(finish, 1000);
+						} catch (e) { finish(); }
+					});
+				});
+			});
+			chain.then(function () {
+				try { localStorage.removeItem("webcraft.build.stamp"); } catch (e) {}
+				try { sessionStorage.clear(); } catch (e) {}
+				if (window.caches && caches.keys) {
+					caches.keys().then(function (keys) { for (var i = 0; i < keys.length; i++) { caches.delete(keys[i]); } }).catch(function () {});
+				}
+				taskFinish(task, true, wipeAll ? "Reset" : "Cleared");
+				toast(wipeAll ? "All game data reset. Reloading..." : "Cached game data cleared. Reloading...");
+				window.__axolotlAllowClose = true;
+				setTimeout(function () { location.reload(); }, 600);
+			}).catch(function (e) {
+				taskFinish(task, false, String(e && e.message ? e.message : e));
+				toast("Could not clear data: " + (e && e.message ? e.message : e));
+			});
+		}
+		var clearCacheBtn = btnEl("Clear cached game data", function () {
+			if (!window.confirm("Clear cached game data? Your saves, mods, worlds and profiles stay.")) { return; }
+			clearGameData(false);
+		}, "primary", "refresh");
+		var resetAllBtn = btnEl("Reset all game data", function () {
+			if (!window.confirm("This removes ALL game data: worlds, mods, resource packs, saves and cached files. Your launcher settings and profiles stay.")) { return; }
+			if (!window.confirm("Are you sure? This cannot be undone.")) { return; }
+			clearGameData(true);
+		}, "danger", "trash");
+		el.appendChild(h("div", { class: "ax-row-actions", style: "margin-top:8px;flex-wrap:wrap" }, [clearCacheBtn, resetAllBtn]));
 		el.appendChild(h("p", { class: "ax-note", style: "margin-top:16px;display:block", text: "Launcher version: Axolotl Client " + MC_VERSION + " \u00b7 Fabric " + FABRIC_VERSION + ". Launches counted for this profile: " + (curProfile().launches || 0) + "." }));
 	}
 

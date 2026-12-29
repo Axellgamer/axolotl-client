@@ -545,7 +545,8 @@
 			["Add mods", "Open Mods and press Add Mod, or drop .jar files on the page. Fabric API is added automatically when Axolothrinth installs a mod that needs it."],
 			["Mods and resource packs", "Mods live in /config/mods. Resource packs live in /resourcepacks. Use the File Manager to edit configs under /config."],
 			["AXOLOCHI-SMP", "Open Multiplayer and press Launch and join AXOLOCHI-SMP, or choose the server in the game's server list."],
-			["Profiles", "Open Profiles to switch, edit, duplicate, export or import profiles. Mods and settings are shared in this browser."]
+			["Profiles", "Open Profiles to switch, edit, duplicate, export or import profiles. Mods and settings are shared in this browser."],
+			["Black screen or failed start", "Open Settings, scroll to Troubleshooting, and press Clear cached game data. This keeps your worlds, mods and profiles."]
 		];
 		items.forEach(function (pair) {
 			el.appendChild(h("div", { class: "row", style: "white-space:normal;display:block;line-height:1.5" }, [
