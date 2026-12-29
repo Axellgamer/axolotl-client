@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   sync:
-    if: "!contains(github.event.head_commit.message, '[sync-perf]')"
+    if: "!contains(github.event.head_commit.message, '[skip-sync]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,5 +20,5 @@ jobs:
           git config user.name "Axellgamer"
           git config user.email "axell@users.noreply.github.com"
           git add -A
-          git commit -m "Add the Performance menu and community configs [sync-perf]"
+          git commit -m "Add the Performance menu and community configs [skip-sync]"
           git push origin HEAD:feature/performance-community-configs
