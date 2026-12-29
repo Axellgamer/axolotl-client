@@ -1,0 +1,53 @@
+name: patch prepare.py
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: fetch, patch, push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request, base64, json, os
+          token=os.environ['GH_TOKEN']
+          # Fetch current prepare.py
+          url='https://api.github.com/repos/Axellgamer/axolotl-client/contents/scripts/mod_engine/prepare.py'
+          req=urllib.request.Request(url)
+          req.add_header('Authorization','Bearer '+token)
+          meta=json.load(urllib.request.urlopen(req))
+          content=base64.b64decode(meta['content'])
+          text=content.decode('utf-8')
+          old='''    game_libs = sorted(args.libraries.glob("*.jar"))
+    for library in ("commons-compress", "jopt-simple"):
+        if not any(p.name.startswith(library + "-") for p in game_libs):
+            raise ValueError(f"Missing {library} in the local game library directory")'''
+          new='''    game_libs = sorted(args.libraries.glob("*.jar"))
+    _maven = "https://repo1.maven.org/maven2"
+    _needed = {
+        "commons-compress": "org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar",
+        "jopt-simple": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+    }
+    for library, rel in _needed.items():
+        if not any(p.name.startswith(library + "-") for p in game_libs):
+            dest = args.libraries / rel.split("/")[-1]
+            try:
+                import urllib.request
+                urllib.request.urlretrieve(f"{_maven}/{rel}", dest)
+                print(f"prepare: downloaded {dest.name}", flush=True)
+                game_libs = sorted(args.libraries.glob("*.jar"))
+            except Exception as exc:
+                raise ValueError(f"Missing {library} in the local game library directory: {exc}")'''
+          assert old in text, 'pattern not found'
+          text=text.replace(old,new)
+          b64=base64.b64encode(text.encode('utf-8')).decode()
+          data={'message':'fix prepare.py to download missing jars','content':b64,'sha':meta['sha'],'branch':'main'}
+          req2=urllib.request.Request(url, data=json.dumps(data).encode(), method='PUT')
+          req2.add_header('Authorization','Bearer '+token)
+          req2.add_header('Content-Type','application/json')
+          resp=urllib.request.urlopen(req2)
+          print('pushed', resp.status)
+          PY
