@@ -168,7 +168,7 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-46
-          name: Axolotl Client build-46
-          body: Single-file Axolotl Client HTML (build-46) on WebCraft 26.3.3-beta.96.
+          tag_name: build-47
+          name: Axolotl Client build-47
+          body: Single-file Axolotl Client HTML (build-47) on WebCraft 26.3.3-beta.97.
           files: dist/axolotl-client.html
