@@ -29,7 +29,7 @@ jobs:
           cp /tmp/pages.yml .github/workflows/pages.yml
           git config user.email 'axellhuitron82@gmail.com'
           git config user.name 'agaluma'
-          git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/Axellgamer/axolotl-client.git
+          git checkout -b temp-restore
           git add .github/workflows/pages.yml
-          git commit -m 'restore pages.yml' || echo 'nothing to commit'
-          git push origin main
+          git commit -m 'restore pages.yml'
+          git push origin temp-restore:main
