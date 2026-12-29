@@ -1,6 +1,8 @@
 name: restore build.py
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   restore:
     runs-on: ubuntu-latest
