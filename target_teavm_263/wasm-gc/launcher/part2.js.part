@@ -416,10 +416,17 @@
 			try {
 				if (!window.__axolotlClientBlobUrl) {
 					var __axHtml = "";
-					try { __axHtml = document.documentElement.outerHTML || ""; } catch (e) { __axHtml = ""; }
+					try { __axHtml = document.documentElement ? (document.documentElement.outerHTML || "") : ""; } catch (e) { __axHtml = ""; }
+					if (!__axHtml) { throw new Error("no html"); }
 					try {
 						if (document.doctype) {
 							__axHtml = "<!DOCTYPE " + (document.doctype.name || "html") + ">\n" + __axHtml;
+						}
+					} catch (e) {}
+					// Preserve asset resolution against the original page URL when it is a real http(s) URL.
+					try {
+						if (/^https?:/i.test(String(location.href || "")) && __axHtml.indexOf("<base") === -1 && __axHtml.indexOf("<head") !== -1) {
+							__axHtml = __axHtml.replace(/<head(\s[^>]*)?>/, function (m) { return m + "<base href=\"" + String(location.href || "").replace(/"/g, "&quot;") + "\">"; }, 1);
 						}
 					} catch (e) {}
 					var __axBlob = new Blob([__axHtml], { type: "text/html" });

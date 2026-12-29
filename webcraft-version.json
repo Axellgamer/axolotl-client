@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.96",
+  "version": "26.3.3-beta.97",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-29",
   "feedUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/webcraft-version.json",
@@ -10,6 +10,15 @@
   "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
   "githubUrl": "https://github.com/Axellgamer/axolotl-client",
   "releases": [
+    {
+      "version": "26.3.3-beta.97",
+      "date": "2026-12-29",
+      "changes": [
+        "Fixed black screen on Launch when opening the offline HTML file.",
+        "Fixed game not booting from file:// in offline builds.",
+        "Fixed unblocker/wrapper launch using a self-contained blob fallback."
+      ]
+    },
     {
       "version": "26.3.3-beta.96",
       "date": "2026-12-29",

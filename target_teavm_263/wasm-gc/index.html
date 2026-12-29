@@ -388,7 +388,10 @@
 
 			window.addEventListener("error", function (e) { console.error(e.error || e.message); });
 			window.addEventListener("unhandledrejection", function (e) { console.error(e.reason); });
-			if (location.protocol === "file:") {
+			// Offline (single-file) builds are self-contained and run from file://; only the
+			// staged site (which fetches assets over the network) needs an HTTP server.
+			var __isOfflineBuild = !!(window.__minecraftAssetUrls && typeof window.__minecraftAssetUrls === "object");
+			if (location.protocol === "file:" && !__isOfflineBuild) {
 				alert("HTTP please, do not open this file locally, run a local HTTP server and load it via HTTP");
 				stage("Needs HTTP", 0);
 				return;
