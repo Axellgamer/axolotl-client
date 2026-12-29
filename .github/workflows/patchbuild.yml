@@ -1,0 +1,27 @@
+name: patch build.py
+on:
+  workflow_dispatch:
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: patch
+        run: |
+          python3 - <<'PY'
+          p='build.py'
+          s=open(p).read()
+          old='        "-Pgame263.reconstructedJar=" + inputs.patched_jar,\n        "-Pweb263.linkMemoryMb=%d" % inputs.link_memory_mb,\n    ]'
+          new='        "-Pgame263.reconstructedJar=" + inputs.patched_jar,\n        "-Pweb263.linkMemoryMb=%d" % inputs.link_memory_mb,\n        "-Pweb263.modEngine",\n    ]'
+          assert old in s, 'pattern not found'
+          s=s.replace(old,new)
+          open(p,'w').write(s)
+          print('patched')
+          PY
+      - name: commit and push
+        run: |
+          git config user.email 'axellhuitron82@gmail.com'
+          git config user.name 'agaluma'
+          git add build.py
+          git commit -m 'enable mod engine in link step' || echo 'nothing to commit'
+          git push origin main
