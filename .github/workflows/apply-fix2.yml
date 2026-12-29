@@ -1,0 +1,21 @@
+name: Apply launch fix v2
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Apply patch
+        run: |
+          echo 'PLACEHOLDER' | base64 -d > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "agaluma"
+          git config user.email "axellhuitron82@gmail.com"
+          git add -A
+          git commit -m "fix: apply launch fix (black screen + unblocker) beta.97"
+          git push
