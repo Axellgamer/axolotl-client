@@ -6,14 +6,28 @@ jobs:
   restore:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: fetch and push
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          curl -s https://raw.githubusercontent.com/chiikabu/webcraft/main/scripts/mod_engine/prepare.py -o scripts/mod_engine/prepare.py
-          git config user.email 'bot@bot.com'
-          git config user.name 'bot'
-          git add scripts/mod_engine/prepare.py
-          git commit -m 'restore prepare.py from webcraft' || true
-          git push https://x-access-token:${GH_TOKEN}@github.com/Axellgamer/axolotl-client.git HEAD:main
+      - run: |
+          python3 -c "
+import json, urllib.request, base64, os
+# fetch from webcraft
+r = urllib.request.urlopen('https://raw.githubusercontent.com/chiikabu/webcraft/main/scripts/mod_engine/prepare.py')
+src = r.read().decode()
+b64 = base64.b64encode(src.encode()).decode()
+tok = os.environ['GITHUB_TOKEN']
+url = 'https://api.github.com/repos/Axellgamer/axolotl-client/contents/scripts/mod_engine/prepare.py'
+# get sha
+req = urllib.request.Request(url)
+req.add_header('Authorization', 'Bearer ' + tok)
+try:
+  cur = json.load(urllib.request.urlopen(req))
+  sha = cur['sha']
+except:
+  sha = None
+data = {'message': 'restore prepare.py', 'content': b64, 'branch': 'main'}
+if sha: data['sha'] = sha
+req2 = urllib.request.Request(url, data=json.dumps(data).encode(), method='PUT')
+req2.add_header('Authorization', 'Bearer ' + tok)
+req2.add_header('Content-Type', 'application/json')
+resp = urllib.request.urlopen(req2)
+print('pushed', resp.status)
+"
