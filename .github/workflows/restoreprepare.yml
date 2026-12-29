@@ -6,21 +6,19 @@ jobs:
   restore:
     runs-on: ubuntu-latest
     steps:
-      - run: |
+      - name: download and push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -s https://raw.githubusercontent.com/chiikabu/webcraft/main/scripts/mod_engine/prepare.py -o /tmp/prepare.py
           python3 -c "
-import json, urllib.request, os, base64
-# fetch original
-meta = json.load(urllib.request.urlopen('https://api.github.com/repos/chiikabu/webcraft/contents/scripts/mod_engine/prepare.py'))
-content = base64.b64decode(meta['content'])
-text = content.decode()
-# apply patch
+import json, urllib.request, base64, os
+src = open('/tmp/prepare.py').read()
 old = '    game_libs = sorted(args.libraries.glob(\"*.jar\"))\n    for library in (\"commons-compress\", \"jopt-simple\"):\n        if not any(p.name.startswith(library + \"-\") for p in game_libs):\n            raise ValueError(f\"Missing {library} in the local game library directory\")'
-new = '    game_libs = sorted(args.libraries.glob(\"*.jar\"))\n    import urllib.request as _u\n    for library, rel in {\"commons-compress\": \"org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar\", \"jopt-simple\": \"net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar\"}.items():\n        if not any(p.name.startswith(library + \"-\") for p in game_libs):\n            _u.urlretrieve(\"https://repo1.maven.org/maven2/\" + rel, str(__import__(\"pathlib\").Path(args.libraries) / rel.split(\"/\")[-1]))
-            game_libs = sorted(__import__(\"pathlib\").Path(args.libraries).glob(\"*.jar\"))'
-assert old in text, 'pattern not found'
-text = text.replace(old, new)
-# push
-b64 = base64.b64encode(text.encode()).decode()
+new = '    game_libs = sorted(args.libraries.glob(\"*.jar\"))\n    _m = \"https://repo1.maven.org/maven2\"\n    for lib, rel in {\"commons-compress\": \"org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar\", \"jopt-simple\": \"net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar\"}.items():\n        if not any(p.name.startswith(lib + \"-\") for p in game_libs):\n            import urllib.request as u\n            u.urlretrieve(_m + \"/\" + rel, str(__import__(\"pathlib\").Path(\"build/gamelibs\") / rel.split(\"/\")[-1]))\n            game_libs = sorted(__import__(\"pathlib\").Path(\"build/gamelibs\").glob(\"*.jar\"))'
+assert old in src, 'pattern not found'
+src = src.replace(old, new)
+b64 = base64.b64encode(src.encode()).decode()
 tok = os.environ['GITHUB_TOKEN']
 url = 'https://api.github.com/repos/Axellgamer/axolotl-client/contents/scripts/mod_engine/prepare.py'
 try:
