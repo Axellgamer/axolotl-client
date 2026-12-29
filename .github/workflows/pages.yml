@@ -76,6 +76,9 @@ jobs:
       - name: Build sources
         run: python build.py sources --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 2
 
+      - name: Add the in-game Performance button
+        run: python tools/brand/patch_performance_menu.py
+
       - name: Build jar
         run: python build.py jar --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
@@ -165,7 +168,7 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-45
-          name: Axolotl Client build-45
-          body: Single-file Axolotl Client HTML (build-45) on WebCraft 26.3.3-beta.95.
+          tag_name: build-46
+          name: Axolotl Client build-46
+          body: Single-file Axolotl Client HTML (build-46) on WebCraft 26.3.3-beta.96.
           files: dist/axolotl-client.html

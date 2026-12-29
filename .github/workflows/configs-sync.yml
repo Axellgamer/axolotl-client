@@ -1,0 +1,75 @@
+name: Sync community configs
+
+# Pull the approved configs from the community config Worker and write them into
+# configs/community.json. A commit here starts the normal Pages build, so the
+# new configs are in the site and in the offline HTML without a manual edit.
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pull the approved configs
+        env:
+          CONFIGS_URL: ${{ vars.COMMUNITY_CONFIGS_URL }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request
+          from datetime import date
+
+          url = (os.environ.get("CONFIGS_URL") or "").rstrip("/")
+          if not url:
+              print("COMMUNITY_CONFIGS_URL is not set; nothing to sync.")
+              sys.exit(0)
+
+          try:
+              with urllib.request.urlopen(url + "/list", timeout=30) as res:
+                  data = json.loads(res.read().decode("utf-8"))
+          except Exception as err:
+              print("Could not read the config service: %s" % err)
+              sys.exit(0)
+
+          configs = data.get("configs") if isinstance(data, dict) else None
+          if not isinstance(configs, list):
+              print("The service returned no config list; keeping the current file.")
+              sys.exit(0)
+
+          configs.sort(key=lambda c: (
+              0 if c.get("featured") else 1,
+              0 if c.get("recommended") else 1,
+              str(c.get("name", "")).lower(),
+          ))
+          out = {"schema": 1, "updated": date.today().isoformat(), "configs": configs}
+          path = "configs/community.json"
+          text = json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+          old = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+          if old == text:
+              print("Community configs are already up to date.")
+              sys.exit(0)
+          with open(path, "w", encoding="utf-8", newline="\n") as handle:
+              handle.write(text)
+          print("Wrote %d community configs." % len(configs))
+          PY
+
+      - name: Commit the new list
+        run: |
+          if git diff --quiet -- configs/community.json; then
+            echo "No change to commit."
+            exit 0
+          fi
+          git config user.name "axolotl-configs-bot"
+          git config user.email "noreply@freebuff.com"
+          git add configs/community.json
+          git commit -m "Sync approved community configs" -m "Pulled the approved list from the config Worker so the next build ships it.
+
+          🤖 Generated with Freebuff
+          Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git push
