@@ -1,0 +1,64 @@
+name: restore prepare.py
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: fetch original, patch, push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request, base64, json, os
+          token=os.environ['GH_TOKEN']
+          # Fetch original prepare.py from chiikabu/webcraft
+          url='https://api.github.com/repos/chiikabu/webcraft/contents/scripts/mod_engine/prepare.py'
+          req=urllib.request.Request(url)
+          meta=json.load(urllib.request.urlopen(req))
+          content=base64.b64decode(meta['content'])
+          text=content.decode('utf-8')
+          old='''    game_libs = sorted(args.libraries.glob("*.jar"))
+    for library in ("commons-compress", "jopt-simple"):
+        if not any(p.name.startswith(library + "-") for p in game_libs):
+            raise ValueError(f"Missing {library} in the local game library directory")'''
+          new='''    game_libs = sorted(args.libraries.glob("*.jar"))
+    _maven = "https://repo1.maven.org/maven2"
+    _needed = {
+        "commons-compress": "org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar",
+        "jopt-simple": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+    }
+    for library, rel in _needed.items():
+        if not any(p.name.startswith(library + "-") for p in game_libs):
+            dest = args.libraries / rel.split("/")[-1]
+            try:
+                import urllib.request
+                urllib.request.urlretrieve(f"{_maven}/{rel}", dest)
+                print(f"prepare: downloaded {dest.name}", flush=True)
+                game_libs = sorted(args.libraries.glob("*.jar"))
+            except Exception as exc:
+                raise ValueError(f"Missing {library} in the local game library directory: {exc}")'''
+          assert old in text, 'pattern not found in original'
+          text=text.replace(old,new)
+          b64=base64.b64encode(text.encode('utf-8')).decode()
+          # Push to axolotl-client
+          url2='https://api.github.com/repos/Axellgamer/axolotl-client/contents/scripts/mod_engine/prepare.py'
+          req2=urllib.request.Request(url2)
+          req2.add_header('Authorization','Bearer '+token)
+          try:
+            meta2=json.load(urllib.request.urlopen(req2))
+            sha=meta2['sha']
+          except urllib.error.HTTPError:
+            sha=None
+          data={'message':'restore prepare.py from webcraft with download fix','content':b64,'branch':'main'}
+          if sha:
+            data['sha']=sha
+          req3=urllib.request.Request(url2, data=json.dumps(data).encode(), method='PUT')
+          req3.add_header('Authorization','Bearer '+token)
+          req3.add_header('Content-Type','application/json')
+          resp=urllib.request.urlopen(req3)
+          print('pushed', resp.status)
+          PY
