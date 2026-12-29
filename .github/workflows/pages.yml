@@ -83,12 +83,39 @@ jobs:
         run: python build.py compiler --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
       - name: Link wasm
+        env:
+          JAVA_HOME: ${{ env.JDK17_HOME }}
+          JAVA_TOOL_OPTIONS: -Xss32m
         run: |
-          set +e
-          python build.py link --fast --no-wasm-opt --link-memory-mb 6144 --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" > /tmp/link.log 2>&1
-          echo "EXIT=${PIPESTATUS[0]}" >> /tmp/link.log
-          tail -20 /tmp/link.log
-        continue-on-error: true
+          set -euo pipefail
+          ./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs=-Xmx2G \
+            "-Dmaven.repo.local=$PWD/build/teavm/maven" \
+            "-Porg.gradle.java.installations.paths=$JDK17_HOME,$JDK25_HOME" \
+            "-Pgame263.reconstructedJar=$PWD/build/client-26.3-patched.jar" \
+            "-Pweb263.linkMemoryMb=6144" \
+            :target_teavm_263:buildWasmGC
+          python - <<'PYEOF'
+          import sys, subprocess
+          sys.path.insert(0, "scripts")
+          from buildlib import engine_cache
+          def run(args, **kw):
+              subprocess.run([str(a) for a in args], check=True, **kw)
+          engine_cache.process_engine(".", "build", "target_teavm_263/javascript-wasm-gc/wasm-gc", run,
+                                     wasm_opt=False, size=False, force=False)
+          PYEOF
+
+      - name: Link the Java mod engine
+        env:
+          JAVA_HOME: ${{ env.JDK17_HOME }}
+          JAVA_TOOL_OPTIONS: -Xss32m
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs=-Xmx2G \
+            "-Dmaven.repo.local=$PWD/build/teavm/maven" \
+            "-Porg.gradle.java.installations.paths=$JDK17_HOME,$JDK25_HOME" \
+            "-Pgame263.reconstructedJar=$PWD/build/client-26.3-patched.jar" \
+            "-Pweb263.modEngine=true" "-Pweb263.linkMemoryMb=6144" \
+            :target_teavm_263:generateWasmGC
 
       - name: Prepare ModEngine
         run: |
