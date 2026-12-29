@@ -6,7 +6,7 @@ jobs:
   restore:
     runs-on: ubuntu-latest
     steps:
-      - name: download and push
+      - name: fetch and push
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -14,10 +14,6 @@ jobs:
           python3 -c "
 import json, urllib.request, base64, os
 src = open('/tmp/prepare.py').read()
-old = '    game_libs = sorted(args.libraries.glob(\"*.jar\"))\n    for library in (\"commons-compress\", \"jopt-simple\"):\n        if not any(p.name.startswith(library + \"-\") for p in game_libs):\n            raise ValueError(f\"Missing {library} in the local game library directory\")'
-new = '    game_libs = sorted(args.libraries.glob(\"*.jar\"))\n    _m = \"https://repo1.maven.org/maven2\"\n    for lib, rel in {\"commons-compress\": \"org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar\", \"jopt-simple\": \"net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar\"}.items():\n        if not any(p.name.startswith(lib + \"-\") for p in game_libs):\n            import urllib.request as u\n            u.urlretrieve(_m + \"/\" + rel, str(__import__(\"pathlib\").Path(\"build/gamelibs\") / rel.split(\"/\")[-1]))\n            game_libs = sorted(__import__(\"pathlib\").Path(\"build/gamelibs\").glob(\"*.jar\"))'
-assert old in src, 'pattern not found'
-src = src.replace(old, new)
 b64 = base64.b64encode(src.encode()).decode()
 tok = os.environ['GITHUB_TOKEN']
 url = 'https://api.github.com/repos/Axellgamer/axolotl-client/contents/scripts/mod_engine/prepare.py'
