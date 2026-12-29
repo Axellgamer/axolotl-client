@@ -101,3 +101,20 @@ The Worker only allows the CurseForge endpoints the launcher needs (`/v1/mods/se
 - Mixins are not applied for a mod that the engine was not built with:
   `mixinsAttached` stays 0 for AppleSkin, so its HUD mixins do not run yet.
   See docs/SPEED_PASS.md for the speed review of EAP Eaglercraft 26.2.
+- `GET /reports`, `POST /admin/check` and `POST /reports/confirm` need the dev password in the `X-Admin-Password` header or the request body. The default dev password is the one in the launcher Settings page (`axolochiandfriends`). Set the Worker secret `ADMIN_PASSWORD` to change it.
+
+The Worker holds pending reports until the dev confirms or rejects them. A confirmed report writes alias keys for the mod slug, title and ID, so both Modrinth and CurseForge listings show the overlay.
+
+## Community config store
+
+The Performance page in the launcher and the in-game Performance screen read their config list from `configs/community.json`. The list is embedded into the staged page at build time and also fetched live from a Cloudflare Worker (`worker/community-configs.js`) named `axolotl-community-configs`, with a KV namespace named `axolotl-community-configs` bound as `CONFIGS`.
+
+- Run the **Deploy community config service** workflow, or deploy `worker/community-configs.js` by hand with the `CONFIGS` binding.
+- Put the Worker URL in the repository **Variable** `COMMUNITY_CONFIGS_URL`, or in `branding/community-configs.txt` for local builds. The build writes it into the page as the `axolotl-community-configs` meta tag.
+- Players press **Send your config** on the Performance page. The config waits for approval.
+- The dev opens **Pending configs** on the same page with the dev password and presses Approve or Reject (`/pending`, `/approve`, `/reject`). Approved configs appear in `GET /list` at once, with no new build.
+- The **Sync community configs** workflow runs every day and writes the approved list into `configs/community.json`. That commit starts the normal Pages build, so the site and the offline HTML ship the new list too.
+
+The default dev password is `axolochiandfriends`. Set the Worker secret `ADMIN_PASSWORD` to change it.
+
+## Turn on CurseForge

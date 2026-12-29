@@ -688,7 +688,7 @@
 		html += '<button type="button" class="slotbox plusbox" data-act="import-mod" title="Import mod" aria-label="Import mod" style="width:77px;height:50px"><span style="width:34px;height:34px;border-radius:8px;background:#ffffff14;display:grid;place-items:center">' + iconHtml("plus", 22) + '</span></button>';
 		html += '</div>';
 		html += abs(19, 534, "", "line", "width:40px");
-		var bottom = [["files", "Mod files", "files"], ["music", "Music", "music"], ["net", "Multiplayer", "multiplayer"], ["gal", "Screenshots", "screenshots"], ["news", "News", "news"], ["gear", "Settings", "settings"]];
+		var bottom = [["files", "Mod files", "files"], ["music", "Music", "music"], ["net", "Multiplayer", "multiplayer"], ["gal", "Screenshots", "screenshots"], ["news", "News", "news"], ["speed", "Performance", "performance"], ["gear", "Settings", "settings"]];
 		for (var i = 0; i < bottom.length; i++) {
 			html += nav("open", iconHtml(bottom[i][0], 24), bottom[i][1], bottom[i][2], "left:27px;top:" + (556 + i * 54) + "px;width:24px;height:24px;");
 		}
