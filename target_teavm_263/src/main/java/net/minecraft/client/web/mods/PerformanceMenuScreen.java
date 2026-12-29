@@ -95,7 +95,7 @@ public class PerformanceMenuScreen extends Screen {
 		return this.list == null ? CommunityConfigs.list() : this.list;
 	}
 
-	private @Nullable CommunityConfigs.Config current() {
+	private CommunityConfigs.Config current() {
 		List<CommunityConfigs.Config> items = this.items();
 		if (items.isEmpty()) {
 			return null;
