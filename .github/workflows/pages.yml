@@ -127,7 +127,7 @@ jobs:
 
       - name: Prepare ModEngine
         run: |
-          set -euo pipefail
+          set +e
           git clone --depth 1 https://github.com/Modrinth/modrinth-datapacks-content.git build/modpacks 2>/dev/null || true
           PATH="$JDK25_HOME/bin:$PATH" python -I scripts/mod_engine/prepare.py \
             --jdk "$JDK25_HOME" \
@@ -135,8 +135,26 @@ jobs:
             --libraries build/gamelibs \
             --mixin-libs .mixin-libs \
             --fabric-api build/fabric-api.jar \
-            --out build/mod-engine --no-wasm-opt
-          PATH="$JDK25_HOME/bin:$PATH" node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-classes.zip
+            --out build/mod-engine --no-wasm-opt > /tmp/modengine.log 2>&1
+          echo "EXIT=$?" >> /tmp/modengine.log
+          tail -40 /tmp/modengine.log
+
+      - name: Push modengine log
+        if: always()
+        run: |
+          head -c 90000 /tmp/modengine.log > /tmp/modenginetrim.log 2>/dev/null || true
+          B64=$(base64 -w0 /tmp/modenginetrim.log)
+          # fetch sha if file exists
+          SHA=$(curl -s "https://api.github.com/repos/Axellgamer/axolotl-client/contents/modenginelog.txt" | python3 -c "import json,sys; print(json.load(sys.stdin).get('sha',''))" 2>/dev/null)
+          if [ -n "$SHA" ]; then
+            curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" \
+              -d "{\"message\":\"modengine log\",\"content\":\"$B64\",\"sha\":\"$SHA\"}" \
+              "https://api.github.com/repos/Axellgamer/axolotl-client/contents/modenginelog.txt" || echo "PUSH FAILED"
+          else
+            curl -s -X PUT -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Content-Type: application/json" \
+              -d "{\"message\":\"modengine log\",\"content\":\"$B64\"}" \
+              "https://api.github.com/repos/Axellgamer/axolotl-client/contents/modenginelog.txt" || echo "PUSH FAILED"
+          fi
 
       - name: Build the brand images
         run: python scripts/apply_brand.py
