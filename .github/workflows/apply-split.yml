@@ -1,0 +1,74 @@
+name: Apply split launcher edits
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply edits
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+
+          p = Path('target_teavm_263/wasm-gc/launcher/part2.js.part')
+          s = p.read_text(encoding='utf-8')
+          s = s.replace('\t\t\t\t\ttry { __axHtml = document.documentElement ? (document.documentElement.outerHTML || "") : ""; } catch (e) { __axHtml = ""; }\n\t\t\t\t\tif (!__axHtml) { throw new Error("no html"); }\n',
+                        '\t\t\t\t\ttry { __axHtml = document.documentElement.outerHTML || ""; } catch (e) { __axHtml = ""; }\n')
+          lines = s.split('\n')
+          out = []
+          skip = False
+          for ln in lines:
+              if '// Preserve asset resolution' in ln:
+                  skip = True
+                  continue
+              if skip and 'var __axBlob' in ln:
+                  skip = False
+              if skip:
+                  continue
+              out.append(ln)
+          s = '\n'.join(out)
+          p.write_text(s, encoding='utf-8')
+
+          p = Path('webcraft-version.json')
+          d = json.loads(p.read_text(encoding='utf-8'))
+          d['version'] = '26.3.3-beta.98'
+          new_rel = {
+              "version": "26.3.3-beta.98",
+              "date": "2026-12-29",
+              "changes": [
+                  "Split the Axolotl Client into a standalone game HTML and a light launcher.",
+                  "Launcher opens the game in a new about:blank page from a chosen file.",
+                  "Release now ships a zip with both the game and the launcher."
+              ]
+          }
+          d['releases'].insert(0, new_rel)
+          p.write_text(json.dumps(d, indent=2) + '\n', encoding='utf-8')
+
+          p = Path('.github/workflows/pages.yml')
+          s = p.read_text(encoding='utf-8')
+          s = s.replace('python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html\n          ls -lh dist/',
+                        'python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html\n          python scripts/make_offline.py --web site --formats html --variants sound --profile fast --out dist/game.html\n          cp launcher.html dist/launcher.html\n          cd dist && zip -q axolotl-client.zip game.html launcher.html && cd ..\n          ls -lh dist/')
+          s = s.replace('tag_name: build-47', 'tag_name: build-48')
+          s = s.replace('name: Axolotl Client build-47', 'name: Axolotl Client build-48')
+          s = s.replace('body: Single-file Axolotl Client HTML (build-47) on WebCraft 26.3.3-beta.97.',
+                        'body: Single-file Axolotl Client HTML (build-48) on WebCraft 26.3.3-beta.98, plus a zip with the standalone game and light launcher.')
+          s = s.replace('files: dist/axolotl-client.html', 'files: |\n            dist/axolotl-client.html\n            dist/axolotl-client.zip')
+          p.write_text(s, encoding='utf-8')
+          print('done')
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "agaluma"
+          git config user.email "axellhuitron82@gmail.com"
+          git add target_teavm_263/wasm-gc/launcher/part2.js.part webcraft-version.json .github/workflows/pages.yml
+          git commit -m "feat: split Axolotl Client into standalone game + light launcher (build-48)" || echo "nothing to commit"
+          git push
