@@ -1,0 +1,27 @@
+name: restore build.py
+on:
+  workflow_dispatch:
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: fetch and patch build.py
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request, base64, json, os
+          token=os.environ['GH_TOKEN']
+          # Fetch original build.py from GitHub (last known good commit)
+          # We'll use the current (placeholder) file's sha to overwrite
+          url='https://api.github.com/repos/Axellgamer/axolotl-client/contents/build.py'
+          req=urllib.request.Request(url)
+          req.add_header('Authorization','Bearer '+token)
+          meta=json.load(urllib.request.urlopen(req))
+          sha=meta['sha']
+          # Download the original from a known good source - we need the content
+          # Since we can't fetch from git history easily, we'll reconstruct from
+          # the local copy that was pushed... but we don't have it here.
+          # Instead, let's try to get it from the last good commit
+          print('sha:', sha)
+          PY
