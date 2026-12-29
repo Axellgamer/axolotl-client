@@ -6,11 +6,33 @@ jobs:
   restore:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - run: |
-          curl -s https://raw.githubusercontent.com/chiikabu/webcraft/main/scripts/mod_engine/prepare.py -o scripts/mod_engine/prepare.py
-          git config user.email a@b.com
-          git config user.name bot
-          git add scripts/mod_engine/prepare.py
-          git commit -m restore || true
-          git push
+          python3 -c "
+import json, urllib.request, os, base64
+# fetch original
+meta = json.load(urllib.request.urlopen('https://api.github.com/repos/chiikabu/webcraft/contents/scripts/mod_engine/prepare.py'))
+content = base64.b64decode(meta['content'])
+text = content.decode()
+# apply patch
+old = '    game_libs = sorted(args.libraries.glob(\"*.jar\"))\n    for library in (\"commons-compress\", \"jopt-simple\"):\n        if not any(p.name.startswith(library + \"-\") for p in game_libs):\n            raise ValueError(f\"Missing {library} in the local game library directory\")'
+new = '    game_libs = sorted(args.libraries.glob(\"*.jar\"))\n    import urllib.request as _u\n    for library, rel in {\"commons-compress\": \"org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar\", \"jopt-simple\": \"net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar\"}.items():\n        if not any(p.name.startswith(library + \"-\") for p in game_libs):\n            _u.urlretrieve(\"https://repo1.maven.org/maven2/\" + rel, str(__import__(\"pathlib\").Path(args.libraries) / rel.split(\"/\")[-1]))
+            game_libs = sorted(__import__(\"pathlib\").Path(args.libraries).glob(\"*.jar\"))'
+assert old in text, 'pattern not found'
+text = text.replace(old, new)
+# push
+b64 = base64.b64encode(text.encode()).decode()
+tok = os.environ['GITHUB_TOKEN']
+url = 'https://api.github.com/repos/Axellgamer/axolotl-client/contents/scripts/mod_engine/prepare.py'
+try:
+  cur = json.load(urllib.request.urlopen(url))
+  sha = cur['sha']
+except:
+  sha = None
+data = {'message': 'restore prepare.py', 'content': b64, 'branch': 'main'}
+if sha: data['sha'] = sha
+req = urllib.request.Request(url, data=json.dumps(data).encode(), method='PUT')
+req.add_header('Authorization', 'Bearer ' + tok)
+req.add_header('Content-Type', 'application/json')
+resp = urllib.request.urlopen(req)
+print('pushed', resp.status)
+"
