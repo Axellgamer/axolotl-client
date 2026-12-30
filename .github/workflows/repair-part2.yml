@@ -19,9 +19,19 @@ jobs:
           set -euo pipefail
           P=target_teavm_263/wasm-gc/launcher/part2.js.part
           git show 30edef4f^:$P > "$P"
+          python3 - <<'PY'
+          p = "scripts/part2-unified.patch"
+          s = open(p, encoding="utf-8").read()
+          old = " \t\trenderHomeHost();\n \t}).catch(function () {});\n"
+          new = " \t\t\trenderHomeHost();\n \t\t}).catch(function () {});\n"
+          if old in s:
+              s = s.replace(old, new)
+              open(p, "w", encoding="utf-8").write(s)
+          PY
           git apply -p1 scripts/part2-unified.patch
           grep -q "__axolotlUnifiedShell" "$P"
           grep -q "function renderHomeHost" "$P"
+          wc -c "$P"
 
       - name: Commit the fixed file and remove this helper
         run: |
