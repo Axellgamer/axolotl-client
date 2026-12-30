@@ -131,8 +131,8 @@
 		setTimeout(function () { try { mpRefresh().then(null, function () {}); } catch (e) {} }, 0);
 	})();
 
-	if (!window.__axolotlLauncherMode) {
-		// Inside the game frame (?game=1): remove the launcher overlay so the game has the page.
+	if (!window.__axolotlLauncherMode && !window.__axolotlFeaturesMode) {
+		// Inside the online launcher's game frame (?game=1): remove the launcher overlay so the game has the page.
 		var gameRoot = doc.getElementById("ax-launcher");
 		if (gameRoot && gameRoot.parentNode) { gameRoot.parentNode.removeChild(gameRoot); }
 		return;

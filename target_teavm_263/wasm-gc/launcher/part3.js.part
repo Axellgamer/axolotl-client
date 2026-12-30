@@ -6,9 +6,38 @@
 		settings: "Settings", files: "File Manager", axolothrinth: "Axolothrinth", shaders: "Shader Pack", modreports: "Mod Reports",
 		performance: "Performance"
 	};
+	function fillPanelContent(content, pageName) {
+		try {
+			if (pageName === "profiles") { renderProfilesPage(content); }
+			else if (pageName === "mods") { renderModsPage(content); }
+			else if (pageName === "packs") { renderPacksPage(content); }
+			else if (pageName === "saves") { renderSavesPage(content); }
+			else if (pageName === "multiplayer") { renderMultiplayerPage(content); }
+			else if (pageName === "screenshots") { renderScreenshotsPage(content); }
+			else if (pageName === "music") { renderMusicPage(content); }
+			else if (pageName === "account") { renderAccountPage(content); }
+			else if (pageName === "news") { renderNewsPage(content); }
+			else if (pageName === "tasks") { renderTasksPage(content); }
+			else if (pageName === "help") { renderHelpPage(content); }
+			else if (pageName === "store") { renderStorePage(content); }
+			else if (pageName === "skins") { renderUnavailablePage(content, "Skins", "Skin management is not available in the browser build yet. Change your skin in the game's account screen."); }
+			else if (pageName === "shaders") { renderUnavailablePage(content, "Shader Pack", "Shaders aren't available in the browser build yet."); }
+			else if (pageName === "share") { renderSharePage(content); }
+			else if (pageName === "search") { renderSearchPage(content); }
+			else if (pageName === "settings") { renderSettings(content); }
+			else if (pageName === "files") { renderFiles(content); }
+			else if (pageName === "axolothrinth") { renderAxolothrinth(content); }
+			else if (pageName === "modreports") { renderModReports(content); }
+			else if (pageName === "performance") { renderPerformancePage(content); }
+			else { renderUnavailablePage(content, PANEL_TITLES[pageName] || pageName, "This page is not connected to the launcher yet."); }
+		} catch (err) {
+			content.appendChild(h("div", { class: "ax-empty", text: "Could not show this page: " + (err && err.message ? err.message : err) }));
+		}
+	}
 	function renderPanel(tab) {
 		page = tab || "instance";
 		if (!panelHost) { return; }
+		if (window.__axolotlFeaturesMode) { renderConfigPanel(page); return; }
 		clear(panelHost);
 		if (!page || page === "instance") { renderRailHost(); return; }
 		var panel = h("div", { class: "a panel", id: "ax-panel" });
@@ -17,32 +46,7 @@
 		var content = h("div", { class: "panel-content" });
 		panel.appendChild(content);
 		panelHost.appendChild(panel);
-		try {
-			if (page === "profiles") { renderProfilesPage(content); }
-			else if (page === "mods") { renderModsPage(content); }
-			else if (page === "packs") { renderPacksPage(content); }
-			else if (page === "saves") { renderSavesPage(content); }
-			else if (page === "multiplayer") { renderMultiplayerPage(content); }
-			else if (page === "screenshots") { renderScreenshotsPage(content); }
-			else if (page === "music") { renderMusicPage(content); }
-			else if (page === "account") { renderAccountPage(content); }
-			else if (page === "news") { renderNewsPage(content); }
-			else if (page === "tasks") { renderTasksPage(content); }
-			else if (page === "help") { renderHelpPage(content); }
-			else if (page === "store") { renderStorePage(content); }
-			else if (page === "skins") { renderUnavailablePage(content, "Skins", "Skin management is not available in the browser build yet. Change your skin in the game's account screen."); }
-			else if (page === "shaders") { renderUnavailablePage(content, "Shader Pack", "Shaders aren't available in the browser build yet."); }
-			else if (page === "share") { renderSharePage(content); }
-			else if (page === "search") { renderSearchPage(content); }
-			else if (page === "settings") { renderSettings(content); }
-			else if (page === "files") { renderFiles(content); }
-			else if (page === "axolothrinth") { renderAxolothrinth(content); }
-			else if (page === "modreports") { renderModReports(content); }
-			else if (page === "performance") { renderPerformancePage(content); }
-			else { renderUnavailablePage(content, PANEL_TITLES[page] || page, "This page is not connected to the launcher yet."); }
-		} catch (err) {
-			content.appendChild(h("div", { class: "ax-empty", text: "Could not show this page: " + (err && err.message ? err.message : err) }));
-		}
+		fillPanelContent(content, page);
 		renderRailHost();
 	}
 	function pageIntro(text, actions) {

@@ -341,23 +341,11 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 
 	function buildGameStage() {
 		if (gameStage) { return; }
-		if (window.__axolotlUnifiedShell) {
-			var unifiedStyle = doc.createElement("style");
-			unifiedStyle.id = "ax-unified-style";
-			unifiedStyle.textContent = "#ax-launcher.ax-over-game{z-index:100005;}" +
-				"#ax-game-bar #ax-features-btn{background:#1de9b6;color:#06130b;border-color:transparent;font-weight:700;}" +
-				"#ax-game-bar #ax-features-btn:hover{background:#3cf0c4;}";
-			doc.head.appendChild(unifiedStyle);
-		}
 		gameStage = h("div", { id: "ax-game-stage", hidden: true });
 		var barButtons = [
-			h("button", { type: "button", title: "Refresh: relaunch the game without reloading the page", onclick: function () { refreshGame(); } }, [iconEl("refresh"), "Refresh"])
+			h("button", { type: "button", title: "Refresh: relaunch the game without reloading the page", onclick: function () { refreshGame(); } }, [iconEl("refresh"), "Refresh"]),
+			h("button", { type: "button", title: "Close the game and return to the launcher", onclick: function () { exitToLauncher(); } }, [iconEl("back"), "Launcher"])
 		];
-		if (window.__axolotlUnifiedShell) {
-			barButtons.push(h("button", { type: "button", id: "ax-features-btn", title: "Features: mods, resource packs, worlds, news and settings", onclick: function () { openFeatures(); } }, [iconEl("puzzle"), "Features"]));
-		} else {
-			barButtons.push(h("button", { type: "button", title: "Close the game and return to the launcher", onclick: function () { exitToLauncher(); } }, [iconEl("back"), "Launcher"]));
-		}
 		gameBar = h("div", { id: "ax-game-bar", hidden: true }, barButtons);
 		doc.body.appendChild(gameStage);
 		doc.body.appendChild(gameBar);
@@ -457,36 +445,104 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 	// Refresh without a real page reload: drop the game iframe, show the launcher, relaunch the game.
 	function refreshGame() {
 		stopGame();
-		if (window.__axolotlUnifiedShell) { launchGame(launchExtra); return; }
 		showLauncherRoot();
 		setTimeout(function () { launchGame(launchExtra); }, 220);
 	}
-	// One-file build: open the full launcher as an overlay above the running game.
-	function openFeatures() {
-		if (!root) { return; }
-		if (!gameActive) { launchGame(launchExtra); return; }
-		root.classList.add("ax-over-game");
-		root.hidden = false;
-		if (gameBar) { gameBar.hidden = true; }
-		renderPanel(page);
-		refreshHomeData();
-		renderRailHost();
-	}
-	// Close the Features overlay and go back to the game that is still running.
-	function closeFeatures() {
-		if (gameActive) {
-			if (root) { root.classList.remove("ax-over-game"); root.hidden = true; }
-			if (gameBar) { gameBar.hidden = false; }
-			try { if (gameFrame && gameFrame.contentWindow) { gameFrame.contentWindow.focus(); } } catch (e) {}
-			return;
-		}
-		launchGame(launchExtra);
-	}
 	function exitToLauncher() {
-		if (window.__axolotlUnifiedShell && gameActive) { openFeatures(); return; }
 		stopGame();
 		showLauncherRoot();
 		rearmClosePrompt();
+	}
+
+	/* ---------- one-file build: in-game Features config menu ---------- */
+	var CONFIG_NAV = [
+		["instance", "Home", "task"],
+		["news", "News", "news"],
+		["mods", "Mods", "puzzle"],
+		["packs", "Resource Packs", "palette"],
+		["saves", "Worlds", "map"],
+		["multiplayer", "Servers", "multi"],
+		["screenshots", "Screenshots", "gal"],
+		["profiles", "Profiles", "list"],
+		["account", "Account", "shirt"],
+		["performance", "Performance", "speed"],
+		["files", "File Manager", "files"],
+		["axolothrinth", "Axolothrinth", "globe"],
+		["settings", "Settings", "gear"],
+		["help", "Help", "help"]
+	];
+	function renderConfigHome(el) {
+		var p = curProfile();
+		var home = h("div", { class: "ax-cfg-home" });
+		home.appendChild(h("img", { src: ART.logo, alt: "Axolotl Client" }));
+		home.appendChild(h("h2", { text: "Axolotl Client" }));
+		home.appendChild(h("div", { class: "ax-cfg-sub", text: "Minecraft " + MC_VERSION + " \u00b7 Fabric " + FABRIC_VERSION + " \u00b7 " + p.version + "-fabric-" + p.fabric }));
+		home.appendChild(h("p", { class: "ax-cfg-note", text: "Launcher features are built into the game. Choose a section." }));
+		var grid = h("div", { class: "ax-cfg-grid" });
+		CONFIG_NAV.forEach(function (it) {
+			if (it[0] === "instance") { return; }
+			grid.appendChild(h("button", { type: "button", class: "ax-cfg-tile", onclick: function () { renderPanel(it[0]); } }, [iconEl(it[2], 20), h("span", { text: it[1] })]));
+		});
+		home.appendChild(grid);
+		el.appendChild(home);
+	}
+	function renderConfigPanel(tab) {
+		if (!panelHost) { return; }
+		clear(panelHost);
+		var wrap = h("div", { class: "ax-cfg-wrap" });
+		var card = h("div", { class: "ax-cfg", role: "dialog", "aria-label": "Axolotl Client Features" });
+		var head = h("div", { class: "ax-cfg-head" }, [
+			h("img", { class: "ax-cfg-logo", src: ART.logo, alt: "Axolotl Client" }),
+			h("div", { class: "ax-cfg-title", text: "Features" }),
+			h("div", { class: "ax-cfg-ver", text: "Axolotl Client " + MC_VERSION + " \u00b7 Fabric " + FABRIC_VERSION }),
+			h("button", { type: "button", class: "ax-cfg-done", title: "Close and return to the game", onclick: function () { closeConfig(); }, text: "Done" })
+		]);
+		var nav = h("div", { class: "ax-cfg-nav" });
+		CONFIG_NAV.forEach(function (it) {
+			var on = (it[0] === (tab || "instance"));
+			nav.appendChild(h("button", { type: "button", class: "ax-cfg-navbtn" + (on ? " on" : ""), onclick: function () { renderPanel(it[0]); } }, [iconEl(it[2], 16), h("span", { text: it[1] })]));
+		});
+		var content = h("div", { class: "panel panel-content ax-cfg-content" });
+		card.appendChild(head);
+		card.appendChild(h("div", { class: "ax-cfg-body" }, [nav, content]));
+		wrap.appendChild(card);
+		wrap.addEventListener("click", function (e) { if (e.target === wrap) { closeConfig(); } });
+		panelHost.appendChild(wrap);
+		if (!tab || tab === "instance") { renderConfigHome(content); }
+		else { fillPanelContent(content, tab); }
+	}
+	function openConfig() {
+		if (!root || !panelHost) { return; }
+		root.hidden = false;
+		root.classList.add("ax-config-open");
+		page = "instance";
+		renderPanel("instance");
+		try { refreshHomeData(); } catch (e) {}
+	}
+	function closeConfig() {
+		if (!root) { return; }
+		root.hidden = true;
+		root.classList.remove("ax-config-open");
+		try { var cv = doc.querySelector("canvas"); if (cv && cv.focus) { cv.focus(); } } catch (e) {}
+	}
+	function initFeaturesMode() {
+		buildShell();
+		if (root) { root.hidden = true; }
+		function blockKey(e) {
+			if (!root || root.hidden) { return; }
+			if (e.key === "Escape") {
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				closeConfig();
+				return;
+			}
+			var t = e.target;
+			var tag = t && t.tagName ? String(t.tagName).toLowerCase() : "";
+			if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button" || tag === "a") { return; }
+			e.stopImmediatePropagation();
+		}
+		window.addEventListener("keydown", blockKey, true);
+		window.addEventListener("keyup", blockKey, true);
 	}
 	// Launcher-only Refresh: fetch fresh mod report statuses and redraw without reloading the page.
 	function refreshLauncher() {
@@ -501,11 +557,11 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 		toast("Launcher refreshed.");
 	}
 	function hideLauncherRoot() {
-		if (root) { root.hidden = true; root.classList.remove("ax-over-game"); }
+		if (root) { root.hidden = true; }
 		if (gameBar && gameActive) { gameBar.hidden = false; }
 	}
 	function showLauncherRoot() {
-		if (root) { root.hidden = false; root.classList.remove("ax-over-game"); }
+		if (root) { root.hidden = false; }
 		renderPanel(page);
 		refreshHomeData();
 		renderRailHost();
@@ -517,8 +573,10 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 		refresh: refreshGame,
 		exitToLauncher: exitToLauncher,
 		showLauncher: exitToLauncher,
-		features: openFeatures,
-		resumeGame: closeFeatures,
+		features: openConfig,
+		openConfig: openConfig,
+		closeConfig: closeConfig,
+		resumeGame: closeConfig,
 		settings: function () { return settings; },
 		profiles: function () { return loadProfiles(); }
 	};
@@ -528,7 +586,7 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 		if (d.type === "axolotl:refresh") { refreshGame(); }
 		else if (d.type === "axolotl:launcher") { exitToLauncher(); }
 	});
-	window.addEventListener("keydown", onGameKey, true);
+	if (!window.__axolotlFeaturesMode) { window.addEventListener("keydown", onGameKey, true); }
 
 	/* ---------- shell: home layer, panel layer, rail + top bar ---------- */
 	var homeHost = null, panelHost = null, railHost = null;
@@ -600,7 +658,6 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 		else if (act === "profiles") { renderPanel("profiles"); renderRailHost(); }
 		else if (act === "refresh-launcher") { refreshLauncher(); }
 		else if (act === "swap") { swapHomeShot(); }
-		else if (act === "resume") { closeFeatures(); }
 		else if (act === "import-mod") { if (modInput) { modInput.click(); } }
 	}
 
@@ -741,9 +798,6 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 		html += "</div>";
 
 		// Top bar
-		if (window.__axolotlUnifiedShell && gameActive) {
-			html += '<button type="button" class="a topbar-link" data-act="resume" title="Go back to the running game" style="left:676px;top:0;color:#1de9b6">' + iconHtml("play", 18) + '<span>Resume game</span></button>';
-		}
 		html += '<div class="a topbar-item" style="left:800px;top:0;display:flex;align-items:center;gap:4px">' + iconHtml("task", 18) + '<button type="button" class="g" data-act="open" data-page="tasks" title="Tasks"><span data-ax-task-count>No Running Tasks</span></button></div>';
 		html += '<button type="button" class="a topbar-user" data-act="open" data-page="account" style="left:955px;top:0"><img src="' + av + '" width="22" height="22" style="object-fit:cover;border-radius:50%;display:block" alt=""><span>' + esc(names.slice(0, 18)) + '</span></button>';
 		html += '<button type="button" class="a topbar-link g" data-act="refresh-launcher" title="Refresh the launcher without reloading the page" style="left:1036px;top:0">' + iconHtml("refresh", 18) + '<span>Refresh</span></button>';
@@ -861,9 +915,3 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 			drawNewsReleases(host, null);
 		}
 	};
-	setTimeout(function () {
-		if (window.__axolotlUnifiedShell && !window.__axolotlLauncherMode) { return; }
-		if (window.__axolotlUnifiedShell) {
-			try { launchGame({}); } catch (e) {}
-		}
-	}, 0);

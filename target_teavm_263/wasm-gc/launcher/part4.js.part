@@ -1472,6 +1472,10 @@
 	}
 
 	/* ---------- start ---------- */
-	buildGameStage();
-	buildShell();
+	if (window.__axolotlFeaturesMode) {
+		initFeaturesMode();
+	} else {
+		buildGameStage();
+		buildShell();
+	}
 })();

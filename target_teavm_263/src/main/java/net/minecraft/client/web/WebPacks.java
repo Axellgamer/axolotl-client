@@ -78,6 +78,10 @@ public final class WebPacks {
 		WebMods.install();
 		net.minecraft.client.gui.screens.TitleScreen.modsScreen = net.minecraft.client.web.mods.ModsScreen::create;
 		net.minecraft.client.gui.screens.PauseScreen.modsScreen = net.minecraft.client.web.mods.ModsScreen::create;
+		if (AxolotlFeatures.isAvailable()) {
+			net.minecraft.client.gui.screens.TitleScreen.axolotlFeaturesHook = AxolotlFeatures::open;
+			net.minecraft.client.gui.screens.PauseScreen.axolotlFeaturesHook = AxolotlFeatures::open;
+		}
 	}
 
 	public static void choosePack() {
