@@ -165,7 +165,12 @@ jobs:
         with:
           tag_name: build-52
           name: Axolotl Client build-52
-          body: One single-file Axolotl Client HTML (build-52) on WebCraft 26.3.3-beta.98. The file opens straight into the game. Press Features in the game bar for the full launcher: home with logo, News with the changelog, mods, resource packs, worlds, servers, screenshots, profiles, settings and Axolothrinth. Audio SFX compressed (super-compressed-audio).
+          body: >-
+            One single-file Axolotl Client HTML (build-52) on WebCraft 26.3.3-beta.98.
+            The file opens straight into the game. Press Features in the game bar for the
+            full launcher: home with logo, News with the changelog, mods, resource packs,
+            worlds, servers, screenshots, profiles, settings and Axolothrinth.
+            Audio SFX compressed (super-compressed-audio).
           files: |
             dist/axolotl-client.html
 
