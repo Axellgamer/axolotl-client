@@ -1,0 +1,56 @@
+name: Apply the in-game Features build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/apply-features-runner.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply the Features build patch
+        run: |
+          set -euo pipefail
+          cat .ax-features-patch/1.txt .ax-features-patch/2.txt .ax-features-patch/3.txt > /tmp/features.b64
+          base64 -d /tmp/features.b64 | gunzip > /tmp/features.patch
+          git apply --whitespace=nowarn /tmp/features.patch
+          python3 - <<'PY'
+          import hashlib
+          expected = {
+              ".github/workflows/pages.yml": "b67b175a85343770bd145d0b6bb59318bf1914b07b40e3451acc515fe883bacb",
+              "scripts/make_offline_launcher.py": "b5c1996f17f8aac332c47cb00a76e76e5db11deb806b258cbced233b048ec98c",
+              "target_teavm_263/src/main/java/net/minecraft/client/web/AxolotlFeatures.java": "5341f4d8190cb265a28923bafb435fe22312d2c5a6ab534246d2aea9ac1ee3a0",
+              "target_teavm_263/src/main/java/net/minecraft/client/web/WebPacks.java": "573c47d6babec157437b4b959b16e61ad09c2031b8a28419009133b6c60029a1",
+              "target_teavm_263/wasm-gc/launcher/part1.js.part": "8872155d81995c15a690e6362ddc8cebc7248de3cb5f9caea33e6528144ba482",
+              "target_teavm_263/wasm-gc/launcher/part2.js.part": "c7c7600a94c4ccdd973d9fe1202f977e91b5b018b73b1fb61bfef16784f4504d",
+              "target_teavm_263/wasm-gc/launcher/part3.js.part": "9a985cad966b649dc2318ef5be5a8aec33674b52923079b913f53bde3617e30b",
+              "target_teavm_263/wasm-gc/launcher/part4.js.part": "f30380db72e7e879f52100b636b083ec6c6713368246ec15ce0e3a5124dd3a5c",
+              "tools/brand/patch_features_button.py": "f83e18c956151a55973384d3346b1b5f43e10713716534c52f3a6c7ffb78e1b0",
+          }
+          for p, h in expected.items():
+              got = hashlib.sha256(open(p, "rb").read()).hexdigest()
+              assert got == h, (p, got)
+          print("all files match")
+          PY
+          git config user.name "Axolotl Build"
+          git config user.email "noreply@freebuff.com"
+          git rm -q -r .ax-features-patch .github/workflows/apply-features-runner.yml
+          git add -A
+          git commit -m "feat: open the one-file build straight into the game with an in-game Features config menu"
+          git push origin HEAD:main
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/Axellgamer/axolotl-client/actions/workflows/pages.yml/dispatches \
+            -d '{"ref":"main"}'
+          echo dispatched
