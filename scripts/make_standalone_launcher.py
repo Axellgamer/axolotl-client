@@ -2,7 +2,7 @@
 """Build a standalone Axolotl Client launcher HTML (no game engine).
 
 Reads the tracked launcher CSS/JS parts and community configs and writes a
-self-contained launcher.html that opens the game in a separate tab (game.html).
+self-contained launcher.html that opens the game in an iframe (game.html).
 """
 import json
 import os

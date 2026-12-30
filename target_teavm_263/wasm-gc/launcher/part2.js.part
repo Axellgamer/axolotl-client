@@ -231,7 +231,6 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 					map[name].size += list[i].size || 0;
 					map[name].files += 1;
 					if (/(^|\/)level\.dat$/.test(m[2])) { map[name].hasLevel = true; }
-				}
 			}
 			return Object.keys(map).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }).map(function (k) { return map[k]; });
 		});
@@ -393,14 +392,6 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 		});
 		buildGameStage();
 		hideLauncherRoot();
-		// Standalone launcher mode: the game lives in a separate file (game.html), so open it
-		// in a new tab instead of an iframe of this document.
-		if (window.__axolotlStandaloneLauncher) {
-			try { window.open('game.html?' + playerUrl(), '_blank'); } catch (e) {}
-			showLauncherRoot();
-			gameActive = false;
-			return;
-		}
 		if (gameFrame) {
 			try { gameFrame.src = "about:blank"; } catch (e) {}
 			if (gameFrame.parentNode) { gameFrame.parentNode.removeChild(gameFrame); }
@@ -417,7 +408,7 @@ I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v
 		gameBar.hidden = false;
 		gameActive = true;
 		rearmClosePrompt();
-		var base = location.pathname || "/";
+		var base = window.__axolotlStandaloneLauncher ? "game.html" : (location.pathname || "/");
 		// Unblocker/wrapper contexts (about:blank, blob:, data:) have no real client URL to
 		// reload, so build a blob URL from this document and launch the game from it.
 		if (location.protocol !== "http:" && location.protocol !== "https:" && location.protocol !== "file:") {

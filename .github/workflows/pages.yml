@@ -50,6 +50,9 @@ jobs:
       - name: Python packages
         run: python -m pip install --upgrade pip && python -m pip install -r scripts/requirements-ci.txt brotli
 
+      - name: Install ffmpeg (for audio compression)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       - name: Fetch Minecraft
         run: |
           set -euo pipefail
@@ -152,8 +155,8 @@ jobs:
         id: pack
         continue-on-error: true
         run: |
-          python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html
-          python scripts/make_offline.py --web site --formats html --variants sound --profile fast --out dist/game.html
+          python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --experiment super-compressed-audio --out dist/axolotl-client.html
+          python scripts/make_offline.py --web site --formats html --variants sound --profile fast --experiment super-compressed-audio --out dist/game.html
           python scripts/make_standalone_launcher.py
           cp launcher.html dist/launcher.html
           cd dist && zip -q axolotl-client.zip game.html launcher.html && cd ..
@@ -164,9 +167,9 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-49
-          name: Axolotl Client build-49
-          body: Single-file Axolotl Client HTML (build-49) on WebCraft 26.3.3-beta.98, plus a zip with the standalone game and the full Axolotl launcher.
+          tag_name: build-50
+          name: Axolotl Client build-50
+          body: Single-file Axolotl Client HTML (build-50) on WebCraft 26.3.3-beta.98, plus a zip with the standalone game and the full Axolotl launcher. Audio SFX compressed (super-compressed-audio).
           files: |
             dist/axolotl-client.html
             dist/axolotl-client.zip
