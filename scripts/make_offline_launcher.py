@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Build the single-file download with the Axolotl Client launcher inside.
+"""Build the single-file download: the game, with the full launcher as its Features overlay.
 
 This is a thin wrapper around scripts/make_offline.py. It adds the launcher
 markup, CSS and script (read from the staged index.html that
-apply_stage_brand.py already prepared), embeds the launcher art and the bundled
-AXOLOTCHISMP resource pack zips as data URIs so the single file also works
-offline, and boots the game only inside the ?game=1 frame. The launcher page
-itself stays idle until the player presses LAUNCH. All make_offline.py checks
-and options stay unchanged.
+apply_stage_brand.py already prepared), embeds the launcher art, the bundled
+AXOLOTCHISMP resource pack zips and the release changelog as data so the single
+file also works offline, and boots the game only inside the ?game=1 frame.
+
+In this one-file build the page opens straight into the game: the launcher
+auto-launches the game frame and stays hidden behind a single Features button in
+the game bar. Features opens the full launcher (home with logo, News with the
+changelog, mods, resource packs, worlds, servers, screenshots, profiles, settings
+and Axolothrinth) above the running game; Resume game returns to it. All
+make_offline.py checks and options stay unchanged.
 
     python scripts/make_offline_launcher.py --web site --formats html \\
         --variants sound --profile fast --out dist/axolotl-client.html
@@ -27,7 +32,8 @@ if HERE not in sys.path:
 import make_offline as mo  # noqa: E402
 
 MODE_FLAG = ('<script>window.__axolotlLauncherMode = '
-             '!/[?&]game=1(?:[&#]|$)/.test(location.search || "");</script>')
+             '!/[?&]game=1(?:[&#]|$)/.test(location.search || "");'
+             'window.__axolotlUnifiedShell = window.__axolotlLauncherMode;</script>')
 
 LAUNCHER_ART = (
     "icon.png", "launcher-bg.jpg", "shots-card.jpg", "server-banner.png",
@@ -101,6 +107,28 @@ def _packs_script(site):
     return "<script>window.__AXOLOTL_BUNDLED_PACK_URLS=" + payload + ";</script>\n"
 
 
+def _version_script(site):
+    """Release changelog for the launcher News page, so it works from file:// too."""
+    path = os.path.join(site, "webcraft-version.json")
+    if not os.path.isfile(path):
+        return ""
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(data, dict) or not isinstance(data.get("releases"), list):
+        return ""
+    payload = {
+        "version": data.get("version", ""),
+        "minecraftVersion": data.get("minecraftVersion", ""),
+        "releaseDate": data.get("releaseDate", ""),
+        "releases": data.get("releases", []),
+    }
+    raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).replace("</", "<\\/")
+    return "<script>window.__AXOLOTL_VERSION_DATA=" + raw + ";</script>\n"
+
+
 def _meta_tags(site):
     """Copy the public proxy/store URL meta tags from the staged site (never an API key)."""
     index_path = os.path.join(site, "index.html")
@@ -109,7 +137,7 @@ def _meta_tags(site):
     with open(index_path, "r", encoding="utf-8") as handle:
         doc = handle.read()
     found = []
-    for name in ("axolotl-curseforge-proxy", "axolotl-layout-store", "axolotl-mod-reports"):
+    for name in ("axolotl-curseforge-proxy", "axolotl-layout-store", "axolotl-mod-reports", "axolotl-community-configs"):
         m = re.search(r'<meta name="' + re.escape(name) + r'" content="[^"]*"\s*/?>', doc)
         if m:
             found.append(m.group(0))
@@ -145,7 +173,8 @@ def _inject(doc):
         doc = doc.replace("<body>", '<body>\n<div id="ax-launcher"></div>', 1)
     if 'id="ax-launcher-script"' not in doc and "</body>" in doc:
         packs_js = _packs_script(mo.SRC)
-        doc = doc.replace("</body>", packs_js + '<script id="ax-launcher-script">\n' + js + "\n</script>\n</body>", 1)
+        version_js = _version_script(mo.SRC)
+        doc = doc.replace("</body>", packs_js + version_js + '<script id="ax-launcher-script">\n' + js + "\n</script>\n</body>", 1)
     return doc
 
 

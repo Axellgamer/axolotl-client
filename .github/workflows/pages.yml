@@ -156,11 +156,6 @@ jobs:
         continue-on-error: true
         run: |
           python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --experiment super-compressed-audio --out dist/axolotl-client.html
-          python scripts/make_offline.py --web site --formats html --variants sound --profile fast --experiment super-compressed-audio --out dist/game.html
-          python scripts/inject_axolotl_meta.py dist/game.html site/index.html
-          python scripts/make_standalone_launcher.py
-          cp launcher.html dist/launcher.html
-          cd dist && zip -q axolotl-client.zip game.html launcher.html && cd ..
           ls -lh dist/
 
       - name: Publish the single-file download
@@ -168,12 +163,11 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-51
-          name: Axolotl Client build-51
-          body: Single-file Axolotl Client HTML (build-51) on WebCraft 26.3.3-beta.98, plus a zip with the standalone game and the full Axolotl launcher. Audio SFX compressed (super-compressed-audio). CurseForge tab restored in standalone game.html.
+          tag_name: build-52
+          name: Axolotl Client build-52
+          body: One single-file Axolotl Client HTML (build-52) on WebCraft 26.3.3-beta.98. The file opens straight into the game. Press Features in the game bar for the full launcher: home with logo, News with the changelog, mods, resource packs, worlds, servers, screenshots, profiles, settings and Axolothrinth. Audio SFX compressed (super-compressed-audio).
           files: |
             dist/axolotl-client.html
-            dist/axolotl-client.zip
 
   deploy:
     environment:
