@@ -39,6 +39,6 @@ jobs:
           git config user.name "Axolotl Repair"
           git config user.email "axolotl-repair@users.noreply.github.com"
           git add target_teavm_263/wasm-gc/launcher/part2.js.part
-          git rm -q scripts/part2-unified.patch .github/workflows/repair-part2.yml
+          git rm -qf scripts/part2-unified.patch .github/workflows/repair-part2.yml
           git commit -m "fix: rebuild launcher part2 with Features overlay, home/rail, news changelog and listSaves fix"
           git push origin HEAD:main
