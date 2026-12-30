@@ -42,13 +42,10 @@ jobs:
           curl -fsSL "$url" -o /tmp/jdk25.tgz
           tar xzf /tmp/jdk25.tgz -C "$JDK25_HOME" --strip-components=1
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
+      - name: Download prepare.py from webcraft
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/chiikabu/webcraft/main/scripts/mod_engine/prepare.py -o scripts/mod_engine/prepare.py
+          head -5 scripts/mod_engine/prepare.py
 
       - name: Python packages
         run: python -m pip install --upgrade pip && python -m pip install -r scripts/requirements-ci.txt brotli
@@ -67,11 +64,6 @@ jobs:
           done
           echo "gamelibs count: $(ls build/gamelibs/*.jar | wc -l)"
           ls build/gamelibs/commons-compress*.jar build/gamelibs/jopt-simple*.jar
-
-      - name: Download prepare.py from webcraft
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/chiikabu/webcraft/main/scripts/mod_engine/prepare.py -o scripts/mod_engine/prepare.py
-          head -5 scripts/mod_engine/prepare.py
 
       - name: Build sources
         run: python build.py sources --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 2
@@ -148,11 +140,11 @@ jobs:
       - name: Add the launcher art styles
         run: python scripts/apply_art_css.py --web site
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v4
         with:
           enablement: true
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site
 
@@ -162,6 +154,7 @@ jobs:
         run: |
           python scripts/make_offline_launcher.py --web site --formats html --variants sound --profile fast --out dist/axolotl-client.html
           python scripts/make_offline.py --web site --formats html --variants sound --profile fast --out dist/game.html
+          python scripts/make_standalone_launcher.py
           cp launcher.html dist/launcher.html
           cd dist && zip -q axolotl-client.zip game.html launcher.html && cd ..
           ls -lh dist/
@@ -171,9 +164,9 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-48
-          name: Axolotl Client build-48
-          body: Single-file Axolotl Client HTML (build-48) on WebCraft 26.3.3-beta.98, plus a zip with the standalone game and light launcher.
+          tag_name: build-49
+          name: Axolotl Client build-49
+          body: Single-file Axolotl Client HTML (build-49) on WebCraft 26.3.3-beta.98, plus a zip with the standalone game and the full Axolotl launcher.
           files: |
             dist/axolotl-client.html
             dist/axolotl-client.zip
