@@ -129,7 +129,22 @@ jobs:
       - name: Stage the playable site with the mod engine
         env:
           PATH: ${{ env.JDK25_HOME }}/bin:${{ env.PATH }}
-        run: python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --relays relays.txt
+        run: |
+          set +e
+          python build.py site --fast --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --relays relays.txt > /tmp/stage.log 2>&1
+          rc=$?
+          echo "STAGE_EXIT=$rc"
+          tail -n 100 /tmp/stage.log
+          if [ $rc -ne 0 ]; then
+            git config user.email "ci@axolotl"
+            git config user.name "CI"
+            git checkout --orphan ci-stage-log 2>/dev/null || git checkout ci-stage-log
+            cp /tmp/stage.log stage_error.log
+            git add stage_error.log
+            git commit -m "ci: stage error log" 2>/dev/null || true
+            git push origin ci-stage-log --force 2>/dev/null || true
+            exit $rc
+          fi
 
       - name: Apply the launcher design and pack manager
         run: python tools/brand/patch_launcher.py
