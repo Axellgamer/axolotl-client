@@ -1,0 +1,34 @@
+name: Repair launcher part2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Rebuild part2 from 30edef4f^ and apply the unified Features patch
+        run: |
+          set -euo pipefail
+          P=target_teavm_263/wasm-gc/launcher/part2.js.part
+          git show 30edef4f^:$P > "$P"
+          git apply -p1 scripts/part2-unified.patch
+          grep -q "__axolotlUnifiedShell" "$P"
+          grep -q "function renderHomeHost" "$P"
+
+      - name: Commit the fixed file and remove this helper
+        run: |
+          set -euo pipefail
+          git config user.name "Axolotl Repair"
+          git config user.email "axolotl-repair@users.noreply.github.com"
+          git add target_teavm_263/wasm-gc/launcher/part2.js.part
+          git rm -q scripts/part2-unified.patch .github/workflows/repair-part2.yml
+          git commit -m "fix: rebuild launcher part2 with Features overlay, home/rail, news changelog and listSaves fix"
+          git push origin HEAD:main

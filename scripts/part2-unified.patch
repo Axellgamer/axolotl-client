@@ -1,0 +1,205 @@
+--- a/target_teavm_263/wasm-gc/launcher/part2.js.part
++++ b/target_teavm_263/wasm-gc/launcher/part2.js.part
+@@ -1,4 +1,4 @@
+-	I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v-3zm6 1v2h8v-2z";
++I.list = "M3 3h18v18H3zm2 2v4h4V5zm6 1v2h8V6zm-6 5v3h4v-3zm6 0v2h8v-2zm-6 5v3h4v-3zm6 1v2h8v-2z";
+ 
+ 	/* ---------- profiles (saved in this browser) ---------- */
+ 	var profilesState = null;
+@@ -341,11 +341,24 @@
+ 
+ 	function buildGameStage() {
+ 		if (gameStage) { return; }
++		if (window.__axolotlUnifiedShell) {
++			var unifiedStyle = doc.createElement("style");
++			unifiedStyle.id = "ax-unified-style";
++			unifiedStyle.textContent = "#ax-launcher.ax-over-game{z-index:100005;}" +
++				"#ax-game-bar #ax-features-btn{background:#1de9b6;color:#06130b;border-color:transparent;font-weight:700;}" +
++				"#ax-game-bar #ax-features-btn:hover{background:#3cf0c4;}";
++			doc.head.appendChild(unifiedStyle);
++		}
+ 		gameStage = h("div", { id: "ax-game-stage", hidden: true });
+-		gameBar = h("div", { id: "ax-game-bar", hidden: true }, [
+-			h("button", { type: "button", title: "Refresh: back to the launcher, then relaunch the game", onclick: function () { refreshGame(); } }, [iconEl("refresh"), "Refresh"]),
+-			h("button", { type: "button", title: "Close the game and return to the launcher", onclick: function () { exitToLauncher(); } }, [iconEl("back"), "Launcher"])
+-		]);
++		var barButtons = [
++			h("button", { type: "button", title: "Refresh: relaunch the game without reloading the page", onclick: function () { refreshGame(); } }, [iconEl("refresh"), "Refresh"])
++		];
++		if (window.__axolotlUnifiedShell) {
++			barButtons.push(h("button", { type: "button", id: "ax-features-btn", title: "Features: mods, resource packs, worlds, news and settings", onclick: function () { openFeatures(); } }, [iconEl("puzzle"), "Features"]));
++		} else {
++			barButtons.push(h("button", { type: "button", title: "Close the game and return to the launcher", onclick: function () { exitToLauncher(); } }, [iconEl("back"), "Launcher"]));
++		}
++		gameBar = h("div", { id: "ax-game-bar", hidden: true }, barButtons);
+ 		doc.body.appendChild(gameStage);
+ 		doc.body.appendChild(gameBar);
+ 	}
+@@ -409,7 +422,7 @@
+ 		gameBar.hidden = false;
+ 		gameActive = true;
+ 		rearmClosePrompt();
+-		var base = location.pathname || "/";
++		var base = window.__axolotlStandaloneLauncher ? "game.html" : (String(location.href || "").split("#")[0].split("?")[0] || (location.pathname || "/"));
+ 		// Unblocker/wrapper contexts (about:blank, blob:, data:) have no real client URL to
+ 		// reload, so build a blob URL from this document and launch the game from it.
+ 		if (location.protocol !== "http:" && location.protocol !== "https:" && location.protocol !== "file:") {
+@@ -444,10 +457,33 @@
+ 	// Refresh without a real page reload: drop the game iframe, show the launcher, relaunch the game.
+ 	function refreshGame() {
+ 		stopGame();
++		if (window.__axolotlUnifiedShell) { launchGame(launchExtra); return; }
+ 		showLauncherRoot();
+ 		setTimeout(function () { launchGame(launchExtra); }, 220);
+ 	}
++	// One-file build: open the full launcher as an overlay above the running game.
++	function openFeatures() {
++		if (!root) { return; }
++		if (!gameActive) { launchGame(launchExtra); return; }
++		root.classList.add("ax-over-game");
++		root.hidden = false;
++		if (gameBar) { gameBar.hidden = true; }
++		renderPanel(page);
++		refreshHomeData();
++		renderRailHost();
++	}
++	// Close the Features overlay and go back to the game that is still running.
++	function closeFeatures() {
++		if (gameActive) {
++			if (root) { root.classList.remove("ax-over-game"); root.hidden = true; }
++			if (gameBar) { gameBar.hidden = false; }
++			try { if (gameFrame && gameFrame.contentWindow) { gameFrame.contentWindow.focus(); } } catch (e) {}
++			return;
++		}
++		launchGame(launchExtra);
++	}
+ 	function exitToLauncher() {
++		if (window.__axolotlUnifiedShell && gameActive) { openFeatures(); return; }
+ 		stopGame();
+ 		showLauncherRoot();
+ 		rearmClosePrompt();
+@@ -464,11 +500,15 @@
+ 		renderRailHost();
+ 		toast("Launcher refreshed.");
+ 	}
+-	function hideLauncherRoot() { if (root) { root.hidden = true; } }
++	function hideLauncherRoot() {
++		if (root) { root.hidden = true; root.classList.remove("ax-over-game"); }
++		if (gameBar && gameActive) { gameBar.hidden = false; }
++	}
+ 	function showLauncherRoot() {
+-		if (root) { root.hidden = false; }
++		if (root) { root.hidden = false; root.classList.remove("ax-over-game"); }
+ 		renderPanel(page);
+ 		refreshHomeData();
++		renderRailHost();
+ 		rearmClosePrompt();
+ 	}
+ 	window.AxolotlLauncher = {
+@@ -477,6 +517,8 @@
+ 		refresh: refreshGame,
+ 		exitToLauncher: exitToLauncher,
+ 		showLauncher: exitToLauncher,
++		features: openFeatures,
++		resumeGame: closeFeatures,
+ 		settings: function () { return settings; },
+ 		profiles: function () { return loadProfiles(); }
+ 	};
+@@ -545,6 +587,8 @@
+ 	function onRootClick(e) {
+ 		var el = e.target && e.target.closest ? e.target.closest("[data-act]") : null;
+ 		if (!el || !root.contains(el)) { return; }
++		var el = e.target && e.target.closest ? e.target.closest("[data-act]") : null;
++		if (!el || !root.contains(el)) { return; }
+ 		var act = el.getAttribute("data-act");
+ 		if (act === "launch") { launchGame({ offline: false }); }
+ 		else if (act === "offline") { launchGame({ offline: true }); }
+@@ -556,6 +600,7 @@
+ 		else if (act === "profiles") { renderPanel("profiles"); renderRailHost(); }
+ 		else if (act === "refresh-launcher") { refreshLauncher(); }
+ 		else if (act === "swap") { swapHomeShot(); }
++		else if (act === "resume") { closeFeatures(); }
+ 		else if (act === "import-mod") { if (modInput) { modInput.click(); } }
+ 	}
+ 
+@@ -592,6 +637,7 @@
+ 		var packsLine = packs.length + (packs.length === 1 ? " resource pack" : " resource packs") + " in this browser";
+ 		var saveLine = saves.length ? saves.slice(0, 3).map(function (s) { return s.name; }).join(", ") : "No worlds yet. Start a world in the game.";
+ 		var html = "";
++		html += '<div class="a" style="left:96px;top:-4px;height:36px"><img src="' + esc(ART.logo) + '" alt="Axolotl Client" style="height:36px;width:auto;display:block"></div>';
+ 		html += '<div class="a bg" style="background-image:linear-gradient(#121111 0,#121111a8 30%,#121111c8),url(\'' + esc(ART.bg) + '\')"></div>';
+ 		html += abs(113, 44,
+ 			'<span style="font-size:36px;max-width:560px;overflow:hidden;text-overflow:ellipsis">' + esc(p.name) + '</span>' +
+@@ -695,6 +741,9 @@
+ 		html += "</div>";
+ 
+ 		// Top bar
++		if (window.__axolotlUnifiedShell && gameActive) {
++			html += '<button type="button" class="a topbar-link" data-act="resume" title="Go back to the running game" style="left:676px;top:0;color:#1de9b6">' + iconHtml("play", 18) + '<span>Resume game</span></button>';
++		}
+ 		html += '<div class="a topbar-item" style="left:800px;top:0;display:flex;align-items:center;gap:4px">' + iconHtml("task", 18) + '<button type="button" class="g" data-act="open" data-page="tasks" title="Tasks"><span data-ax-task-count>No Running Tasks</span></button></div>';
+ 		html += '<button type="button" class="a topbar-user" data-act="open" data-page="account" style="left:955px;top:0"><img src="' + av + '" width="22" height="22" style="object-fit:cover;border-radius:50%;display:block" alt=""><span>' + esc(names.slice(0, 18)) + '</span></button>';
+ 		html += '<button type="button" class="a topbar-link g" data-act="refresh-launcher" title="Refresh the launcher without reloading the page" style="left:1036px;top:0">' + iconHtml("refresh", 18) + '<span>Refresh</span></button>';
+@@ -759,3 +808,62 @@
+ 		renderHomeHost();
+ 	}).catch(function () {});
+ 	}
++
++	/* ---------- one-file build: changelog on the News page and start in the game ---------- */
++	function drawNewsReleases(host, data) {
++		clear(host);
++		var rels = data && Array.isArray(data.releases) ? data.releases.slice(0, 12) : [];
++		if (!rels.length) {
++			host.appendChild(emptyEl("The changelog could not be loaded. Open the GitHub releases page for all versions."));
++			return;
++		}
++		rels.forEach(function (rel) {
++			if (!rel || typeof rel !== "object") { return; }
++			var title = "Axolotl Client " + String(rel.version || "") + (rel.date ? " \u00b7 " + String(rel.date) : "");
++			var card = h("div", { class: "ax-card", style: "white-space:normal;line-height:1.5;margin-bottom:10px;width:auto" });
++			card.appendChild(h("h3", { text: title }));
++			var ul = h("ul", { style: "margin:6px 0 0;padding-left:20px;color:#ddd;font-size:13px" });
++			var changes = Array.isArray(rel.changes) ? rel.changes : [];
++			changes.forEach(function (line) { ul.appendChild(h("li", { style: "margin:3px 0", text: String(line) })); });
++			card.appendChild(ul);
++			host.appendChild(card);
++		});
++	}
++	renderNewsPage = function (el) {
++		el.appendChild(pageIntro("Important news and the Axolotl Client changelog."));
++		el.appendChild(h("div", { class: "ax-card", style: "white-space:normal;line-height:1.55;margin-bottom:14px;width:auto" }, [
++			h("h3", { text: "Minecraft: Java Edition " + MC_VERSION + " \u2014 Wilderness Bound" }),
++			h("p", { text: "The third game drop of 2026: the Dappled Forest biome with poplar trees and their red, orange and yellow leaves, the poplar wood set, shelf mushrooms, red shrubs, wool stairs and slabs, straw beds, cushions, and abandoned camps to find in the wild." }),
++			h("p", { text: "Axolotl Client uses the open-source browser port and JVM translator by chiikabu. The launcher, branding, AXOLOCHI-SMP server and resource packs are AXOLOCHI changes." }),
++			h("div", { class: "ax-row-actions" }, [
++				h("a", { class: "btn", href: "https://github.com/Axellgamer/axolotl-client/releases", target: "_blank", rel: "noopener noreferrer", text: "GitHub releases" }),
++				h("a", { class: "btn", href: "https://github.com/Axellgamer/axolotl-client", target: "_blank", rel: "noopener noreferrer", text: "Source code" })
++			])
++		]));
++		el.appendChild(h("h3", { text: "Changelog" }));
++		var host = h("div", { id: "ax-news-releases" }, [emptyEl("Loading changelog...")]);
++		el.appendChild(host);
++		var builtin = window.__AXOLOTL_VERSION_DATA;
++		if (builtin && Array.isArray(builtin.releases)) {
++			drawNewsReleases(host, builtin);
++			return;
++		}
++		try {
++			fetch("webcraft-version.json", { headers: { Accept: "application/json" } }).then(function (r) {
++				return r.ok ? r.json() : null;
++			}).then(function (data) {
++				if (data && typeof data === "object") { window.__AXOLOTL_VERSION_DATA = data; }
++				if (doc.body.contains(host)) { drawNewsReleases(host, data); }
++			}).catch(function () {
++				if (doc.body.contains(host)) { drawNewsReleases(host, null); }
++			});
++		} catch (e) {
++			drawNewsReleases(host, null);
++		}
++	};
++	setTimeout(function () {
++		if (window.__axolotlUnifiedShell && !window.__axolotlLauncherMode) { return; }
++		if (window.__axolotlUnifiedShell) {
++			try { launchGame({}); } catch (e) {}
++		}
++	}, 0);
