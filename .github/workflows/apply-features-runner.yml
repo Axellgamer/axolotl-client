@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
   apply:
@@ -24,10 +23,10 @@ jobs:
           cat .ax-features-patch/1.txt .ax-features-patch/2.txt .ax-features-patch/3.txt > /tmp/features.b64
           base64 -d /tmp/features.b64 | gunzip > /tmp/features.patch
           git apply --whitespace=nowarn /tmp/features.patch
+          git checkout -- .github/workflows/pages.yml
           python3 - <<'PY'
           import hashlib
           expected = {
-              ".github/workflows/pages.yml": "b67b175a85343770bd145d0b6bb59318bf1914b07b40e3451acc515fe883bacb",
               "scripts/make_offline_launcher.py": "b5c1996f17f8aac332c47cb00a76e76e5db11deb806b258cbced233b048ec98c",
               "target_teavm_263/src/main/java/net/minecraft/client/web/AxolotlFeatures.java": "5341f4d8190cb265a28923bafb435fe22312d2c5a6ab534246d2aea9ac1ee3a0",
               "target_teavm_263/src/main/java/net/minecraft/client/web/WebPacks.java": "573c47d6babec157437b4b959b16e61ad09c2031b8a28419009133b6c60029a1",
@@ -48,9 +47,4 @@ jobs:
           git add -A
           git commit -m "feat: open the one-file build straight into the game with an in-game Features config menu"
           git push origin HEAD:main
-          curl -fsS -X POST \
-            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/Axellgamer/axolotl-client/actions/workflows/pages.yml/dispatches \
-            -d '{"ref":"main"}'
-          echo dispatched
+          echo pushed
