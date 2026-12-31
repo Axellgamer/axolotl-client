@@ -1,0 +1,44 @@
+name: Fix pages drop5
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/aeronautics-drop-5
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Restore and patch pages.yml via API
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout origin/main -- .github/workflows/pages.yml
+          python3 - <<'PY'
+          p='.github/workflows/pages.yml'
+          s=open(p).read()
+          s=s.replace('build-58','build-59')
+          s=s.replace('26.3.3-beta.102','26.3.3-beta.103')
+          needle='            Patch notes - aeronautics26.3(wip):\n'
+          add='            - Fixed aeronautics26.3(wip): assembled contraptions did not move. Sable\'s static pipeline now stores sublevels and applies gravity each tick, and returns safe handles for constraints.\n'
+          if add not in s:
+              s=s.replace(needle, needle+add, 1)
+          open(p,'w').write(s)
+          PY
+          SHA=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml?ref=feat/aeronautics-drop-5" | python3 -c "import sys,json;print(json.load(sys.stdin)['sha'])")
+          CONTENT=$(base64 -w0 .github/workflows/pages.yml)
+          python3 - "$CONTENT" "$SHA" <<'PY'
+          import sys,json,urllib.request,os
+          content,sha=sys.argv[1],sys.argv[2]
+          token=os.environ['GH_TOKEN']
+          data={"message":"ci: release build-59 notes","content":content,"sha":sha,"branch":"feat/aeronautics-drop-5"}
+          req=urllib.request.Request("https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml", data=json.dumps(data).encode(), headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"}, method="PUT")
+          print(urllib.request.urlopen(req).read().decode()[:300])
+          PY
+      - name: Remove this temporary workflow
+        run: |
+          curl -fsSL -X DELETE -H 
