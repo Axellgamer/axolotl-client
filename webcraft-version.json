@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.99",
+  "version": "26.3.3-beta.100",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-31",
   "feedUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/webcraft-version.json",
@@ -10,6 +10,13 @@
   "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
   "githubUrl": "https://github.com/Axellgamer/axolotl-client",
   "releases": [
+    {
+      "version": "26.3.3-beta.100",
+      "date": "2026-12-31",
+      "changes": [
+        "Fixed aeronautics26.3(wip): the official Create Aeronautics asset jar was stored before the game's file system was ready, so Simulated could not find its art and models. The jar is now copied into the game's own file system right after it mounts, before the mods run."
+      ]
+    },
     {
       "version": "26.3.3-beta.99",
       "date": "2026-12-31",
