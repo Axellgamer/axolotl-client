@@ -68990,6 +68990,7 @@ var Bridge={
 version:"2.0.0",
 contractVersion:2,
 fs:VFS,
+hash:JDigest,
 GLFW_KEYS:GLFW_KEYS,
 SDL_KEYS:SDL_KEYS,
 createModEventBus(name){

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.98",
+  "version": "26.3.3-beta.99",
   "minecraftVersion": "26.3",
-  "releaseDate": "2026-12-29",
+  "releaseDate": "2026-12-31",
   "feedUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/webcraft-version.json",
   "downloadUrl": "https://axellgamer.github.io/axolotl-client/",
   "offlineHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
@@ -10,6 +10,16 @@
   "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
   "githubUrl": "https://github.com/Axellgamer/axolotl-client",
   "releases": [
+    {
+      "version": "26.3.3-beta.99",
+      "date": "2026-12-31",
+      "changes": [
+        "Added aeronautics26.3(wip): Sable, Simulated, Offroad and Create Aeronautics now load in the browser.",
+        "Changed Sable to use its non-native physics pipeline, so ships stay still for now.",
+        "Added a one-time download of the official Create Aeronautics asset jar into aeronautics-assets.",
+        "Real ship physics is not ready yet; aeronautics26.3(wip) still misses ropes and movement."
+      ]
+    },
     {
       "version": "26.3.3-beta.98",
       "date": "2026-12-29",
