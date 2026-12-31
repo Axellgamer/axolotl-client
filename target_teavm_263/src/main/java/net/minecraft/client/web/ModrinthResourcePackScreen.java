@@ -108,9 +108,22 @@ public class ModrinthResourcePackScreen extends Screen {
 		}
 	}
 
+	private enum SourceMode {
+		MODRINTH("Modrinth"),
+		CURSEFORGE("CurseForge");
+
+		final String label;
+
+		SourceMode(final String label) {
+			this.label = label;
+		}
+	}
+
 	private final Screen lastScreen;
 	private HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, HEADER_H, FOOTER_H);
 
+	private SourceMode sourceMode = SourceMode.MODRINTH;
+	private @Nullable CycleButton<SourceMode> sourceButton;
 	private @Nullable EditBox searchBox;
 	private @Nullable CycleButton<BrowseCategory> categoryButton;
 	private @Nullable CycleButton<VersionFilter> versionButton;
@@ -157,6 +170,7 @@ public class ModrinthResourcePackScreen extends Screen {
 		this.categoryButton = null;
 		this.versionButton = null;
 		this.sortButton = null;
+		this.sourceButton = null;
 		this.modrinthList = null;
 		this.mrInstallButton = null;
 		this.mrDetailsButton = null;
@@ -168,7 +182,8 @@ public class ModrinthResourcePackScreen extends Screen {
 		int catW = Math.min(68, Math.max(48, barW / 6));
 		int verW = Math.min(58, Math.max(44, barW / 7));
 		int sortW = Math.min(72, Math.max(52, barW / 6));
-		int searchW = Math.max(88, barW - catW - verW - sortW - gap * 3);
+		int srcW = Math.min(78, Math.max(58, barW / 5));
+		int searchW = Math.max(72, barW - catW - verW - sortW - srcW - gap * 4);
 
 		LinearLayout toolbar = this.layout.addToHeader(
 			LinearLayout.horizontal().spacing(gap),
@@ -195,6 +210,17 @@ public class ModrinthResourcePackScreen extends Screen {
 				.displayOnlyValue()
 				.create(0, 0, verW, 20, Component.literal("Version"), (b, val) -> {
 					this.versionFilter = val;
+					this.startModrinthSearch(false, false);
+				}));
+
+		SourceMode[] sourceValues = ModrinthClient.curseForgeAvailable()
+			? SourceMode.values() : new SourceMode[] { SourceMode.MODRINTH };
+		this.sourceButton = toolbar.addChild(
+			CycleButton.<SourceMode>builder(s -> Component.literal(s.label), this.sourceMode)
+				.withValues(sourceValues)
+				.displayOnlyValue()
+				.create(0, 0, srcW, 20, Component.literal("Source"), (b, val) -> {
+					this.sourceMode = val;
 					this.startModrinthSearch(false, false);
 				}));
 
@@ -249,7 +275,7 @@ public class ModrinthResourcePackScreen extends Screen {
 	}
 
 	private int toolbarWidth() {
-		return Math.min(Math.max(220, this.width - 36), 440);
+		return Math.min(Math.max(240, this.width - 36), 520);
 	}
 
 	@Override
@@ -260,10 +286,12 @@ public class ModrinthResourcePackScreen extends Screen {
 			int catW = Math.min(68, Math.max(48, barW / 6));
 			int verW = Math.min(58, Math.max(44, barW / 7));
 			int sortW = Math.min(72, Math.max(52, barW / 6));
-			int searchW = Math.max(88, barW - catW - verW - sortW - gap * 3);
+			int srcW = Math.min(78, Math.max(58, barW / 5));
+			int searchW = Math.max(72, barW - catW - verW - sortW - srcW - gap * 4);
 			this.categoryButton.setWidth(catW);
 			this.versionButton.setWidth(verW);
 			this.sortButton.setWidth(sortW);
+			if (this.sourceButton != null) this.sourceButton.setWidth(srcW);
 			this.searchBox.setWidth(searchW);
 		}
 		int bw = Math.min(92, Math.max(58, (this.width - 40) / 4));
@@ -491,9 +519,10 @@ public class ModrinthResourcePackScreen extends Screen {
 			this.browseNextOffset = 0;
 			this.browseHasMore = false;
 			this.browseFallbackNote = "";
+			String searchSourceName = this.sourceMode == SourceMode.CURSEFORGE ? "CurseForge" : "Modrinth";
 			this.browseStatus = query.isEmpty()
-				? "Loading Modrinth resource packs..."
-				: ("Searching Modrinth for \"" + query + "\"...");
+				? ("Loading " + searchSourceName + " resource packs...")
+				: ("Searching " + searchSourceName + " for \"" + query + "\"...");
 			this.browseStatusColor = COLOR_MUTED;
 			if (this.modrinthList != null) {
 				this.modrinthList.setScrollAmount(0.0);
@@ -502,7 +531,8 @@ public class ModrinthResourcePackScreen extends Screen {
 		}
 		this.updateModrinthButtons();
 
-		ModrinthClient.search(
+		ModrinthClient.searchFrom(
+			this.sourceMode == SourceMode.CURSEFORGE,
 			gen,
 			query,
 			"resourcepack",

@@ -17,6 +17,8 @@ import org.teavm.jso.JSBody;
 import org.teavm.jso.JSFunctor;
 import org.teavm.jso.JSObject;
 import org.teavm.jso.typedarrays.Int8Array;
+import net.minecraft.client.web.WebPacks;
+import net.minecraft.client.web.shaderpack.ShaderPacks;
 
 /**
  * CurseForge support for the in-game Mods screen. All requests go through the
@@ -76,9 +78,30 @@ final class CurseForgeClient {
 
 	/* ---------- search / details / versions ---------- */
 
+	static String normalizeType(final String projectType) {
+		String t = projectType == null ? "" : projectType.trim().toLowerCase(Locale.ROOT);
+		return "resourcepack".equals(t) || "shader".equals(t) ? t : "mod";
+	}
+
+	private static int classIdFor(final String type) {
+		return "resourcepack".equals(type) ? 12 : ("shader".equals(type) ? 6552 : 6);
+	}
+
 	static void search(
 			final int gen,
 			final String query,
+			final String sort,
+			final int offset,
+			final int limit,
+			final Consumer<ModrinthClient.SearchResult> onSuccess,
+			final Consumer<String> onError) {
+		search(gen, query, "mod", sort, offset, limit, onSuccess, onError);
+	}
+
+	static void search(
+			final int gen,
+			final String query,
+			final String projectType,
 			final String sort,
 			final int offset,
 			final int limit,
@@ -88,6 +111,7 @@ final class CurseForgeClient {
 			onError.accept("CurseForge proxy is not configured");
 			return;
 		}
+		final String type = normalizeType(projectType);
 		int sortField = 2;
 		if ("downloads".equals(sort)) {
 			sortField = 6;
@@ -96,8 +120,10 @@ final class CurseForgeClient {
 		} else if ("updated".equals(sort)) {
 			sortField = 3;
 		}
-		StringBuilder path = new StringBuilder("/v1/mods/search?gameId=432&classId=6");
-		path.append("&gameVersion=").append(MC_VERSION).append("&modLoaderType=4");
+		StringBuilder path = new StringBuilder("/v1/mods/search?gameId=432&classId=" + classIdFor(type));
+		if ("mod".equals(type)) {
+			path.append("&gameVersion=").append(MC_VERSION).append("&modLoaderType=4");
+		}
 		path.append("&index=").append(Math.max(0, offset));
 		path.append("&pageSize=").append(Math.max(1, Math.min(50, limit)));
 		path.append("&sortField=").append(sortField).append("&sortOrder=desc");
@@ -111,7 +137,7 @@ final class CurseForgeClient {
 				List<ModrinthClient.ProjectHit> hits = new ArrayList<>();
 				for (JsonElement el : arr) {
 					if (el != null && el.isJsonObject()) {
-						hits.add(hitFromMod(el.getAsJsonObject()));
+						hits.add(hitFromMod(el.getAsJsonObject(), type));
 					}
 				}
 				int rawCount = hits.size();
@@ -128,7 +154,7 @@ final class CurseForgeClient {
 		}, onError);
 	}
 
-	private static ModrinthClient.ProjectHit hitFromMod(final JsonObject p) {
+	private static ModrinthClient.ProjectHit hitFromMod(final JsonObject p, final String projectType) {
 		long modId = longOf(p, "id", 0L);
 		String slug = strOf(p, "slug", "");
 		if (slug.isEmpty()) {
@@ -152,23 +178,24 @@ final class CurseForgeClient {
 			}
 		}
 		List<String> categories = namedList(p, "categories");
+		boolean isMod = "mod".equals(projectType);
 		return new ModrinthClient.ProjectHit(
 			"cf:" + modId,
 			slug,
 			title,
 			summary,
 			author,
-			"mod",
+			projectType,
 			icon,
 			longOf(p, "downloadCount", 0L),
 			0L,
 			"",
 			MC_VERSION,
 			true,
-			"required",
-			"",
+			isMod ? "required" : "",
+			isMod ? "" : "required",
 			categories,
-			Collections.singletonList("fabric"),
+			isMod ? Collections.singletonList("fabric") : Collections.emptyList(),
 			Collections.singletonList(MC_VERSION));
 	}
 
@@ -199,12 +226,15 @@ final class CurseForgeClient {
 						icon = strOf(logo, "url", "");
 					}
 				}
+				String projectType = normalizeType(intOf(p, "classId", 6) == 12 ? "resourcepack"
+					: (intOf(p, "classId", 6) == 6552 ? "shader" : "mod"));
+				boolean isMod = "mod".equals(projectType);
 				onSuccess.accept(new ModrinthClient.ProjectDetail(
-					"cf:" + modId, slug, title, summary, "", "mod", icon,
+					"cf:" + modId, slug, title, summary, "", projectType, icon,
 					longOf(p, "downloadCount", 0L), 0L, "",
-					"required", "",
+					isMod ? "required" : "", isMod ? "" : "required",
 					namedList(p, "categories"),
-					Collections.singletonList("fabric"),
+					isMod ? Collections.singletonList("fabric") : Collections.emptyList(),
 					Collections.singletonList(MC_VERSION)));
 			} catch (Throwable e) {
 				onError.accept("Failed to parse CurseForge project: " + e.getMessage());
@@ -317,7 +347,12 @@ final class CurseForgeClient {
 		if (guarded == null) {
 			return;
 		}
+		String type = normalizeType(project.projectType);
 		try {
+			if (!"mod".equals(type)) {
+				installPack(project.id, title, project.slug, type, null, onProgress, guarded);
+				return;
+			}
 			fetchVersions(project.id, "compatible", list -> {
 				ModrinthClient.ProjectVersion best = pickBest(list);
 				if (best == null) {
@@ -346,7 +381,16 @@ final class CurseForgeClient {
 		if (guarded == null) {
 			return;
 		}
+		String type = normalizeType(projectType);
 		try {
+			if (!"mod".equals(type)) {
+				if (version == null) {
+					guarded.accept(false, "No CurseForge file selected");
+					return;
+				}
+				installPack(projectId, title, projectSlug, type, fileIdFromVersion(version), onProgress, guarded);
+				return;
+			}
 			if (version == null) {
 				guarded.accept(false, "No CurseForge file selected");
 				return;
@@ -355,6 +399,140 @@ final class CurseForgeClient {
 		} catch (Throwable e) {
 			guarded.accept(false, "Install error: " + e.getMessage());
 		}
+	}
+
+	/* ---------- resource packs / shader packs via the same CurseForge proxy ---------- */
+
+	private static void installPack(
+			final String projectId,
+			final String title,
+			final String slugOrNull,
+			final String projectType,
+			final String fileId,
+			final ModrinthClient.InstallProgressListener onProgress,
+			final BiConsumer<Boolean, String> done) {
+		final String modId = numericId(projectId);
+		if (modId.isEmpty()) {
+			done.accept(false, "Invalid CurseForge id");
+			return;
+		}
+		final String slug = slugOrNull == null ? "" : slugOrNull;
+		progress(onProgress, "Fetching " + title + "...", 0, 1, 0, 0);
+		fetchVersions(modId, "", list -> {
+			ModrinthClient.ProjectVersion chosen = null;
+			if (fileId != null && !fileId.isEmpty()) {
+				for (ModrinthClient.ProjectVersion v : list) {
+					if (v != null && v.id != null && (v.id.equals("cf:" + modId + ":" + fileId) || v.id.endsWith(":" + fileId))) {
+						chosen = v;
+						break;
+					}
+				}
+			}
+			if (chosen == null) {
+				chosen = pickPackBest(list);
+			}
+			if (chosen == null) {
+				done.accept(false, "No CurseForge file for Minecraft " + MC_VERSION);
+				return;
+			}
+			final ModrinthClient.ProjectVersion selected = chosen;
+			progress(onProgress, "Downloading " + selected.filename + "...", 0, 1, 0, 0);
+			downloadVersionBytes(modId, selected, raw -> {
+				String file = WebPacks.sanitizeFilename(selected.filename);
+				if ("shader".equals(projectType)) {
+					ShaderPacks.accept(file, raw, (error, stored) -> {
+						if (error != null) {
+							done.accept(false, error);
+							return;
+						}
+						ModrinthClient.recordInstalledMeta(new ModrinthClient.InstalledMeta(
+							"cf:" + modId, slug, selected.id, stored, selected.fileUrl, selected.sha1, "", "shader", "", ""), true);
+						ModrinthClient.bumpInstallRevision();
+						done.accept(true, "Installed " + title);
+					});
+				} else {
+					WebPacks.installResourcePack(file, raw, null, (error, features) -> {
+						if (error != null) {
+							done.accept(false, error);
+							return;
+						}
+						ModrinthClient.recordInstalledMeta(new ModrinthClient.InstalledMeta(
+							"cf:" + modId, slug, selected.id, file, selected.fileUrl, selected.sha1, "", "resourcepack", "", ""), true);
+						ModrinthClient.bumpInstallRevision();
+						done.accept(true, "Installed " + title);
+					});
+				}
+			}, err -> done.accept(false, err));
+		}, err -> done.accept(false, err));
+	}
+
+	private static ModrinthClient.ProjectVersion pickPackBest(final List<ModrinthClient.ProjectVersion> list) {
+		if (list == null || list.isEmpty()) {
+			return null;
+		}
+		ModrinthClient.ProjectVersion any = null;
+		ModrinthClient.ProjectVersion match = null;
+		for (ModrinthClient.ProjectVersion v : list) {
+			if (v == null || v.filename == null || v.filename.isEmpty()) {
+				continue;
+			}
+			if (any == null) {
+				any = v;
+			}
+			boolean good = v.supports263();
+			if (!good && v.gameVersions != null) {
+				for (String gv : v.gameVersions) {
+					if (MC_VERSION.equals(gv) || "26.3".equals(gv)) {
+						good = true;
+						break;
+					}
+				}
+			}
+			if (good) {
+				match = v;
+				break;
+			}
+		}
+		return match != null ? match : any;
+	}
+
+	private static void downloadVersionBytes(
+			final String modId,
+			final ModrinthClient.ProjectVersion version,
+			final Consumer<byte[]> onBytes,
+			final Consumer<String> onError) {
+		String base = jsProxyBase();
+		if (base.isEmpty()) {
+			onError.accept("CurseForge proxy is not configured");
+			return;
+		}
+		if (version.fileUrl != null && !version.fileUrl.isEmpty()) {
+			fetchBytes(base, version.fileUrl, onBytes, onError);
+			return;
+		}
+		String fileId = fileIdFromVersion(version);
+		if (fileId.isEmpty()) {
+			onError.accept("Invalid CurseForge file id");
+			return;
+		}
+		httpGetJson("/v1/mods/" + modId + "/files/" + fileId + "/download-url", root -> {
+			String cdn = "";
+			if (root != null && root.isJsonPrimitive()) {
+				cdn = root.getAsString();
+			} else if (root != null && root.isJsonObject()) {
+				JsonElement data = root.getAsJsonObject().get("data");
+				if (data != null && data.isJsonPrimitive()) {
+					cdn = data.getAsString();
+				} else if (data != null && data.isJsonObject()) {
+					cdn = strOf(data.getAsJsonObject(), "downloadUrl", "");
+				}
+			}
+			if (cdn.isEmpty()) {
+				onError.accept("CurseForge did not return a download URL");
+				return;
+			}
+			fetchBytes(base, cdn, onBytes, onError);
+		}, onError);
 	}
 
 	private static ModrinthClient.ProjectVersion pickBest(final List<ModrinthClient.ProjectVersion> list) {

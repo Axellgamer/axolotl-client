@@ -97,6 +97,9 @@ function callInFiber(fn, args) {
 				val hook = """    if (userExports.WasmGC && typeof userExports.WasmGC.fiberCall === "function") {
         globalThis.__minecraftEnterFiber = userExports.WasmGC.fiberCall;
     }
+    if (userExports.WasmGC && typeof userExports.WasmGC.menuAction === "function") {
+        globalThis.__axolotlMenu = userExports.WasmGC;
+    }
 """
 				val marker = "    return teavm;\n}\n\nasync function compileModule"
 				val hookAt = source.indexOf(marker)

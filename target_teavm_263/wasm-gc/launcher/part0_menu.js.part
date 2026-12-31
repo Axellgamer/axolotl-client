@@ -1,0 +1,1134 @@
+// Axolotl Client main menu + Profile overlay (runs inside the game frame and single-file build).
+(function () {
+	"use strict";
+	if (window.__axolotlLauncherMode) { return; }
+	var doc = document;
+
+	/* ---------- assets (replaced with data URIs in the single-file build) ---------- */
+	var A = {
+		bg: "menu/bg.mp4",
+		logo: "menu/logo.png",
+		shade: "menu/left_shade.png",
+		bar: "menu/bottom_bar.png",
+		btn_singleplayer: "menu/btn_singleplayer.png",
+		btn_singleplayer_hover: "menu/btn_singleplayer_hover.png",
+		btn_multiplayer: "menu/btn_multiplayer.png",
+		btn_multiplayer_hover: "menu/btn_multiplayer_hover.png",
+		btn_mods: "menu/btn_mods.png",
+		btn_mods_hover: "menu/btn_mods_hover.png",
+		btn_shaders: "menu/btn_shaders.png",
+		btn_shaders_hover: "menu/btn_shaders_hover.png",
+		btn_options: "menu/btn_options.png",
+		btn_options_hover: "menu/btn_options_hover.png",
+		btn_performance: "menu/btn_performance.png",
+		btn_performance_hover: "menu/btn_performance_hover.png",
+		btn_features: "menu/btn_features.png",
+		btn_features_hover: "menu/btn_features_hover.png",
+		btn_resource_packs: "menu/btn_resource_packs.png",
+		btn_resource_packs_hover: "menu/btn_resource_packs_hover.png"
+	};
+	var P = {
+		panel: "profile/glass_panel.png",
+		back: "profile/back_normal.png",
+		back_hover: "profile/back_hover.png",
+		save: "profile/save_normal.png",
+		save_hover: "profile/save_hover.png",
+		equip: "profile/equip_normal.png",
+		equip_hover: "profile/equip_hover.png",
+		add_relay: "profile/add_relay_normal.png",
+		add_relay_hover: "profile/add_relay_hover.png",
+		sign_in: "profile/sign_in_with_microsoft_normal.png",
+		sign_in_hover: "profile/sign_in_with_microsoft_hover.png",
+		sign_out: "profile/sign_out_normal.png",
+		sign_out_hover: "profile/sign_out_hover.png",
+		microsoft_card: "profile/microsoft_connected_card.png",
+		tab_account_on: "profile/tab_account_active.png",
+		tab_account_off: "profile/tab_account_idle.png",
+		tab_skin_on: "profile/tab_skin_active.png",
+		tab_skin_off: "profile/tab_skin_idle.png",
+		tab_relays_on: "profile/tab_relays_active.png",
+		tab_relays_off: "profile/tab_relays_idle.png",
+		tab_cosmetics_on: "profile/tab_cosmetics_active.png",
+		tab_cosmetics_off: "profile/tab_cosmetics_idle.png"
+	};
+
+	/* ---------- small helpers ---------- */
+	function el(tag, cls, text) {
+		var n = doc.createElement(tag);
+		if (cls) { n.className = cls; }
+		if (text !== undefined && text !== null) { n.textContent = String(text); }
+		return n;
+	}
+	function clear(n) {
+		while (n && n.firstChild) { n.removeChild(n.firstChild); }
+	}
+	function setBg(n, url) {
+		n.style.backgroundImage = "url(\"" + url + "\")";
+	}
+	function hide(n) { if (n) { n.hidden = true; } }
+	function show(n) { if (n) { n.hidden = false; } }
+	function at(n, x, y, w, h) {
+		n.style.left = x + "px";
+		n.style.top = y + "px";
+		if (w !== undefined) { n.style.width = w + "px"; }
+		if (h !== undefined) { n.style.height = h + "px"; }
+		return n;
+	}
+	function imgBtn(cls, normal, hover, x, y, w, h, title, onClick) {
+		var b = el("button", cls);
+		b.type = "button";
+		if (title) { b.title = title; b.setAttribute("aria-label", title); }
+		at(b, x, y, w, h);
+		setBg(b, normal);
+		b.onmouseenter = function () { setBg(b, hover); };
+		b.onmouseleave = function () { setBg(b, normal); };
+		b.onfocus = function () { setBg(b, hover); };
+		b.onblur = function () { setBg(b, normal); };
+		b.onclick = function (e) {
+			if (e && e.stopPropagation) { e.stopPropagation(); }
+			onClick();
+		};
+		return b;
+	}
+
+	/* ---------- Java bridge ---------- */
+	var host = null;
+	function menuHost() {
+		var h = window.__axolotlMenu;
+		if (h && typeof h.menuAction === "function") { host = h; return h; }
+		return null;
+	}
+	function call(name, args, fallback) {
+		var h = menuHost();
+		if (!h || typeof h[name] !== "function") { return fallback; }
+		try {
+			return h[name].apply(h, args || []);
+		} catch (e) {
+			return fallback;
+		}
+	}
+	function action(name) {
+		call("menuAction", [name], null);
+	}
+
+	/* ---------- DOM build ---------- */
+	var root = el("div", "axmm-root");
+	root.id = "ax-mc-menu";
+	root.hidden = true;
+	var stage = el("div", "axmm-stage");
+	root.appendChild(stage);
+
+	var video = el("video", "axmm-bg");
+	video.muted = true;
+	video.loop = true;
+	video.playsInline = true;
+	video.autoplay = true;
+	video.preload = "auto";
+	video.setAttribute("muted", "");
+	video.setAttribute("playsinline", "");
+	video.src = A.bg;
+	stage.appendChild(video);
+
+	var shade = el("img", "axmm-shade");
+	shade.alt = "";
+	shade.src = A.shade;
+	stage.appendChild(shade);
+
+	var logo = el("img", "axmm-logo");
+	logo.alt = "Minecraft Web Edition - Axolotl Client";
+	logo.src = A.logo;
+	at(logo, 90, 130, 540, 152);
+	stage.appendChild(logo);
+
+	var bar = el("img", "axmm-bar");
+	bar.alt = "";
+	bar.src = A.bar;
+	at(bar, 110, 920, 500, 104);
+	stage.appendChild(bar);
+
+	var MAIN = [
+		["singleplayer", "btn_singleplayer", 80, 330, 560, 138],
+		["multiplayer", "btn_multiplayer", 80, 424, 560, 138],
+		["mods", "btn_mods", 80, 518, 560, 138],
+		["shaders", "btn_shaders", 80, 612, 560, 138],
+		["options", "btn_options", 80, 706, 560, 138],
+		["performance", "btn_performance", 90, 900, 220, 144],
+		["features", "btn_features", 250, 900, 220, 144],
+		["resourcepacks", "btn_resource_packs", 410, 900, 220, 144]
+	];
+	var menuLayer = el("div", "axmm-menu-layer");
+	stage.appendChild(menuLayer);
+	var i;
+	for (i = 0; i < MAIN.length; i++) {
+		(function (spec) {
+			var b = imgBtn("axmm-navbtn axmm-nav-" + spec[0], A[spec[1]], A[spec[1] + "_hover"],
+				spec[2], spec[3], spec[4], spec[5], spec[0], function () { action(spec[0]); });
+			menuLayer.appendChild(b);
+		})(MAIN[i]);
+	}
+
+	/* ---------- 3D player ---------- */
+	var playerWrap = el("div", "axmm-player");
+	at(playerWrap, 1235, 170, 500, 760);
+	var glow = el("div", "axmm-player-glow");
+	playerWrap.appendChild(glow);
+	var canvas = el("canvas", "axmm-skin");
+	canvas.width = 500;
+	canvas.height = 760;
+	playerWrap.appendChild(canvas);
+	stage.appendChild(playerWrap);
+
+	var pill = el("div", "axmm-userpill", "Username");
+	at(pill, 1348, 238, 280, 58);
+	stage.appendChild(pill);
+
+	var dragHint = el("div", "axmm-drag", "Drag to rotate");
+	at(dragHint, 1235, 892, 500, 30);
+	stage.appendChild(dragHint);
+
+	var profileBtn = el("button", "axmm-profile-btn", "Profile");
+	profileBtn.type = "button";
+	at(profileBtn, 1363, 932, 250, 56);
+	profileBtn.onclick = function () { openProfile(); };
+	stage.appendChild(profileBtn);
+
+	/* ---------- profile panel ---------- */
+	var profile = el("div", "axmm-profile");
+	profile.hidden = true;
+	stage.appendChild(profile);
+	var panel = el("div", "axmm-panel");
+	setBg(panel, P.panel);
+	at(panel, 90, 90, 800, 900);
+	profile.appendChild(panel);
+
+	var backBtn = imgBtn("axmm-back", P.back, P.back_hover, 42, 42, 130, 48, "Back", function () { closeProfile(); });
+	panel.appendChild(backBtn);
+	var pTitle = el("div", "axmm-ptitle", "Profile");
+	panel.appendChild(pTitle);
+
+	var TAB_DEFS = [
+		["account", "Account"],
+		["skin", "Skin"],
+		["relays", "Relays"],
+		["cosmetics", "Cosmetics"]
+	];
+	var tabBar = el("div", "axmm-tabs");
+	at(tabBar, 42, 121, 736, 54);
+	panel.appendChild(tabBar);
+	var tabButtons = {};
+	for (i = 0; i < TAB_DEFS.length; i++) {
+		(function (def, idx) {
+			var b = el("button", "axmm-tab");
+			b.type = "button";
+			b.style.left = (idx * 178) + "px";
+			b.title = def[1];
+			b.setAttribute("aria-label", def[1]);
+			b.onclick = function () { selectTab(def[0]); };
+			b.onmouseenter = function () {
+				if (state.tab !== def[0]) { setBg(b, P["tab_" + def[0] + "_on"]); }
+			};
+			b.onmouseleave = function () {
+				if (state.tab !== def[0]) { setBg(b, P["tab_" + def[0] + "_off"]); }
+			};
+			tabBar.appendChild(b);
+			tabButtons[def[0]] = b;
+		})(TAB_DEFS[i], i);
+	}
+
+	var pane = el("div", "axmm-pane");
+	at(pane, 42, 205, 718, 660);
+	panel.appendChild(pane);
+
+	/* hidden file input for skin upload */
+	var skinInput = el("input", "axmm-file");
+	skinInput.type = "file";
+	skinInput.accept = "image/png,.png";
+	panel.appendChild(skinInput);
+
+	/* ---------- state ---------- */
+	var state = {
+		visible: false,
+		msSig: "",
+		profileOpen: false,
+		tab: "account",
+		username: "Player",
+		slim: false,
+		hasCustom: false,
+		skinIndex: 0,
+		linked: false,
+		linkedName: "",
+		msMode: false,
+		msPending: false,
+		msCode: "",
+		msUri: "",
+		msError: "",
+		nameDraft: null,
+		selectedSkin: -1,
+		pendingUpload: null,
+		tiles: [],
+		tileUrls: null,
+		tileRow: null,
+		tilesLoaded: false,
+		relaySig: "",
+		relayDraft: "",
+		relays: [],
+		pollTimer: null
+	};
+
+	function applyProfileInfo(raw) {
+		if (typeof raw !== "string" || !raw) { return; }
+		var f = raw.split("\u001f");
+		if (f.length < 9) { return; }
+		state.username = f[0] || "Player";
+		state.slim = f[1] === "1";
+		state.hasCustom = f[2] === "1";
+		state.linked = f[3] === "1";
+		state.linkedName = f[4] || "";
+		state.msMode = f[5] === "1";
+		state.msPending = f[6] === "1";
+		state.msCode = f[7] || "";
+		state.msUri = f[8] || "";
+		state.msError = f.length > 9 ? (f[9] || "") : "";
+		state.skinIndex = f.length > 10 ? (parseInt(f[10], 10) || 0) : 0;
+		if (state.nameDraft === null) { state.nameDraft = state.username; }
+		if (!state.pendingUpload) {
+			if (state.hasCustom) { state.selectedSkin = -1; }
+			else if (state.selectedSkin < 0 || state.selectedSkin > 4) {
+				state.selectedSkin = (state.skinIndex >= 0 && state.skinIndex <= 4) ? state.skinIndex : 0;
+			}
+		}
+		pill.textContent = state.username;
+	}
+	function refreshProfileInfo() {
+		var info = call("menuProfileInfo", [], "");
+		if (info) { applyProfileInfo(info); }
+		return info;
+	}
+	function refreshCurrentSkin() {
+		var data = call("menuProfileCurrentSkin", [], "");
+		if (data) { loadMainSkin(data, state.slim); }
+	}
+	function reloadAllProfile() {
+		refreshProfileInfo();
+		refreshCurrentSkin();
+		if (state.profileOpen) { renderProfile(); }
+	}
+
+	/* ---------- 3D renderer ---------- */
+	var gl = null, glProg = null, glTex = null, glReady = false;
+	var glPosBuf, glUvBuf, glShadeBuf, glIdxBuf, glIndexCount = 0;
+	var glLoc = {};
+	var yaw = 25, pitch = -6, dragging = false, lastX = 0, lastY = 0;
+	var renderLoop = null, lastSkinUrl = "";
+
+	function mat4Perspective(fovy, aspect, near, far) {
+		var f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+		return [
+			f / aspect, 0, 0, 0,
+			0, f, 0, 0,
+			0, 0, (far + near) * nf, -1,
+			0, 0, 2 * far * near * nf, 0
+		];
+	}
+	function mat4LookAt(eye, center, up) {
+		var zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+		var l = Math.sqrt(zx * zx + zy * zy + zz * zz) || 1;
+		zx /= l; zy /= l; zz /= l;
+		var xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+		l = Math.sqrt(xx * xx + xy * xy + xz * xz) || 1;
+		xx /= l; xy /= l; xz /= l;
+		var yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+		return [
+			xx, yx, zx, 0,
+			xy, yy, zy, 0,
+			xz, yz, zz, 0,
+			-(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+			-(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+			-(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+			1
+		];
+	}
+	function mat4Multiply(a, b) {
+		var out = new Array(16), c, r;
+		for (c = 0; c < 4; c++) {
+			for (r = 0; r < 4; r++) {
+				out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+			}
+		}
+		return out;
+	}
+
+	function buildModel(slim) {
+		var pos = [], uv = [], shade = [], idx = [];
+		function box(x0, x1, y0, y1, z0, z1, u, v) {
+			var w = x1 - x0, h = y1 - y0, d = z1 - z0;
+			var base = pos.length / 3;
+			function quad(verts, uvs, sh) {
+				var s = pos.length / 3;
+				for (var k = 0; k < 4; k++) {
+					pos.push(verts[k][0], verts[k][1], verts[k][2]);
+					uv.push(uvs[k][0] / 64, uvs[k][1] / 64);
+					shade.push(sh);
+				}
+				idx.push(s, s + 1, s + 2, s, s + 2, s + 3);
+			}
+			// front (+z)
+			quad([[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]],
+				[[u[0], v[0]], [u[0] + w, v[0]], [u[0] + w, v[0] + h], [u[0], v[0] + h]], 1.0);
+			// back (-z)
+			quad([[x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [x1, y0, z0]],
+				[[u[1], v[1]], [u[1] + w, v[1]], [u[1] + w, v[1] + h], [u[1], v[1] + h]], 0.74);
+			// right (-x)
+			quad([[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]],
+				[[u[2], v[0]], [u[2] + d, v[0]], [u[2] + d, v[0] + h], [u[2], v[0] + h]], 0.8);
+			// left (+x)
+			quad([[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]],
+				[[u[3], v[0]], [u[3] + d, v[0]], [u[3] + d, v[0] + h], [u[3], v[0] + h]], 0.88);
+			// top (+y)
+			quad([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]],
+				[[u[4], v[2]], [u[4] + w, v[2]], [u[4] + w, v[2] + d], [u[4], v[2] + d]], 1.0);
+			// bottom (-y)
+			quad([[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]],
+				[[u[4], v[3]], [u[4] + w, v[3]], [u[4] + w, v[3] + d], [u[4], v[3] + d]], 0.6);
+			void base;
+		}
+		var aw = slim ? 3 : 4;
+		// head
+		box(-4, 4, 24, 32, -4, 4, [8, 24, 0, 16], [8, 8, 0, 0]);
+		// body
+		box(-4, 4, 12, 24, -2, 2, [20, 32, 16, 28], [20, 20, 16, 16]);
+		// right arm (-x)
+		box(-4 - aw, -4, 12, 24, -2, 2, [44, 52, 40, 48], [20, 20, 16, 16]);
+		// left arm (+x)
+		box(4, 4 + aw, 12, 24, -2, 2, [36, 44, 32, 40], [52, 52, 48, 48]);
+		// right leg
+		box(-4, 0, 0, 12, -2, 2, [4, 12, 0, 8], [20, 20, 16, 16]);
+		// left leg
+		box(0, 4, 0, 12, -2, 2, [20, 28, 16, 24], [52, 52, 48, 48]);
+		return { pos: pos, uv: uv, shade: shade, idx: idx };
+	}
+
+	function initGL() {
+		if (glReady) { return true; }
+		try {
+			gl = canvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: false }) ||
+				canvas.getContext("experimental-webgl", { alpha: true, antialias: true });
+		} catch (e) { gl = null; }
+		if (!gl) { return false; }
+		function sh(type, src) {
+			var s = gl.createShader(type);
+			gl.shaderSource(s, src);
+			gl.compileShader(s);
+			if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { return null; }
+			return s;
+		}
+		var vs = sh(gl.VERTEX_SHADER,
+			"attribute vec3 aPos; attribute vec2 aUV; attribute float aShade;" +
+			"uniform mat4 uMVP; varying vec2 vUV; varying float vShade;" +
+			"void main(){ vUV=aUV; vShade=aShade; gl_Position=uMVP*vec4(aPos,1.0); }");
+		var fs = sh(gl.FRAGMENT_SHADER,
+			"precision mediump float; varying vec2 vUV; varying float vShade; uniform sampler2D uTex;" +
+			"void main(){ vec4 c=texture2D(uTex,vUV); if(c.a<0.05) discard; gl_FragColor=vec4(c.rgb*vShade,1.0); }");
+		if (!vs || !fs) { return false; }
+		var prog = gl.createProgram();
+		gl.attachShader(prog, vs);
+		gl.attachShader(prog, fs);
+		gl.linkProgram(prog);
+		if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { return false; }
+		glProg = prog;
+		glLoc.aPos = gl.getAttribLocation(prog, "aPos");
+		glLoc.aUV = gl.getAttribLocation(prog, "aUV");
+		glLoc.aShade = gl.getAttribLocation(prog, "aShade");
+		glLoc.uMVP = gl.getUniformLocation(prog, "uMVP");
+		glLoc.uTex = gl.getUniformLocation(prog, "uTex");
+		glTex = gl.createTexture();
+		gl.bindTexture(gl.TEXTURE_2D, glTex);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+		gl.enable(gl.DEPTH_TEST);
+		gl.enable(gl.CULL_FACE);
+		gl.cullFace(gl.BACK);
+		gl.clearColor(0, 0, 0, 0);
+		glReady = true;
+		uploadModel();
+		return true;
+	}
+	function uploadModel() {
+		if (!gl || !glReady) { return; }
+		var m = buildModel(state.slim);
+		function buf(data, target) {
+			var b = gl.createBuffer();
+			gl.bindBuffer(target, b);
+			gl.bufferData(target, data, gl.STATIC_DRAW);
+			return b;
+		}
+		glPosBuf = buf(new Float32Array(m.pos), gl.ARRAY_BUFFER);
+		glUvBuf = buf(new Float32Array(m.uv), gl.ARRAY_BUFFER);
+		glShadeBuf = buf(new Float32Array(m.shade), gl.ARRAY_BUFFER);
+		glIdxBuf = buf(new Uint16Array(m.idx), gl.ELEMENT_ARRAY_BUFFER);
+		glIndexCount = m.idx.length;
+	}
+
+	function makeFallbackSkin() {
+		var c = doc.createElement("canvas");
+		c.width = 64; c.height = 64;
+		var x = c.getContext("2d");
+		var skinTone = "#e5ae88", hair = "#4c2f4c", shirt = "#a95cdb", shirtDark = "#8e4bc2";
+		var pants = "#2e2d5a", shoes = "#17162d";
+		// head/base
+		x.fillStyle = skinTone;
+		x.fillRect(0, 0, 32, 16);
+		x.fillStyle = hair;
+		x.fillRect(8, 0, 8, 8);
+		x.fillRect(0, 8, 32, 3);
+		x.fillStyle = "#261c36";
+		x.fillRect(10, 11, 1, 2);
+		x.fillRect(14, 11, 1, 2);
+		// body
+		x.fillStyle = shirt;
+		x.fillRect(16, 16, 24, 16);
+		x.fillStyle = shirtDark;
+		x.fillRect(20, 30, 8, 2);
+		// arms
+		x.fillStyle = shirt;
+		x.fillRect(40, 16, 16, 16);
+		x.fillRect(32, 48, 16, 16);
+		x.fillStyle = skinTone;
+		x.fillRect(40, 28, 16, 4);
+		x.fillRect(32, 60, 16, 4);
+		// legs
+		x.fillStyle = pants;
+		x.fillRect(0, 16, 16, 16);
+		x.fillRect(16, 48, 16, 16);
+		x.fillStyle = shoes;
+		x.fillRect(0, 30, 16, 2);
+		x.fillRect(16, 62, 16, 2);
+		return c.toDataURL("image/png");
+	}
+
+	function loadMainSkin(url, slim) {
+		if (!url) { return; }
+		state.slim = !!slim;
+		if (lastSkinUrl === url && glReady) { uploadModel(); return; }
+		lastSkinUrl = url;
+		if (!initGL()) { return; }
+		var image = new Image();
+		image.onload = function () {
+			if (!glReady) { return; }
+			try {
+				gl.bindTexture(gl.TEXTURE_2D, glTex);
+				gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+				uploadModel();
+			} catch (e) {}
+		};
+		image.src = url;
+	}
+
+	function drawFrame() {
+		if (!glReady || !gl) { return; }
+		gl.viewport(0, 0, canvas.width, canvas.height);
+		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		var proj = mat4Perspective(32 * Math.PI / 180, canvas.width / canvas.height, 1, 300);
+		var view = mat4LookAt([0, 17.5, 76], [0, 16, 0], [0, 1, 0]);
+		var cy = Math.cos(yaw * Math.PI / 180), sy = Math.sin(yaw * Math.PI / 180);
+		var cp = Math.cos(pitch * Math.PI / 180), sp = Math.sin(pitch * Math.PI / 180);
+		// rotate around center (0, 16, 0): T(0,16,0) * Rx(pitch) * Ry(yaw) * T(0,-16,0)
+		var model = [
+			cy, sp * sy, -cp * sy, 0,
+			0, cp, sp, 0,
+			sy, -sp * cy, cp * cy, 0,
+			0, 16 - 16 * cp, -16 * sp, 1
+		];
+		var t1 = mat4Multiply(proj, view);
+		var mvp = mat4Multiply(t1, model);
+		gl.useProgram(glProg);
+		gl.uniformMatrix4fv(glLoc.uMVP, false, new Float32Array(mvp));
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, glTex);
+		gl.uniform1i(glLoc.uTex, 0);
+		gl.bindBuffer(gl.ARRAY_BUFFER, glPosBuf);
+		gl.enableVertexAttribArray(glLoc.aPos);
+		gl.vertexAttribPointer(glLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+		gl.bindBuffer(gl.ARRAY_BUFFER, glUvBuf);
+		gl.enableVertexAttribArray(glLoc.aUV);
+		gl.vertexAttribPointer(glLoc.aUV, 2, gl.FLOAT, false, 0, 0);
+		gl.bindBuffer(gl.ARRAY_BUFFER, glShadeBuf);
+		gl.enableVertexAttribArray(glLoc.aShade);
+		gl.vertexAttribPointer(glLoc.aShade, 1, gl.FLOAT, false, 0, 0);
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, glIdxBuf);
+		gl.drawElements(gl.TRIANGLES, glIndexCount, gl.UNSIGNED_SHORT, 0);
+	}
+
+	function tick() {
+		renderLoop = null;
+		if (!state.visible) { return; }
+		if (!dragging) {
+			yaw += 0.22;
+			if (yaw > 360) { yaw -= 360; }
+		}
+		drawFrame();
+		renderLoop = window.requestAnimationFrame(tick);
+	}
+	function startRender() {
+		if (!initGL()) { return; }
+		if (!lastSkinUrl) { loadMainSkin(makeFallbackSkin(), state.slim); }
+		if (!renderLoop) { renderLoop = window.requestAnimationFrame(tick); }
+	}
+	function stopRender() {
+		if (renderLoop) {
+			try { window.cancelAnimationFrame(renderLoop); } catch (e) {}
+			renderLoop = null;
+		}
+	}
+
+	/* drag to rotate */
+	function dragStart(e) {
+		dragging = true;
+		var t = e.touches && e.touches.length ? e.touches[0] : e;
+		lastX = t.clientX || 0;
+		lastY = t.clientY || 0;
+		if (e.preventDefault) { e.preventDefault(); }
+	}
+	function dragMove(e) {
+		if (!dragging) { return; }
+		var t = e.touches && e.touches.length ? e.touches[0] : e;
+		var x = t.clientX || 0, y = t.clientY || 0;
+		yaw += (x - lastX) * 0.6;
+		pitch += (y - lastY) * 0.35;
+		if (pitch < -32) { pitch = -32; }
+		if (pitch > 28) { pitch = 28; }
+		lastX = x; lastY = y;
+		if (e.preventDefault) { e.preventDefault(); }
+	}
+	function dragEnd() { dragging = false; }
+	if (playerWrap.addEventListener) {
+		playerWrap.addEventListener("mousedown", dragStart, false);
+		playerWrap.addEventListener("touchstart", dragStart, { passive: false });
+		window.addEventListener("mousemove", dragMove, false);
+		window.addEventListener("touchmove", dragMove, { passive: false });
+		window.addEventListener("mouseup", dragEnd, false);
+		window.addEventListener("touchend", dragEnd, false);
+	}
+
+	/* ---------- profile tabs ---------- */
+	function updateTabs() {
+		for (var k = 0; k < TAB_DEFS.length; k++) {
+			var id = TAB_DEFS[k][0];
+			var b = tabButtons[id];
+			if (b) { setBg(b, state.tab === id ? P["tab_" + id + "_on"] : P["tab_" + id + "_off"]); }
+		}
+	}
+	function selectTab(id) {
+		state.tab = id;
+		updateTabs();
+		renderProfile();
+		if (id === "relays") {
+			call("menuRelaysProbe", [], null);
+			refreshRelays(true);
+		}
+		if (id === "skin") { ensureSkinTiles(); }
+	}
+	function openProfile() {
+		if (state.profileOpen) { return; }
+		state.profileOpen = true;
+		stage.className = "axmm-stage axmm-profile-open";
+		profile.hidden = false;
+		state.nameDraft = null;
+		state.relayDraft = "";
+		refreshProfileInfo();
+		if (menuHost()) {
+			state.nameDraft = state.username;
+			if (call("menuProfileCurrentSkin", [], "")) { refreshCurrentSkin(); }
+			var info = call("menuProfileInfo", [], "");
+			if (info) { applyProfileInfo(info); }
+			if (!state.msMode) { state.msMode = false; }
+		}
+		state.tab = "account";
+		updateTabs();
+		renderProfile();
+		startPoll();
+	}
+	function closeProfile() {
+		state.profileOpen = false;
+		stage.className = "axmm-stage";
+		profile.hidden = true;
+		stopPoll();
+	}
+
+	function ensureSkinTiles() {
+		if (state.tilesLoaded) { return; }
+		state.tilesLoaded = true;
+		var count = 5;
+		for (var idx = 0; idx < count; idx++) {
+			(function (n) {
+				var url = call("menuProfileSkinData", [n, false], "");
+				if (!url) { return; }
+				if (!state.tileUrls) { state.tileUrls = []; }
+				state.tileUrls[n] = url;
+				var im = new Image();
+				im.onload = function () {
+					state.tiles[n] = im;
+					if (state.profileOpen && state.tab === "skin") { drawSkinTiles(); }
+				};
+				im.src = url;
+			})(idx);
+		}
+	}
+
+	function drawMiniSkin(cv, im) {
+		var x = cv.getContext("2d");
+		x.clearRect(0, 0, cv.width, cv.height);
+		if (!im) { return; }
+		x.imageSmoothingEnabled = false;
+		x.webkitImageSmoothingEnabled = false;
+		try {
+			x.drawImage(im, 8, 8, 8, 8, 18, 6, 64, 64);
+			x.drawImage(im, 20, 20, 8, 8, 14, 64, 72, 44);
+		} catch (e) {}
+	}
+	function drawSkinTiles() {
+		var row = state.tileRow;
+		if (!row || !row.axTiles) { return; }
+		for (var n = 0; n < row.axTiles.length; n++) {
+			drawMiniSkin(row.axTiles[n], state.tiles[n]);
+		}
+	}
+
+	function renderProfile() {
+		if (!state.profileOpen) { return; }
+		updateTabs();
+		clear(pane);
+		if (state.tab === "account") { renderAccount(); }
+		else if (state.tab === "skin") { renderSkin(); }
+		else if (state.tab === "relays") { renderRelays(); }
+		else { renderCosmetics(); }
+	}
+
+	/* ---------- account tab ---------- */
+	function renderAccount() {
+		var lbl = el("div", "axmm-label", "Username");
+		at(lbl, 0, 14);
+		pane.appendChild(lbl);
+
+		var input = el("input", "axmm-input");
+		input.type = "text";
+		input.maxLength = 16;
+		input.spellcheck = false;
+		input.value = state.nameDraft !== null ? state.nameDraft : state.username;
+		at(input, 0, 52, 636, 64);
+		input.oninput = function () { state.nameDraft = input.value; };
+		pane.appendChild(input);
+
+		var saveBtn = imgBtn("axmm-save", P.save, P.save_hover, 648, 52, 64, 64, "Save username", function () {
+			var nm = state.nameDraft !== null ? state.nameDraft : input.value;
+			var info = call("menuProfileSave", [nm, state.hasCustom ? state.skinIndex : (state.selectedSkin >= 0 ? state.selectedSkin : state.skinIndex), state.slim], "");
+			if (info) { applyProfileInfo(info); state.nameDraft = state.username; }
+			refreshCurrentSkin();
+			renderProfile();
+		});
+		pane.appendChild(saveBtn);
+
+		var lbl2 = el("div", "axmm-label", "Account type");
+		at(lbl2, 0, 144);
+		pane.appendChild(lbl2);
+
+		var seg = el("div", "axmm-seg");
+		at(seg, 0, 182, 718, 52);
+		var offBtn = el("button", "axmm-seg-btn" + (!state.msMode ? " on" : ""), "Offline");
+		offBtn.type = "button";
+		offBtn.onclick = function () {
+			if (!state.msMode) { return; }
+			state.msMode = false;
+			call("menuProfileMode", [false], "");
+			renderProfile();
+		};
+		var msBtn = el("button", "axmm-seg-btn" + (state.msMode ? " on" : ""), "Microsoft");
+		msBtn.type = "button";
+		msBtn.onclick = function () {
+			if (state.msMode) { return; }
+			state.msMode = true;
+			call("menuProfileMode", [true], "");
+			renderProfile();
+		};
+		seg.appendChild(offBtn);
+		seg.appendChild(msBtn);
+		pane.appendChild(seg);
+
+		var card = el("div", "axmm-mscard");
+		at(card, 0, 260, 718, 168);
+		card.appendChild(el("div", "axmm-ms-title", "Microsoft account"));
+
+		var status;
+		if (state.msPending) {
+			status = "Enter code " + state.msCode + " at " + (state.msUri || "microsoft.com/link");
+		} else if (state.linked) {
+			status = state.linkedName ? ("Signed in as " + state.linkedName) : "Signed in";
+		} else {
+			status = "Not signed in";
+		}
+		if (state.msError && !state.msPending && !state.linked) { status = state.msError; }
+		var st = el("div", "axmm-ms-status", status);
+		card.appendChild(st);
+
+		if (state.msPending) {
+			var openLogin = el("button", "axmm-ms-btn", "Open Microsoft Login");
+			openLogin.type = "button";
+			openLogin.onclick = function () { call("menuMicrosoftOpen", [], null); };
+			card.appendChild(openLogin);
+			var cancel = el("button", "axmm-ms-cancel", "Cancel");
+			cancel.type = "button";
+			cancel.onclick = function () {
+				var info = call("menuMicrosoftCancel", [], "");
+				if (info) { applyProfileInfo(info); }
+				renderProfile();
+			};
+			card.appendChild(cancel);
+		} else if (state.linked) {
+			var out = imgBtn("axmm-signout", P.sign_out, P.sign_out_hover, 29, 98, 160, 48, "Sign out", function () {
+				var info = call("menuMicrosoftSignOut", [], "");
+				if (info) { applyProfileInfo(info); }
+				reloadAllProfile();
+			});
+			card.appendChild(out);
+		} else {
+			var si = imgBtn("axmm-signin", P.sign_in, P.sign_in_hover, 29, 98, 660, 52, "Sign in with Microsoft", function () {
+				var info = call("menuMicrosoftStart", [], "");
+				if (info) { applyProfileInfo(info); }
+				renderProfile();
+				startPoll();
+			});
+			card.appendChild(si);
+		}
+		pane.appendChild(card);
+	}
+
+	/* ---------- skin tab ---------- */
+	function renderSkin() {
+		var drop = el("div", "axmm-drop");
+		at(drop, 0, 5, 718, 238);
+		drop.appendChild(el("div", "axmm-drop-title", "Drop a .png skin here"));
+		drop.appendChild(el("div", "axmm-drop-sub", "or click to browse"));
+		drop.onclick = function () { skinInput.value = ""; skinInput.click(); };
+		drop.ondragover = function (e) { e.preventDefault(); drop.className = "axmm-drop over"; };
+		drop.ondragleave = function () { drop.className = "axmm-drop"; };
+		drop.ondrop = function (e) {
+			e.preventDefault();
+			drop.className = "axmm-drop";
+			var files = e.dataTransfer && e.dataTransfer.files;
+			if (files && files.length) { readSkinFile(files[0]); }
+		};
+		pane.appendChild(drop);
+
+		if (!skinInput.axBound) {
+			skinInput.axBound = true;
+			skinInput.onchange = function () {
+				var files = skinInput.files;
+				if (files && files.length) { readSkinFile(files[0]); }
+			};
+		}
+
+		var mLabel = el("div", "axmm-label", "Model");
+		at(mLabel, 0, 268);
+		pane.appendChild(mLabel);
+
+		var classic = el("button", "axmm-model-btn" + (!state.slim ? " on" : ""), "Classic (4px)");
+		classic.type = "button";
+		at(classic, 264, 262, 228, 54);
+		classic.onclick = function () { state.slim = false; if (glReady) { uploadModel(); } renderProfile(); };
+		pane.appendChild(classic);
+
+		var slimB = el("button", "axmm-model-btn" + (state.slim ? " on" : ""), "Slim (3px)");
+		slimB.type = "button";
+		at(slimB, 500, 262, 220, 54);
+		slimB.onclick = function () { state.slim = true; if (glReady) { uploadModel(); } renderProfile(); };
+		pane.appendChild(slimB);
+
+		var rLabel = el("div", "axmm-label", "Recent skins");
+		at(rLabel, 0, 356);
+		pane.appendChild(rLabel);
+
+		var row = el("div", "axmm-tiles");
+		at(row, 0, 392, 718, 118);
+		row.axTiles = [];
+		state.tileRow = row;
+		for (var n = 0; n < 5; n++) {
+			(function (idx) {
+				var tile = el("button", "axmm-tile" + (state.selectedSkin === idx && !state.pendingUpload ? " on" : ""));
+				tile.type = "button";
+				tile.style.left = (idx * 136) + "px";
+				var cv = el("canvas");
+				cv.width = 100; cv.height = 100;
+				tile.appendChild(cv);
+				tile.onclick = function () {
+					state.selectedSkin = idx;
+					state.pendingUpload = null;
+					if (state.tileUrls && state.tileUrls[idx]) { loadMainSkin(state.tileUrls[idx], state.slim); }
+					renderProfile();
+				};
+				row.appendChild(tile);
+				row.axTiles.push(cv);
+				if (state.tiles[idx]) { drawMiniSkin(cv, state.tiles[idx]); }
+			})(n);
+		}
+		pane.appendChild(row);
+		ensureSkinTiles();
+
+		var equip = imgBtn("axmm-equip", P.equip, P.equip_hover, 0, 592, 720, 64, "Equip", function () {
+			if (state.pendingUpload) {
+				var info = call("menuProfileUpload", [state.pendingUpload, state.slim], "");
+				if (info) { applyProfileInfo(info); }
+				state.pendingUpload = null;
+				state.selectedSkin = -1;
+				reloadAllProfile();
+				return;
+			}
+			if (state.selectedSkin < 0) { return; }
+			var info2 = call("menuProfileSkin", [state.selectedSkin, state.slim], "");
+			if (info2) { applyProfileInfo(info2); }
+			reloadAllProfile();
+		});
+		pane.appendChild(equip);
+	}
+	function readSkinFile(file) {
+		if (!file || !/\.png$/i.test(file.name || "") && file.type !== "image/png") { return; }
+		var reader = new FileReader();
+		reader.onload = function () {
+			var data = String(reader.result || "");
+			if (data.indexOf("data:image/png;base64,") !== 0) { return; }
+			state.pendingUpload = data;
+			state.selectedSkin = -2;
+			// preview immediately in the 3D view
+			loadMainSkin(data, state.slim);
+			if (state.profileOpen && state.tab === "skin") { renderProfile(); }
+		};
+		reader.readAsDataURL(file);
+	}
+
+	/* ---------- relays tab ---------- */
+	function parseRelays(raw) {
+		var out = [];
+		if (typeof raw !== "string" || !raw) { return out; }
+		var rows = raw.split("\u001e");
+		for (var n = 0; n < rows.length; n++) {
+			var f = rows[n].split("\u001f");
+			if (f.length < 5) { continue; }
+			out.push({
+				url: f[0], label: f[1] || f[0], status: f[2] || "",
+				ping: parseInt(f[3], 10), selected: f[4] === "1"
+			});
+		}
+		return out;
+	}
+	function refreshRelays(force) {
+		var raw = call("menuRelaysInfo", [], "");
+		if (!raw && !force) { return; }
+		state.relays = parseRelays(raw);
+		var sig = raw || "";
+		if (!force && sig === state.relaySig) { return; }
+		state.relaySig = sig;
+		if (state.profileOpen && state.tab === "relays") {
+			var draft = state.relayDraft;
+			renderRelays();
+			state.relayDraft = draft;
+		}
+	}
+	function renderRelays() {
+		clear(pane);
+		var list = state.relays || [];
+		for (var n = 0; n < list.length && n < 5; n++) {
+			(function (r, idx) {
+				var row = el("button", "axmm-relay" + (r.selected ? " on" : ""));
+				row.type = "button";
+				at(row, 0, idx * 80, 718, 64);
+				var ok = r.status === "ok" && r.ping >= 0;
+				var dotCls = ok ? (r.ping > 90 ? " warn" : " ok") : " bad";
+				if (r.ping < 0 && r.status === "checking") { dotCls = " wait"; }
+				row.appendChild(el("span", "axmm-dot" + dotCls));
+				row.appendChild(el("span", "axmm-relay-label", r.label));
+				var right = ok ? (r.ping + " ms") : (r.status === "checking" ? "Checking..." : "Offline");
+				row.appendChild(el("span", "axmm-relay-ping", right));
+				row.onclick = function () {
+					var info = call("menuRelaySelect", [r.url], "");
+					if (info) { state.relays = parseRelays(info); state.relaySig = info; }
+					renderRelays();
+				};
+				pane.appendChild(row);
+			})(list[n], n);
+		}
+		if (!list.length) {
+			pane.appendChild(el("div", "axmm-empty", "No relays configured"));
+		}
+
+		var lbl = el("div", "axmm-label", "Add custom relay");
+		at(lbl, 0, 536);
+		pane.appendChild(lbl);
+
+		var input = el("input", "axmm-input axmm-relay-input");
+		input.type = "text";
+		input.spellcheck = false;
+		input.placeholder = "wss://";
+		input.value = state.relayDraft || "";
+		at(input, 0, 572, 504, 56);
+		input.oninput = function () { state.relayDraft = input.value; };
+		pane.appendChild(input);
+
+		var add = imgBtn("axmm-addrelay", P.add_relay, P.add_relay_hover, 522, 568, 196, 64, "Add Relay", function () {
+			var val = (input.value || "").replace(/^\s+|\s+$/g, "");
+			if (!val) { return; }
+			var info = call("menuRelayAdd", [val], "");
+			state.relayDraft = "";
+			if (info) { state.relays = parseRelays(info); state.relaySig = info; }
+			renderRelays();
+			refreshRelays(false);
+		});
+		pane.appendChild(add);
+	}
+
+	/* ---------- cosmetics tab ---------- */
+	function lockSvg() {
+		var ns = "http://www.w3.org/2000/svg";
+		var svg = doc.createElementNS(ns, "svg");
+		svg.setAttribute("viewBox", "0 0 48 48");
+		svg.setAttribute("class", "axmm-lock");
+		var shackle = doc.createElementNS(ns, "path");
+		shackle.setAttribute("d", "M14 22v-6a10 10 0 0 1 20 0v6");
+		shackle.setAttribute("fill", "none");
+		shackle.setAttribute("stroke", "#c9bfe0");
+		shackle.setAttribute("stroke-width", "4");
+		shackle.setAttribute("stroke-linecap", "round");
+		svg.appendChild(shackle);
+		var body = doc.createElementNS(ns, "rect");
+		body.setAttribute("x", "9");
+		body.setAttribute("y", "22");
+		body.setAttribute("width", "30");
+		body.setAttribute("height", "20");
+		body.setAttribute("rx", "5");
+		body.setAttribute("fill", "#c9bfe0");
+		svg.appendChild(body);
+		return svg;
+	}
+	function renderCosmetics() {
+		var sections = ["Capes", "Wings", "Accessories"];
+		for (var s = 0; s < sections.length; s++) {
+			var top = s * 216;
+			var lbl = el("div", "axmm-label", sections[s]);
+			at(lbl, 0, top);
+			pane.appendChild(lbl);
+			for (var n = 0; n < 4; n++) {
+				var tile = el("div", "axmm-cos");
+				at(tile, n * 178, top + 34, 160, 148);
+				var lockWrap = el("div", "axmm-cos-icon");
+				lockWrap.appendChild(lockSvg());
+				tile.appendChild(lockWrap);
+				tile.appendChild(el("div", "axmm-cos-text", "Coming soon"));
+				pane.appendChild(tile);
+			}
+		}
+	}
+
+	/* ---------- account/relay polling ---------- */
+	function pollTick() {
+		if (!state.profileOpen) { stopPoll(); return; }
+		refreshProfileInfo();
+		if (state.tab === "account") {
+			var sig = (state.msPending ? "1" : "0") + "|" + (state.linked ? "1" : "0") + "|" +
+				state.linkedName + "|" + state.msCode + "|" + state.msError;
+			if (sig !== state.msSig) {
+				state.msSig = sig;
+				if ((state.msPending || state.linked || state.msError) && document.activeElement !== pane.querySelector("input")) {
+					renderProfile();
+				}
+			}
+		} else if (state.tab === "relays") {
+			refreshRelays(false);
+		}
+	}
+	function startPoll() {
+		stopPoll();
+		state.pollTimer = window.setInterval(pollTick, 1500);
+	}
+	function stopPoll() {
+		if (state.pollTimer) { window.clearInterval(state.pollTimer); state.pollTimer = null; }
+	}
+
+	/* ---------- visibility ---------- */
+	function hookApi() {
+		var T = window.MinecraftWeb;
+		if (!T || T.__axmmHooked) { return; }
+		T.__axmmHooked = true;
+		if (typeof T.on === "function") {
+			T.on("status", function () { updateVisibility(); });
+			T.on("title", function () { updateVisibility(); });
+		}
+	}
+	function scaleStage() {
+		var w = window.innerWidth || 1920, h = window.innerHeight || 1080;
+		var s = Math.min(w / 1920, h / 1080);
+		if (!isFinite(s) || s <= 0) { s = 1; }
+		stage.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+	}
+	function shouldShow() {
+		var T = window.MinecraftWeb;
+		if (!T || !T.titleSeen) { return false; }
+		if (T.inWorld) { return false; }
+		if (T.screen !== "TitleScreen") { return false; }
+		var lr = doc.getElementById("ax-launcher");
+		if (lr && !lr.hidden) { return false; }
+		return true;
+	}
+	function updateVisibility() {
+		hookApi();
+		var want = shouldShow();
+		if (want === state.visible) { return; }
+		state.visible = want;
+		if (want) {
+			scaleStage();
+			root.hidden = false;
+			try {
+				video.currentTime = video.currentTime || 0;
+				var pr = video.play();
+				if (pr && pr.catch) { pr.catch(function () {}); }
+			} catch (e) {}
+			refreshProfileInfo();
+			refreshCurrentSkin();
+			startRender();
+		} else {
+			root.hidden = true;
+			closeProfile();
+			stopRender();
+			try { video.pause(); } catch (e) {}
+		}
+	}
+
+	function boot() {
+		if (!doc.body) { window.setTimeout(boot, 30); return; }
+		doc.body.appendChild(root);
+		scaleStage();
+		window.addEventListener("resize", scaleStage, false);
+		window.setInterval(updateVisibility, 160);
+		updateVisibility();
+		// wait for the Java bridge and then load the player's real skin/name
+		var tries = 0;
+		var waitHost = window.setInterval(function () {
+			tries++;
+			var h = menuHost();
+			if (h) {
+				window.clearInterval(waitHost);
+				refreshProfileInfo();
+				refreshCurrentSkin();
+			} else if (tries > 400) {
+				window.clearInterval(waitHost);
+				if (!lastSkinUrl) { loadMainSkin(makeFallbackSkin(), state.slim); startRender(); }
+			}
+		}, 250);
+	}
+	if (doc.readyState === "loading") {
+		doc.addEventListener("DOMContentLoaded", boot, false);
+	} else {
+		boot();
+	}
+})();

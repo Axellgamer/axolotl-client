@@ -424,6 +424,34 @@ public final class WebProfile {
 		}
 	}
 
+	/** Full skin PNG as a data URL. Negative index means the current skin (custom upload when present). */
+	public static String skinPngDataUrl(final int index, final boolean slimArms) {
+		try {
+			byte[] png;
+			if (index < 0 && customPng != null) {
+				png = decodeDataUrl(customPng);
+			} else {
+				Identifier path = index < 0 ? skin().body().texturePath() : skinFor(index, slimArms).body().texturePath();
+				try (java.io.InputStream in = Minecraft.getInstance().getResourceManager().open(path)) {
+					png = in.readAllBytes();
+				}
+			}
+			return "data:image/png;base64," + Base64.getEncoder().encodeToString(png);
+		} catch (Throwable e) {
+			return "";
+		}
+	}
+
+	/** Store a dropped .png skin data URL and apply it to the player. */
+	public static void uploadSkin(final String dataUrl, final boolean slimArms) {
+		if (dataUrl == null || !dataUrl.startsWith("data:image/png;base64,")) {
+			return;
+		}
+		slim = slimArms;
+		set(KEY_SLIM, slim ? "1" : "0");
+		acceptUpload(dataUrl);
+	}
+
 	static byte[] decodeDataUrl(final String dataUrl) {
 		int comma = dataUrl.indexOf(',');
 		return Base64.getDecoder().decode(comma < 0 ? dataUrl : dataUrl.substring(comma + 1));

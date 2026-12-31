@@ -1144,10 +1144,15 @@ public final class ModrinthClient {
 			final Consumer<SearchResult> onSuccess,
 			final Consumer<String> onError) {
 		if (curseforge) {
-			CurseForgeClient.search(gen, query, sort, offset, limit, onSuccess, onError);
+			CurseForgeClient.search(gen, query, projectType, sort, offset, limit, onSuccess, onError);
 			return;
 		}
 		search(gen, query, projectType, mcVersion, loader, category, sort, offset, limit, forceRefresh, onSuccess, onError);
+	}
+
+	/** True when the CurseForge proxy URL is available in this build. */
+	public static boolean curseForgeAvailable() {
+		return CurseForgeClient.isConfigured();
 	}
 
 	public static void search(

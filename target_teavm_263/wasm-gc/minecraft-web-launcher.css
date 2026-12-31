@@ -392,3 +392,202 @@
 #ax-launcher .ax-report-body { white-space: pre-wrap; overflow-wrap: anywhere; color: #e6e6e6; font-size: 13px; line-height: 1.5; }
 #ax-launcher .ax-report-log { margin: 8px 0 0; max-height: 160px; overflow: auto; background: #121111; border: 1px solid #2a2626; border-radius: 6px; padding: 8px 10px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #f0a878; white-space: pre-wrap; overflow-wrap: anywhere; }
 #ax-launcher .ax-mod-section { margin-top: 16px; }
+
+/* ---------- Axolotl in-game main menu + Profile overlay ---------- */
+#ax-mc-menu {
+	position: fixed; inset: 0; z-index: 100004; background: #060509; overflow: hidden;
+	font-family: Roboto, "Segoe UI", Arial, sans-serif; color: #fff;
+	user-select: none; -webkit-user-select: none;
+}
+#ax-mc-menu[hidden] { display: none !important; }
+#ax-mc-menu * { box-sizing: border-box; }
+#ax-mc-menu button { background-color: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; color: inherit; }
+#ax-mc-menu .axmm-stage {
+	position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
+	transform-origin: center center; transform: translate(-50%, -50%); background: #000; overflow: hidden;
+}
+#ax-mc-menu .axmm-bg {
+	position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
+}
+#ax-mc-menu .axmm-shade {
+	position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+#ax-mc-menu .axmm-logo { position: absolute; object-fit: contain; pointer-events: none; }
+#ax-mc-menu .axmm-bar { position: absolute; object-fit: contain; pointer-events: none; }
+#ax-mc-menu .axmm-navbtn {
+	position: absolute; background-position: center; background-size: 100% 100%; background-repeat: no-repeat;
+	transition: transform .12s ease, filter .12s ease;
+}
+#ax-mc-menu .axmm-navbtn:hover { filter: brightness(1.07); }
+#ax-mc-menu .axmm-navbtn:active { transform: scale(.985); }
+
+/* player preview */
+#ax-mc-menu .axmm-player { position: absolute; cursor: grab; touch-action: none; }
+#ax-mc-menu .axmm-player:active { cursor: grabbing; }
+#ax-mc-menu .axmm-player canvas { position: relative; display: block; width: 100%; height: 100%; }
+#ax-mc-menu .axmm-player-glow {
+	position: absolute; inset: 6% 4% 4% 4%; pointer-events: none;
+	background: radial-gradient(ellipse at 50% 52%, rgba(150, 80, 235, .32), rgba(110, 60, 190, .12) 45%, rgba(0, 0, 0, 0) 70%);
+	filter: blur(4px);
+}
+#ax-mc-menu .axmm-userpill {
+	position: absolute; display: flex; align-items: center; justify-content: center;
+	background: rgba(10, 9, 14, .82); border: 1px solid rgba(255, 255, 255, .13); border-radius: 12px;
+	font: 700 24px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #fff;
+	box-shadow: 0 10px 26px rgba(0, 0, 0, .38); backdrop-filter: blur(6px); white-space: nowrap; overflow: hidden;
+}
+#ax-mc-menu .axmm-drag {
+	position: absolute; text-align: center; font: 600 17px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #d6cee4;
+	text-shadow: 0 2px 8px rgba(0, 0, 0, .6); pointer-events: none;
+}
+#ax-mc-menu .axmm-profile-btn {
+	position: absolute; border-radius: 12px; background: rgba(10, 9, 14, .82);
+	border: 1px solid rgba(255, 255, 255, .14); color: #fff;
+	font: 700 22px/1 Roboto, "Segoe UI", Arial, sans-serif;
+	box-shadow: 0 10px 26px rgba(0, 0, 0, .38); transition: background .15s ease, border-color .15s ease;
+}
+#ax-mc-menu .axmm-profile-btn:hover {
+	background: linear-gradient(90deg, #9a4dff, #e05cff); border-color: transparent;
+}
+
+/* profile overlay */
+#ax-mc-menu .axmm-profile { position: absolute; inset: 0; }
+#ax-mc-menu .axmm-panel {
+	position: absolute; background-size: 100% 100%; background-repeat: no-repeat; background-position: center;
+}
+#ax-mc-menu .axmm-back, #ax-mc-menu .axmm-save, #ax-mc-menu .axmm-equip,
+#ax-mc-menu .axmm-addrelay, #ax-mc-menu .axmm-signin, #ax-mc-menu .axmm-signout {
+	position: absolute; background-position: center; background-size: 100% 100%; background-repeat: no-repeat;
+	transition: filter .12s ease, transform .1s ease;
+}
+#ax-mc-menu .axmm-back:hover, #ax-mc-menu .axmm-save:hover, #ax-mc-menu .axmm-equip:hover,
+#ax-mc-menu .axmm-addrelay:hover, #ax-mc-menu .axmm-signin:hover, #ax-mc-menu .axmm-signout:hover {
+	filter: brightness(1.08);
+}
+#ax-mc-menu .axmm-equip:active, #ax-mc-menu .axmm-back:active, #ax-mc-menu .axmm-addrelay:active { transform: scale(.99); }
+#ax-mc-menu .axmm-ptitle {
+	position: absolute; right: 54px; top: 40px; font: 700 34px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #fff;
+}
+#ax-mc-menu .axmm-tabs { position: absolute; }
+#ax-mc-menu .axmm-tab {
+	position: absolute; top: 0; width: 174px; height: 54px; background-position: center;
+	background-size: 100% 100%; background-repeat: no-repeat;
+}
+#ax-mc-menu .axmm-pane { position: absolute; }
+#ax-mc-menu .axmm-label {
+	position: absolute; left: 0; font: 700 22px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #fff; white-space: nowrap;
+}
+#ax-mc-menu .axmm-input {
+	position: absolute; background: rgba(5, 6, 10, .82); border: 1px solid rgba(255, 255, 255, .14);
+	border-radius: 12px; color: #fff; font: 700 22px/1 Roboto, "Segoe UI", Arial, sans-serif;
+	padding: 0 24px; outline: none; box-sizing: border-box; user-select: text; -webkit-user-select: text;
+}
+#ax-mc-menu .axmm-input::placeholder { color: #8d879b; font-weight: 500; }
+#ax-mc-menu .axmm-input:focus { border-color: #b56bff; box-shadow: 0 0 0 2px rgba(181, 107, 255, .25); }
+#ax-mc-menu .axmm-seg {
+	position: absolute; display: flex; background: rgba(8, 8, 12, .88);
+	border: 1px solid rgba(255, 255, 255, .12); border-radius: 26px; padding: 3px; box-sizing: border-box;
+}
+#ax-mc-menu .axmm-seg-btn {
+	flex: 1 1 0; border-radius: 23px; background: transparent; color: #dcd6e8;
+	font: 700 20px/1 Roboto, "Segoe UI", Arial, sans-serif; cursor: pointer; transition: background .15s ease, color .15s ease;
+}
+#ax-mc-menu .axmm-seg-btn:hover { color: #fff; }
+#ax-mc-menu .axmm-seg-btn.on { background: linear-gradient(90deg, #9a4dff, #e05cff); color: #fff; }
+#ax-mc-menu .axmm-mscard {
+	position: absolute; background: rgba(11, 10, 15, .9); border: 1px solid rgba(255, 255, 255, .12);
+	border-radius: 12px; box-sizing: border-box;
+}
+#ax-mc-menu .axmm-ms-title {
+	position: absolute; left: 24px; top: 18px; font: 700 24px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #fff;
+}
+#ax-mc-menu .axmm-ms-status {
+	position: absolute; left: 24px; right: 24px; top: 52px; font: 500 18px/1.2 Roboto, "Segoe UI", Arial, sans-serif;
+	color: #bcb5cc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#ax-mc-menu .axmm-ms-btn {
+	position: absolute; left: 29px; top: 98px; width: 380px; height: 52px; border-radius: 12px;
+	background: linear-gradient(90deg, #9a4dff, #e05cff); color: #fff;
+	font: 700 20px/1 Roboto, "Segoe UI", Arial, sans-serif;
+}
+#ax-mc-menu .axmm-ms-btn:hover { filter: brightness(1.08); }
+#ax-mc-menu .axmm-ms-cancel {
+	position: absolute; left: 423px; top: 98px; width: 160px; height: 52px; border-radius: 12px;
+	background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); color: #eee;
+	font: 600 18px/1 Roboto, "Segoe UI", Arial, sans-serif;
+}
+#ax-mc-menu .axmm-ms-cancel:hover { background: rgba(255, 255, 255, .15); }
+
+/* skin tab */
+#ax-mc-menu .axmm-drop {
+	position: absolute; border: 2px dashed #aa63ff; border-radius: 12px;
+	background: radial-gradient(circle at 50% 45%, rgba(125, 60, 200, .34), rgba(38, 20, 66, .28) 72%);
+	display: flex; flex-direction: column; align-items: center; justify-content: center;
+	cursor: pointer; transition: background .15s ease, border-color .15s ease;
+}
+#ax-mc-menu .axmm-drop:hover, #ax-mc-menu .axmm-drop.over {
+	background: radial-gradient(circle at 50% 45%, rgba(150, 78, 230, .45), rgba(52, 28, 90, .38) 72%);
+	border-color: #c48cff;
+}
+#ax-mc-menu .axmm-drop-title { font: 700 32px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #fff; margin-bottom: 12px; }
+#ax-mc-menu .axmm-drop-sub { font: 600 18px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #d2c6e6; }
+#ax-mc-menu .axmm-model-btn {
+	position: absolute; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .16);
+	background: rgba(10, 10, 14, .84); color: #fff; font: 700 20px/1 Roboto, "Segoe UI", Arial, sans-serif;
+	transition: background .15s ease, border-color .15s ease;
+}
+#ax-mc-menu .axmm-model-btn:hover { border-color: rgba(255, 255, 255, .34); }
+#ax-mc-menu .axmm-model-btn.on { background: linear-gradient(90deg, #9a4dff, #e05cff); border-color: transparent; }
+#ax-mc-menu .axmm-tiles { position: absolute; }
+#ax-mc-menu .axmm-tile {
+	position: absolute; top: 0; width: 118px; height: 118px; border-radius: 12px;
+	background: #0b0b10; border: 2px solid rgba(255, 255, 255, .1); overflow: hidden;
+	transition: border-color .12s ease, box-shadow .12s ease;
+}
+#ax-mc-menu .axmm-tile:hover { border-color: rgba(255, 255, 255, .32); }
+#ax-mc-menu .axmm-tile.on { border-color: #b56bff; box-shadow: 0 0 0 1px #b56bff; }
+#ax-mc-menu .axmm-tile canvas { display: block; width: 100px; height: 100px; margin: 7px auto 0; image-rendering: pixelated; }
+#ax-mc-menu .axmm-file { display: none; }
+
+/* relays tab */
+#ax-mc-menu .axmm-relay {
+	position: absolute; left: 0; width: 718px; height: 64px; border-radius: 12px;
+	background: rgba(9, 9, 12, .86); border: 1px solid rgba(255, 255, 255, .12);
+	display: flex; align-items: center; padding: 0 24px; color: #fff;
+	transition: border-color .12s ease, background .12s ease;
+}
+#ax-mc-menu .axmm-relay:hover { border-color: rgba(255, 255, 255, .3); }
+#ax-mc-menu .axmm-relay.on {
+	border-color: #b56bff; box-shadow: 0 0 0 1px #b56bff; background: rgba(24, 17, 36, .9);
+}
+#ax-mc-menu .axmm-dot {
+	width: 14px; height: 14px; border-radius: 50%; margin-right: 20px; flex: 0 0 auto; background: #8b8798;
+}
+#ax-mc-menu .axmm-dot.ok { background: #3ddc84; box-shadow: 0 0 10px rgba(61, 220, 132, .75); }
+#ax-mc-menu .axmm-dot.warn { background: #ffc857; box-shadow: 0 0 10px rgba(255, 200, 87, .75); }
+#ax-mc-menu .axmm-dot.bad { background: #ff5a6a; box-shadow: 0 0 8px rgba(255, 90, 106, .55); }
+#ax-mc-menu .axmm-dot.wait { background: #8b9bb4; }
+#ax-mc-menu .axmm-relay-label {
+	font: 700 22px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #fff;
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px;
+}
+#ax-mc-menu .axmm-relay-ping {
+	margin-left: auto; font: 600 17px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #ddd6ea; white-space: nowrap;
+}
+#ax-mc-menu .axmm-empty {
+	position: absolute; left: 4px; top: 8px; font: 500 18px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #b8b1c8;
+}
+
+/* cosmetics tab */
+#ax-mc-menu .axmm-cos {
+	position: absolute; border-radius: 12px; background: rgba(9, 9, 12, .86);
+	border: 1px solid rgba(255, 255, 255, .1);
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+}
+#ax-mc-menu .axmm-cos-icon { width: 58px; height: 58px; display: flex; align-items: center; justify-content: center; }
+#ax-mc-menu .axmm-lock { width: 52px; height: 52px; display: block; }
+#ax-mc-menu .axmm-cos-text { font: 600 15px/1 Roboto, "Segoe UI", Arial, sans-serif; color: #c8c1d6; }
+#ax-mc-menu .axmm-stage.axmm-profile-open .axmm-menu-layer,
+#ax-mc-menu .axmm-stage.axmm-profile-open .axmm-logo,
+#ax-mc-menu .axmm-stage.axmm-profile-open .axmm-bar,
+#ax-mc-menu .axmm-stage.axmm-profile-open .axmm-profile-btn { display: none; }
