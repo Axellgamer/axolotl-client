@@ -80,30 +80,46 @@ PAUSE_INSERT = (
 def add_title_button(text):
     if MARK in text:
         return text
-    # Field: add after the performanceScreen field when possible, otherwise after modsScreen.
+    # Field: add the hook after a known static field, with flexible anchors.
     if "axolotlFeaturesHook" not in text:
-        if "performanceScreen" in text:
-            needle = "   public static @Nullable Function<Screen, Screen> performanceScreen =\n      net.minecraft.client.web.mods.PerformanceMenuScreen::new;\n"
-            if needle in text:
-                text = text.replace(needle, needle + "   public static Runnable axolotlFeaturesHook;\n", 1)
-            else:
-                return None
-        elif TITLE_FIELD_OLD in text:
-            text = text.replace(TITLE_FIELD_OLD, TITLE_FIELD_OLD + "   public static Runnable axolotlFeaturesHook;\n", 1)
-        else:
+        lines = text.splitlines(keepends=True)
+        inserted = False
+        for needle in ("performanceScreen", "modsScreen"):
+            for i, line in enumerate(lines):
+                if needle in line and ";" in line:
+                    lines.insert(i + 1, "   public static Runnable axolotlFeaturesHook;\n")
+                    inserted = True
+                    break
+            if inserted:
+                break
+        if not inserted:
+            for i, line in enumerate(lines):
+                if "class TitleScreen" in line and "{" in line:
+                    lines.insert(i + 1, "\n   public static Runnable axolotlFeaturesHook;\n")
+                    inserted = True
+                    break
+        if not inserted:
+            print("skip: TitleScreen field anchor not found")
             return None
-    # Call: add the Features button right after the Performance button.
+        text = "".join(lines)
+    # Call: add the Features button right after the Performance button when possible.
     if "axolotlAddFeaturesButton();" not in text:
-        needle = "      this.web263AddPerformanceButton();\n"
-        if needle not in text:
-            return None
-        text = text.replace(needle, needle + "      this.axolotlAddFeaturesButton();\n", 1)
-    # Method: insert before web263SyncUpdateButton.
+        lines = text.splitlines(keepends=True)
+        for i, line in enumerate(lines):
+            if "web263AddPerformanceButton();" in line:
+                indent = line[: len(line) - len(line.lstrip())]
+                lines.insert(i + 1, indent + "this.axolotlAddFeaturesButton();\n")
+                text = "".join(lines)
+                break
+    # Method: insert before web263SyncUpdateButton when possible.
     if MARK not in text:
         anchor = "   private void web263SyncUpdateButton() {"
-        if anchor not in text:
-            return None
-        text = text.replace(anchor, TITLE_METHOD + anchor, 1)
+        if anchor in text:
+            text = text.replace(anchor, TITLE_METHOD + anchor, 1)
+        else:
+            idx = text.rfind("}")
+            if idx >= 0:
+                text = text[:idx] + TITLE_METHOD + text[idx:]
     return text
 
 
