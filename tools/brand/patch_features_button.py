@@ -15,6 +15,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST = REPO / "patches" / "manifest.json"
+PART2 = REPO / "target_teavm_263" / "wasm-gc" / "launcher" / "part2.js.part"
 MARK = "AXOLOTL_FEATURES_BUTTON"
 TWIN_PREFIX = "target_teavm_263/"
 
@@ -79,11 +80,31 @@ PAUSE_INSERT = (
 def add_title_button(text):
     if MARK in text:
         return text
-    if TITLE_FIELD_OLD not in text or TITLE_CALL_OLD not in text or TITLE_METHOD_ANCHOR not in text:
-        return None
-    text = text.replace(TITLE_FIELD_OLD, TITLE_FIELD_NEW, 1)
-    text = text.replace(TITLE_CALL_OLD, TITLE_CALL_NEW, 1)
-    return text.replace(TITLE_METHOD_ANCHOR, TITLE_METHOD + TITLE_METHOD_ANCHOR, 1)
+    # Field: add after the performanceScreen field when possible, otherwise after modsScreen.
+    if "axolotlFeaturesHook" not in text:
+        if "performanceScreen" in text:
+            needle = "   public static @Nullable Function<Screen, Screen> performanceScreen =\n      net.minecraft.client.web.mods.PerformanceMenuScreen::new;\n"
+            if needle in text:
+                text = text.replace(needle, needle + "   public static Runnable axolotlFeaturesHook;\n", 1)
+            else:
+                return None
+        elif TITLE_FIELD_OLD in text:
+            text = text.replace(TITLE_FIELD_OLD, TITLE_FIELD_OLD + "   public static Runnable axolotlFeaturesHook;\n", 1)
+        else:
+            return None
+    # Call: add the Features button right after the Performance button.
+    if "axolotlAddFeaturesButton();" not in text:
+        needle = "      this.web263AddPerformanceButton();\n"
+        if needle not in text:
+            return None
+        text = text.replace(needle, needle + "      this.axolotlAddFeaturesButton();\n", 1)
+    # Method: insert before web263SyncUpdateButton.
+    if MARK not in text:
+        anchor = "   private void web263SyncUpdateButton() {"
+        if anchor not in text:
+            return None
+        text = text.replace(anchor, TITLE_METHOD + anchor, 1)
+    return text
 
 
 def add_pause_button(text):
@@ -135,11 +156,46 @@ def patch_class(manifest, class_name, transform, label):
         print("added the %s button; raw source missing, hash only synced" % label)
 
 
+def patch_part2_bar():
+    text = PART2.read_text(encoding="utf-8")
+    changed = False
+    old_bar = '''\t\tgameStage = h("div", { id: "ax-game-stage", hidden: true });
+\t\tvar barButtons = [
+\t\t\th("button", { type: "button", title: "Refresh: relaunch the game without reloading the page", onclick: function () { refreshGame(); } }, [iconEl("refresh"), "Refresh"]),
+\t\t\th("button", { type: "button", title: "Close the game and return to the launcher", onclick: function () { exitToLauncher(); } }, [iconEl("back"), "Launcher"])
+\t\t];
+\t\tgameBar = h("div", { id: "ax-game-bar", hidden: true }, barButtons);
+\t\tdoc.body.appendChild(gameStage);
+\t\tdoc.body.appendChild(gameBar);'''
+    new_bar = '''\t\tgameStage = h("div", { id: "ax-game-stage", hidden: true });
+\t\t// No on-screen bar in the one-file build: Refresh/Launcher/Features live in the game UI.
+\t\tgameBar = null;
+\t\tdoc.body.appendChild(gameStage);'''
+    if old_bar in text:
+        text = text.replace(old_bar, new_bar, 1)
+        changed = True
+    old_hide = '''\t\tgameStage.hidden = false;
+\t\tgameBar.hidden = false;
+\t\tgameActive = true;'''
+    new_hide = '''\t\tgameStage.hidden = false;
+\t\tif (gameBar) { gameBar.hidden = false; }
+\t\tgameActive = true;'''
+    if old_hide in text:
+        text = text.replace(old_hide, new_hide, 1)
+        changed = True
+    if changed:
+        PART2.write_text(text, encoding="utf-8")
+        print("removed the floating game bar from part2.js.part")
+    else:
+        print("game bar already removed or shape changed")
+
+
 def main():
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     patch_class(manifest, TITLE, add_title_button, "TitleScreen Features")
     patch_class(manifest, PAUSE, add_pause_button, "PauseScreen Features")
     MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    patch_part2_bar()
 
 
 if __name__ == "__main__":
