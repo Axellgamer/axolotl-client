@@ -109,6 +109,8 @@ public class ShaderPackScreen extends Screen {
 	private @Nullable MenuTabBar tabNavigationBar;
 	private @Nullable Tab installedTabDef;
 	private @Nullable Tab modrinthTabDef;
+	private @Nullable Tab curseforgeTabDef;
+	private boolean browseCurseForge;
 
 	// Installed tab state
 	private String installedFilterQuery = "";
@@ -181,19 +183,29 @@ public class ShaderPackScreen extends Screen {
 		int installedCount = ShaderPacks.list().size();
 		this.installedTabDef = new StubTab(Component.literal("Shader Packs (" + installedCount + ")"));
 		this.modrinthTabDef = new StubTab(Component.literal("Browse Modrinth"));
+		this.curseforgeTabDef = ModrinthClient.curseForgeAvailable()
+			? new StubTab(Component.literal("Browse CurseForge")) : null;
 		TabManager tabManager = new TabManager(
 			w -> {},
 			w -> {},
 			tab -> this.onTabSelected(tab),
 			tab -> {});
-		this.tabNavigationBar = MenuTabBar.builder(tabManager, this.width)
-			.addTabs(this.installedTabDef, this.modrinthTabDef)
-			.build();
+		if (this.curseforgeTabDef != null) {
+			this.tabNavigationBar = MenuTabBar.builder(tabManager, this.width)
+				.addTabs(this.installedTabDef, this.modrinthTabDef, this.curseforgeTabDef)
+				.build();
+		} else {
+			this.tabNavigationBar = MenuTabBar.builder(tabManager, this.width)
+				.addTabs(this.installedTabDef, this.modrinthTabDef)
+				.build();
+		}
 		this.addRenderableWidget(this.tabNavigationBar);
 
 		this.initializingTabs = true;
 		try {
-			this.tabNavigationBar.selectTab(this.activeTab, false);
+			int selected = this.activeTab == TAB_INSTALLED ? 0
+				: (this.browseCurseForge && this.curseforgeTabDef != null ? 2 : 1);
+			this.tabNavigationBar.selectTab(selected, false);
 		} finally {
 			this.initializingTabs = false;
 		}
@@ -413,12 +425,30 @@ public class ShaderPackScreen extends Screen {
 		if (this.initializingTabs) {
 			return;
 		}
-		int next = tab == this.modrinthTabDef ? TAB_MODRINTH : TAB_INSTALLED;
-		this.switchTab(next);
+		if (tab == this.curseforgeTabDef) {
+			if (!this.browseCurseForge) {
+				this.browseCurseForge = true;
+				this.browseInitialized = false;
+			}
+			this.switchTab(TAB_MODRINTH);
+			return;
+		}
+		if (tab == this.modrinthTabDef) {
+			if (this.browseCurseForge) {
+				this.browseCurseForge = false;
+				this.browseInitialized = false;
+			}
+			this.switchTab(TAB_MODRINTH);
+			return;
+		}
+		this.switchTab(TAB_INSTALLED);
 	}
 
 	private void switchTab(final int tab) {
 		if (this.activeTab == tab) {
+			if (tab == TAB_MODRINTH) {
+				this.rebuildWidgets();
+			}
 			return;
 		}
 		this.activeTab = tab;
@@ -818,9 +848,10 @@ public class ShaderPackScreen extends Screen {
 			this.browseHits.clear();
 			this.browseTotalHits = 0;
 			this.browseHasMore = false;
+			String searchSourceName = this.browseCurseForge ? "CurseForge" : "Modrinth";
 			this.browseStatus = query.isEmpty()
-				? "Loading Modrinth shaders..."
-				: ("Searching Modrinth for \"" + query + "\"...");
+				? ("Loading " + searchSourceName + " shaders...")
+				: ("Searching " + searchSourceName + " for \"" + query + "\"...");
 			this.browseStatusColor = COLOR_MUTED;
 			if (this.modrinthList != null) {
 				this.modrinthList.setScrollAmount(0.0);
@@ -829,14 +860,18 @@ public class ShaderPackScreen extends Screen {
 		}
 		this.updateModrinthButtons();
 
-		ModrinthClient.search(
+		ModrinthClient.searchFrom(
+			this.browseCurseForge,
 			gen,
 			query,
 			"shader",
 			"any",
+			"",
+			"",
 			this.sortMode.key,
 			offset,
 			PAGE_SIZE,
+			false,
 			res -> {
 				if (gen != this.activeSearchGen) {
 					return;

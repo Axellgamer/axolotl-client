@@ -476,6 +476,10 @@ def main():
     for extra in ("icon.png", "launcher-bg.jpg", "shots-card.jpg", "server-banner.png", "axolothrinth-logo.png"):
         if (BRAND / extra).is_file():
             shutil.copyfile(BRAND / extra, site / extra)
+    for extra_dir in ("menu", "profile"):
+        src_dir = BRAND / extra_dir
+        if src_dir.is_dir():
+            shutil.copytree(src_dir, site / extra_dir, dirs_exist_ok=True)
 
     patch_version_info(site)
 

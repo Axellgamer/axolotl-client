@@ -116,6 +116,26 @@ FEATURES_CSS = r"""
 LAUNCHER_ART = (
     "icon.png", "launcher-bg.jpg", "shots-card.jpg", "server-banner.png",
     "boot-bg.png", "title-logo.png",
+    "menu/bg.mp4", "menu/logo.png", "menu/left_shade.png", "menu/bottom_bar.png",
+    "menu/btn_singleplayer.png", "menu/btn_singleplayer_hover.png",
+    "menu/btn_multiplayer.png", "menu/btn_multiplayer_hover.png",
+    "menu/btn_mods.png", "menu/btn_mods_hover.png",
+    "menu/btn_shaders.png", "menu/btn_shaders_hover.png",
+    "menu/btn_options.png", "menu/btn_options_hover.png",
+    "menu/btn_performance.png", "menu/btn_performance_hover.png",
+    "menu/btn_features.png", "menu/btn_features_hover.png",
+    "menu/btn_resource_packs.png", "menu/btn_resource_packs_hover.png",
+    "profile/glass_panel.png", "profile/tab_account_active.png", "profile/tab_account_idle.png",
+    "profile/tab_skin_active.png", "profile/tab_skin_idle.png",
+    "profile/tab_relays_active.png", "profile/tab_relays_idle.png",
+    "profile/tab_cosmetics_active.png", "profile/tab_cosmetics_idle.png",
+    "profile/back_normal.png", "profile/back_hover.png",
+    "profile/save_normal.png", "profile/save_hover.png",
+    "profile/equip_normal.png", "profile/equip_hover.png",
+    "profile/add_relay_normal.png", "profile/add_relay_hover.png",
+    "profile/sign_in_with_microsoft_normal.png", "profile/sign_in_with_microsoft_hover.png",
+    "profile/sign_out_normal.png", "profile/sign_out_hover.png",
+    "profile/microsoft_connected_card.png",
 )
 
 _launcher = {"css": None, "js": None, "logo": None}
