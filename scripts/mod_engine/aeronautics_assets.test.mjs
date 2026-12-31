@@ -61,6 +61,44 @@ test("official asset jar is downloaded once, verified and stored in the virtual 
 	assert.equal(calls, 1);
 });
 
+test("the stored jar is copied into the game file system once the engine mounts it", async () => {
+	const ctx = loadEngine();
+	const T = ctx.EaglerJvmTranslator;
+	const B = ctx.EaglerJvmBridge;
+	const payload = new TextEncoder().encode("fake aero asset jar bytes for the engine file system");
+	const sha512 = sha512Hex(payload);
+	const dir = "/aeronautics-assets/engine";
+	const file = dir + "/a.jar";
+	ctx.fetch = async () => ({ ok: true, status: 200, arrayBuffer: async () => payload.buffer.slice(0) });
+	// Before the engine is attached: the page store gets the bytes, the engine store does not exist yet.
+	assert.equal(await T.ensureAeronauticsOfficialAssets({ url: "https://example.test/a.jar", path: file, dir, sha512 }), true);
+	assert.equal(B.fs.hasEngine(), false);
+	// After the engine mounts its file system, the bytes are written there before the mods run.
+	const files = new Map();
+	const dirs = new Set();
+	const ops = {
+		kind: (p) => files.has(p) ? 1 : dirs.has(p) ? 2 : 0,
+		read: (p) => files.get(p) || null,
+		write: (p, u8) => { files.set(p, new Uint8Array(u8)); return 1; },
+		list: () => [],
+		mkdirs: (p) => { dirs.add(p); return 1; },
+		remove: (p) => { files.delete(p); return 1; },
+		move: () => 0, size: (p) => files.has(p) ? files.get(p).length : -1,
+		modified: () => 1, owned: () => true, fail: () => { throw new Error("fail"); },
+	};
+	B.fs.attachEngine(ops);
+	assert.equal(B.fs.hasEngine(), true);
+	assert.equal(B.fs.exists(file), false);
+	assert.equal(T.flushAeronauticsOfficialAssets(), true);
+	assert.equal(B.fs.exists(file), true);
+	assert.deepEqual(Array.from(B.fs.readBytes(file)), Array.from(payload));
+	// A second call finds the file already in the game file system.
+	files.set(file, new Uint8Array(0));
+	B.fs.writeBytes(file, new Uint8Array(0), false);
+	assert.equal(T.flushAeronauticsOfficialAssets(), true);
+	assert.equal(B.fs.readBytes(file).length, 0);
+});
+
 test("a wrong or failed download is refused and leaves no file", async () => {
 	const ctx = loadEngine();
 	const T = ctx.EaglerJvmTranslator;

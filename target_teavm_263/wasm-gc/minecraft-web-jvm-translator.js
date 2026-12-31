@@ -88683,13 +88683,36 @@ const AERO_ASSETS_PATH=AERO_ASSETS_DIR+"/"+AERO_ASSETS_FILE;
 const AERO_ASSETS_SHA512="2abba2e166a0ec8d42ab06108b63070d61f985420ecca8739c5b2300561b31486b69b3ad13310b0c459edb9edebeffb55a4cdf4ce493805833d32f5bde9ce778";
 function needsAeronauticsOfficialAssets(plan){
 return (plan||[]).some(function(r){return r&&r.status==="active"&&(r.id==="sable"||r.id==="simulated"||r.id==="aeronautics");});}
+// The bytes wait here between the download (before the engine starts) and the copy into the game's own
+// file system (right after the engine mounts it, before any mod runs). The page store is only a cache:
+// the game's file system starts empty on every start, so the jar must be copied there too.
+let aeroAssetsReady=null;
+function flushAeronauticsOfficialAssets(){
+const r=aeroAssetsReady;
+if(!r)return false;
+const b=getBridge(),fs=b&&b.fs;
+if(!fs||typeof fs.hasEngine!=="function"||!fs.hasEngine())return false;
+try{
+if(fs.exists(r.path))return true;
+if(typeof fs.mkdirs==="function")fs.mkdirs(r.dir);
+if(typeof fs.writeBytes!=="function"||!fs.writeBytes(r.path,r.bytes,false)){
+if(typeof console!=="undefined"&&console.warn)console.warn("[Aeronautics] official asset jar not written into the game file system");
+return false;}
+if(typeof console!=="undefined"&&console.log)console.log("[mods] Create Aeronautics official assets in game file system ("+r.bytes.length+" bytes)");
+return true;
+}catch(e){
+if(typeof console!=="undefined"&&console.warn)console.warn("[Aeronautics] official asset jar not written into the game file system: "+formatErrorShort(e));
+return false;}}
 async function ensureAeronauticsOfficialAssets(opts){
 const o=opts||{};
 const b=getBridge();
 const fs=b&&b.fs;
 if(!fs||typeof fs.exists!=="function"||typeof fs.writeBytes!=="function")return false;
 const url=o.url||AERO_ASSETS_URL,path=o.path||AERO_ASSETS_PATH,dir=o.dir||AERO_ASSETS_DIR,sha=String(o.sha512||AERO_ASSETS_SHA512).toLowerCase();
-if(fs.exists(path))return true;
+if(fs.exists(path)){
+const have=typeof fs.readBytes==="function"?fs.readBytes(path):null;
+if(have&&have.length)aeroAssetsReady={path:path,dir:dir,bytes:have};
+return true;}
 const f=typeof fetch==="function"?fetch:(globalScope&&globalScope.fetch);
 const hash=b.hash||(globalScope&&globalScope.JDigest)||null;
 if(typeof f!=="function"||!hash)return false;
@@ -88701,6 +88724,7 @@ const got=String(hash.hex(hash.digest("SHA-512",buf))).toLowerCase();
 if(got!==sha)throw new Error("SHA-512 "+got+" does not match the official file");
 fs.mkdirs(dir);
 fs.writeBytes(path,buf,false);
+aeroAssetsReady={path:path,dir:dir,bytes:buf};
 if(typeof console!=="undefined"&&console.log)console.log("[mods] Create Aeronautics official assets stored ("+buf.length+" bytes)");
 return true;
 }catch(e){
@@ -89439,6 +89463,7 @@ site.engine=m;
 const opts=_OA({},options||{},{installImports:function(i){if(options&&options.installImports)options.installImports(i);m.imports(i);}});
 return real.call(T,src,opts).then(function(tv){
 m.attach(tv.instance.exports);
+flushAeronauticsOfficialAssets();
 if(!worker&&typeof o.onStage==="function"){try{o.onStage("Applying mixins...");}catch(_eSt){}}
 const put=m.configs(p.configs),records=m.load(),L=m.runtime._modLoader;
 for(const r of records)if(r&&!r.skippedDuplicate)reportModPlan(side,r);
@@ -89538,6 +89563,7 @@ engineJarsNeedServer,
 engineBegin,
 needsAeronauticsOfficialAssets,
 ensureAeronauticsOfficialAssets,
+flushAeronauticsOfficialAssets,
 engineTitle,
 engineLacksFabric,
 engineRecoverFromFailure,
