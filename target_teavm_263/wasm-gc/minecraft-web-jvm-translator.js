@@ -54081,6 +54081,14 @@ methodDefs[key]=m;}
 if(name==="org/polyfrost/compose/minecraft/render/blaze/KeptMeshes"){
 const _capK="capture(Lorg/polyfrost/compose/minecraft/render/blaze/BlazeRenderer$Mesh;JI)V";
 if(_HOP.call(methodDefs,_capK)){delete methodDefs[_capK];methods[_capK]=function(){};}}
+// Sable's Sable.createPhysicsPipeline hard-codes the Rapier pipeline, whose native library cannot load
+// in the browser. Return Sable's own pure-Java StaticPhysicsPipeline instead, so structures and the mod load.
+if(name==="dev/ryanhcode/sable/Sable"){
+const _pipeK="createPhysicsPipeline(Lnet/minecraft/server/level/ServerLevel;)Ldev/ryanhcode/sable/api/physics/PhysicsPipeline;";
+if(_HOP.call(methodDefs,_pipeK)){
+delete methodDefs[_pipeK];
+const _aeroRt=this;
+methods[_pipeK]=function(){return _aeroRt.newInstance("dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline",_EA);};}}
 const clsObj={
 name,
 superName:parsedClass.superName,
