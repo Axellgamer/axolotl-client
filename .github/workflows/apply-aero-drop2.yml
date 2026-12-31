@@ -20,7 +20,7 @@ jobs:
       - name: Apply drop 2 patch to feat/aeronautics-drop-1
         run: |
           set -euo pipefail
-          curl -fsSL https://envs.sh/fArXpD5C.gz -o /tmp/aero-drop2.patch.gz
+          curl -fsSL https://envs.sh/y7L5dqkH.gz -o /tmp/aero-drop2.patch.gz
           gunzip -c /tmp/aero-drop2.patch.gz > /tmp/aero-drop2.patch
           git config user.name "Axolotl Client"
           git config user.email "axolotl@users.noreply.github.com"
