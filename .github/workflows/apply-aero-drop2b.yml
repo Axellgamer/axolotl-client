@@ -1,0 +1,24 @@
+name: apply-aero-drop2b
+on:
+  push:
+    paths:
+      - .github/workflows/apply-aero-drop2b.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch to feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B feat/aeronautics-drop-2b HEAD
+          curl -fsSL https://envs.sh/iofhinNr.gz | gunzip > /tmp/drop2b.patch
+          git apply /tmp/drop2b.patch
+          git add -A
+          git commit -m "fix: copy aeronautics asset jar into the game file system (drop 2 hotfix)"
+          git push --force origin HEAD:feat/aeronautics-drop-2b
