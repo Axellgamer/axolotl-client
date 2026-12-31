@@ -168,14 +168,14 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-55
-          name: Axolotl Client build-55 (aeronautics26.3(wip))
+          tag_name: build-56
+          name: Axolotl Client build-56 (aeronautics26.3(wip))
           body: >-
-            One single-file Axolotl Client HTML (build-55) on WebCraft 26.3.3-beta.99.
+            One single-file Axolotl Client HTML (build-56) on WebCraft 26.3.3-beta.100.
             Patch notes - aeronautics26.3(wip):
+            - Fixed aeronautics26.3(wip): the official Create Aeronautics asset jar was stored before the game's file system was ready, so Simulated could not find its art and models. The jar is now copied into the game's own file system right after it mounts, before the mods run.
             - Added aeronautics26.3(wip): Sable, Simulated, Offroad and Create Aeronautics now load in the browser.
             - Changed Sable to use its non-native physics pipeline, so ships stay still for now.
-            - Added a one-time download of the official Create Aeronautics asset jar into aeronautics-assets.
             - Real ship physics is not ready yet; aeronautics26.3(wip) still misses ropes and movement.
             Requires Create Fly 26.3 (create-fly-26.3-6.0.9-2) plus the Sable, Simulated, Offroad and Aeronautics jars. Audio SFX compressed (super-compressed-audio).
           files: |
