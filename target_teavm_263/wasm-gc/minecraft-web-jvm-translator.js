@@ -54089,6 +54089,13 @@ if(_HOP.call(methodDefs,_pipeK)){
 delete methodDefs[_pipeK];
 const _aeroRt=this;
 methods[_pipeK]=function(){return _aeroRt.newInstance("dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline",_EA);};}}
+// StaticPhysicsPipeline does not override PhysicsPipeline.updateConfigFrom, and that default throws
+// UnsupportedOperationException("Not implemented"). SubLevelPhysicsSystem.initialize calls it while the world
+// loads, so make it a no-op.
+if(name==="dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline"){
+const _cfgK="updateConfigFrom(Ldev/ryanhcode/sable/physics/config/PhysicsConfigData;)V";
+delete methodDefs[_cfgK];
+methods[_cfgK]=function(){};}
 const clsObj={
 name,
 superName:parsedClass.superName,

@@ -133,3 +133,21 @@ test("Sable's physics pipeline factory returns the pure-Java static pipeline", (
 	const pipeline = rt.invokeStatic("dev/ryanhcode/sable/Sable", "createPhysicsPipeline", desc, [null]);
 	assert.equal(pipeline.__cls, staticName);
 });
+
+test("Sable's static physics pipeline accepts config updates", () => {
+	const ctx = loadEngine();
+	const T = ctx.EaglerJvmTranslator;
+	const rt = T.createRuntime({});
+	const cls = rt.defineClass({
+		name: "dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline",
+		superName: "java/lang/Object",
+		interfaces: ["dev/ryanhcode/sable/api/physics/PhysicsPipeline"],
+		accessFlags: 1,
+		fields: [],
+		methods: [],
+		cp: [],
+	}, true);
+	const key = "updateConfigFrom(Ldev/ryanhcode/sable/physics/config/PhysicsConfigData;)V";
+	assert.equal(typeof cls.methods[key], "function");
+	assert.equal(cls.methods[key].length, 0);
+});
