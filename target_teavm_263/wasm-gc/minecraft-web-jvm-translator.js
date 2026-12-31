@@ -54080,22 +54080,69 @@ methodDefs[key]=m;}
 // the standard GuiRenderer path instead of disappearing after 2 frames.
 if(name==="org/polyfrost/compose/minecraft/render/blaze/KeptMeshes"){
 const _capK="capture(Lorg/polyfrost/compose/minecraft/render/blaze/BlazeRenderer$Mesh;JI)V";
-if(_HOP.call(methodDefs,_capK)){delete methodDefs[_capK];methods[_capK]=function(){};}}
+if(true||_HOP.call(methodDefs,_capK)){delete methodDefs[_capK];methods[_capK]=function(){};}}
 // Sable's Sable.createPhysicsPipeline hard-codes the Rapier pipeline, whose native library cannot load
 // in the browser. Return Sable's own pure-Java StaticPhysicsPipeline instead, so structures and the mod load.
 if(name==="dev/ryanhcode/sable/Sable"){
 const _pipeK="createPhysicsPipeline(Lnet/minecraft/server/level/ServerLevel;)Ldev/ryanhcode/sable/api/physics/PhysicsPipeline;";
-if(_HOP.call(methodDefs,_pipeK)){
+if(true||_HOP.call(methodDefs,_pipeK)){
 delete methodDefs[_pipeK];
 const _aeroRt=this;
 methods[_pipeK]=function(){return _aeroRt.newInstance("dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline",_EA);};}}
-// StaticPhysicsPipeline does not override PhysicsPipeline.updateConfigFrom, and that default throws
-// UnsupportedOperationException("Not implemented"). SubLevelPhysicsSystem.initialize calls it while the world
-// loads, so make it a no-op.
+// StaticPhysicsPipeline does not override several PhysicsPipeline methods, and their interface defaults throw
+// UnsupportedOperationException("Not implemented"). Make them safe so Sable/Simulated blocks can assemble and move.
 if(name==="dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline"){
+const _aeroRt2=this;
 const _cfgK="updateConfigFrom(Ldev/ryanhcode/sable/physics/config/PhysicsConfigData;)V";
-delete methodDefs[_cfgK];
-methods[_cfgK]=function(){};}
+if(true||_HOP.call(methodDefs,_cfgK)){delete methodDefs[_cfgK];methods[_cfgK]=function(){}};
+// Store assembled sublevels and give them simple gravity motion.
+const _addK="add(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Ldev/ryanhcode/sable/companion/math/Pose3dc;)V";
+if(true||_HOP.call(methodDefs,_addK)){delete methodDefs[_addK];methods[_addK]=function(sublevel,pose){
+if(!this._aeroSubs)this._aeroSubs=[];
+this._aeroSubs=this._aeroSubs.filter(function(e){return e.sublevel!==sublevel;});
+let stored=null;
+try{stored=_aeroRt2.newInstance("dev/ryanhcode/sable/companion/math/Pose3d","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)V",[pose]);}catch(_e){stored=null;}
+this._aeroSubs.push({sublevel:sublevel,pose:stored,velY:0});};}
+const _remK="remove(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;)V";
+if(true||_HOP.call(methodDefs,_remK)){delete methodDefs[_remK];methods[_remK]=function(sublevel){
+if(this._aeroSubs)this._aeroSubs=this._aeroSubs.filter(function(e){return e.sublevel!==sublevel;});};}
+const _readK="readPose(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Ldev/ryanhcode/sable/companion/math/Pose3d;)Ldev/ryanhcode/sable/companion/math/Pose3d;";
+if(true||_HOP.call(methodDefs,_readK)){delete methodDefs[_readK];methods[_readK]=function(sublevel,outPose){
+const entry=this._aeroSubs&&this._aeroSubs.find(function(e){return e.sublevel===sublevel;});
+if(entry&&entry.pose){try{_aeroRt2.invokeVirtual(outPose,"set","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)Ldev/ryanhcode/sable/companion/math/Pose3d;",[entry.pose]);}catch(_e){}}
+return outPose;};}
+const _tickK="physicsTick(D)V";
+if(true||_HOP.call(methodDefs,_tickK)){delete methodDefs[_tickK];methods[_tickK]=function(dt){
+if(!this._aeroSubs)return;
+const g=9.8;
+for(let i=0;i<this._aeroSubs.length;i++){
+const e=this._aeroSubs[i];
+e.velY=(e.velY||0)-g*dt;
+try{const pos=_aeroRt2.invokeVirtual(e.pose,"position","()Lorg/joml/Vector3d;",[]);
+_aeroRt2.invokeVirtual(pos,"add","(DDD)Lorg/joml/Vector3d;",[0,e.velY*dt,0]);}catch(_e){}}};}
+// Safe velocity and impulse methods.
+const _vel1="addLinearAndAngularVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)V";
+if(true||_HOP.call(methodDefs,_vel1)){delete methodDefs[_vel1];methods[_vel1]=function(){}};
+const _vel2="addLinearAndAngularVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Z)V";
+if(true||_HOP.call(methodDefs,_vel2)){delete methodDefs[_vel2];methods[_vel2]=function(){}};
+const _ri="resetVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;)V";
+if(true||_HOP.call(methodDefs,_ri)){delete methodDefs[_ri];methods[_ri]=function(){}};
+const _gv="getLinearVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;";
+if(true||_HOP.call(methodDefs,_gv)){delete methodDefs[_gv];methods[_gv]=function(b,v){return v;};}
+const _ga="getAngularVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;";
+if(true||_HOP.call(methodDefs,_ga)){delete methodDefs[_ga];methods[_ga]=function(b,v){return v;};}
+// Return a dummy constraint handle instead of null so disassembly does not crash immediately.
+const _ac="addConstraint(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Ldev/ryanhcode/sable/api/physics/constraint/PhysicsConstraintConfiguration;)Ldev/ryanhcode/sable/api/physics/constraint/PhysicsConstraintHandle;";
+if(true||_HOP.call(methodDefs,_ac)){delete methodDefs[_ac];methods[_ac]=function(a,b,cfg){
+try{return _aeroRt2.newInstance("dev/ryanhcode/sable/physics/impl/rapier/constraint/free/RapierFreeConstraintHandle","(JJ)V",[0n,0n]);}catch(_e){return null;}};}}
+// Make the dummy Rapier handle safe to use.
+if(name==="dev/ryanhcode/sable/physics/impl/rapier/constraint/free/RapierFreeConstraintHandle"){
+const _setMotor="setMotor(Ldev/ryanhcode/sable/api/physics/constraint/ConstraintJointAxis;DDDZD)V";
+if(true||_HOP.call(methodDefs,_setMotor)){delete methodDefs[_setMotor];methods[_setMotor]=function(){}};
+const _remove="remove()V";if(true||_HOP.call(methodDefs,_remove)){delete methodDefs[_remove];methods[_remove]=function(){}};
+const _valid="isValid()Z";if(true||_HOP.call(methodDefs,_valid)){delete methodDefs[_valid];methods[_valid]=function(){return true;};}
+const _contacts="setContactsEnabled(Z)V";if(true||_HOP.call(methodDefs,_contacts)){delete methodDefs[_contacts];methods[_contacts]=function(){}};
+const _impulses="getJointImpulses(Lorg/joml/Vector3d;Lorg/joml/Vector3d;)V";if(true||_HOP.call(methodDefs,_impulses)){delete methodDefs[_impulses];methods[_impulses]=function(){}};}
 const clsObj={
 name,
 superName:parsedClass.superName,
