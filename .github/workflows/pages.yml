@@ -168,15 +168,15 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-53
-          name: Axolotl Client build-53
+          tag_name: build-54
+          name: Axolotl Client build-54
           body: >-
-            One single-file Axolotl Client HTML (build-53) on WebCraft 26.3.3-beta.98.
-            The file opens straight into the game. Press the in-game Features button on the
-            title screen or pause screen to open the config menu: home with logo, News with
-            the changelog, mods, resource packs, worlds, servers, screenshots, profiles,
-            settings and Axolothrinth.
-            Audio SFX compressed (super-compressed-audio).
+            One single-file Axolotl Client HTML (build-54) on WebCraft 26.3.3-beta.98.
+            The file opens straight into the game. New animated title screen with the
+            logo, buttons and a 3D player skin, plus a new Profile screen with Account,
+            Skin, Relays and Cosmetics tabs. Mods, Resource Packs and Shaders can now
+            download from CurseForge as well as Modrinth. Audio SFX compressed
+            (super-compressed-audio).
           files: |
             dist/axolotl-client.html
 
