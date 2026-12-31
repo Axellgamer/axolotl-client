@@ -1,0 +1,26 @@
+name: Apply aeronautics drop 1
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/aeronautics-drop-1
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Apply patch
+        run: |
+          set -euo pipefail
+          curl -fsSL https://envs.sh/dL0N1654.gz -o /tmp/drop1.patch.gz
+          gzip -dc /tmp/drop1.patch.gz > /tmp/drop1.patch
+          git apply --whitespace=nowarn /tmp/drop1.patch
+          git config user.name "Axellgamer"
+          git config user.email "axellhuitron82@gmail.com"
+          git add scripts target_teavm_263
+          git commit -m "feat: let Sable load in the browser with its non-native physics pipeline"
+          git rm -q .github/workflows/apply-aero-drop1.yml
+          git commit -m "ci: remove temporary aeronautics drop 1 workflow"
+          git push origin HEAD:feat/aeronautics-drop-1
