@@ -151,3 +151,28 @@ test("Sable's static physics pipeline accepts config updates", () => {
 	assert.equal(typeof cls.methods[key], "function");
 	assert.equal(cls.methods[key].length, 0);
 });
+
+test("Sable's static physics pipeline exposes safe movement methods", () => {
+	const ctx = loadEngine();
+	const T = ctx.EaglerJvmTranslator;
+	const rt = T.createRuntime({});
+	const cls = rt.defineClass({
+		name: "dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline",
+		superName: "java/lang/Object",
+		interfaces: [],
+		accessFlags: 1,
+		fields: [],
+		methods: [{ name: "<init>", descriptor: "()V", accessFlags: 1 }],
+		cp: [],
+	}, true);
+	const keys = [
+		"add(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Ldev/ryanhcode/sable/companion/math/Pose3dc;)V",
+		"remove(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;)V",
+		"readPose(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Ldev/ryanhcode/sable/companion/math/Pose3d;)Ldev/ryanhcode/sable/companion/math/Pose3d;",
+		"physicsTick(D)V",
+		"addConstraint(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Ldev/ryanhcode/sable/api/physics/constraint/PhysicsConstraintConfiguration;)Ldev/ryanhcode/sable/api/physics/constraint/PhysicsConstraintHandle;",
+	];
+	for (const k of keys) assert.equal(typeof cls.methods[k], "function", k);
+	const inst = rt.newInstance("dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline", "()V", []);
+	assert.doesNotThrow(() => rt.invokeVirtual(inst, "physicsTick", "(D)V", [0.05]));
+});
