@@ -6,7 +6,6 @@ on:
       - .github/workflows/publish-build54.yml
 permissions:
   contents: write
-  actions: write
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -18,20 +17,10 @@ jobs:
       - name: Apply build-54 changes and push to main
         run: |
           set -euo pipefail
-          curl -fsSL https://envs.sh/BJFS1psi.tgz -o /tmp/build54.tgz
+          curl -fsSL https://envs.sh/KJpYTmsy.tgz -o /tmp/build54.tgz
           tar xzf /tmp/build54.tgz -C .
-          git rm --quiet .github/workflows/publish-build54.yml
           git config user.name "Axolotl Client"
           git config user.email "axolotl@users.noreply.github.com"
           git add -A
           git commit -m "Redesign title screen and Profile; add CurseForge packs; release build-54"
           git push origin HEAD:main
-      - name: Trigger Pages build and release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          sleep 5
-          curl -fsS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/Axellgamer/axolotl-client/actions/workflows/pages.yml/dispatches \
-            -d '{"ref":"main"}'
-          echo dispatched
