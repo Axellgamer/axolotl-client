@@ -168,15 +168,16 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-54
-          name: Axolotl Client build-54
+          tag_name: build-55
+          name: Axolotl Client build-55 (aeronautics26.3(wip))
           body: >-
-            One single-file Axolotl Client HTML (build-54) on WebCraft 26.3.3-beta.98.
-            The file opens straight into the game. New animated title screen with the
-            logo, buttons and a 3D player skin, plus a new Profile screen with Account,
-            Skin, Relays and Cosmetics tabs. Mods, Resource Packs and Shaders can now
-            download from CurseForge as well as Modrinth. Audio SFX compressed
-            (super-compressed-audio).
+            One single-file Axolotl Client HTML (build-55) on WebCraft 26.3.3-beta.99.
+            Patch notes - aeronautics26.3(wip):
+            - Added aeronautics26.3(wip): Sable, Simulated, Offroad and Create Aeronautics now load in the browser.
+            - Changed Sable to use its non-native physics pipeline, so ships stay still for now.
+            - Added a one-time download of the official Create Aeronautics asset jar into aeronautics-assets.
+            - Real ship physics is not ready yet; aeronautics26.3(wip) still misses ropes and movement.
+            Requires Create Fly 26.3 (create-fly-26.3-6.0.9-2) plus the Sable, Simulated, Offroad and Aeronautics jars. Audio SFX compressed (super-compressed-audio).
           files: |
             dist/axolotl-client.html
 

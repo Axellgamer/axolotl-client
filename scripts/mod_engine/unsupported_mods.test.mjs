@@ -186,9 +186,7 @@ test("expanded impossible mods are flagged cleanly in both translator and modrin
 		["simple-voice-chat", "9eGKb6K1", "voicechat", /UDP|audio/i],
 		["plasmo-voice", "1bZhdhsH", "plasmovoice", /UDP|audio/i],
 		["essential", "k2ZPuTBm", "essential-container", /PC-only|P2P/i],
-		["sable", "T9PomCSv", "sable-rapier", /Rust|sable_rapier/i],
 		["auto-sable-physics", "ectCH3sk", "", /Sable|Rust/i],
-		["create-aeronautics", "oWaK0Q19", "create_aeronautics", /Sable|physics/i],
 		["valkyrien-skies", "V5ujR2yw", "valkyrienskies", /Krunch|physics/i],
 		["e4mc", "qANg5Jrr", "e4mc_minecraft", /QUIC|UDP/i],
 		["craftpresence", "DFqQfIBR", "craft-presence", /Discord/i],
@@ -215,6 +213,7 @@ test("expanded impossible mods are flagged cleanly in both translator and modrin
 		"create-fly", "distanthorizons", "bobby", "vivecraft", "lithium",
 		"ferritecore", "entityculling", "immediatelyfast", "c2me",
 		"replaymod", "flashback", "sound-physics-remastered", "continuity", "zoomify",
+		"sable", "sable-rapier", "create-aeronautics", "simulated", "offroad", "aeronautics",
 	];
 	for (const okId of mustAllow) {
 		assert.equal(T.isImpossibleModId(okId), false, `${okId} must NOT be blocked in translator`);
@@ -226,7 +225,7 @@ test("expanded impossible mods are flagged cleanly in both translator and modrin
 	assert.match(M.getImpossibleQueryReason("Essential Mod"), /PC-only|P2P/i);
 	assert.match(M.getImpossibleQueryReason("Iris Shaders"), /Shader Packs/i);
 	assert.match(M.getImpossibleQueryReason("Vulkan Mod"), /Vulkan/i);
-	assert.match(M.getImpossibleQueryReason("Create Aeronautics"), /Sable/i);
+	assert.equal(M.getImpossibleQueryReason("Create Aeronautics"), "");
 	assert.equal(M.getImpossibleQueryReason("Create Fly"), "");
 	assert.equal(M.getImpossibleQueryReason("Distant Horizons"), "");
 });
@@ -304,11 +303,13 @@ test("non-mod archives, wrong Minecraft versions, and cascading dependencies rep
 
 	const sableJar = makeModJar("sable-1.0.jar", { id: "sable", name: "Sable", depends: { minecraft: "26.3" } });
 	const offroadJar = makeModJar("offroad-1.0.jar", { id: "offroad", name: "Offroad", depends: { minecraft: "26.3", sable: "*" } });
+	const vsJar = makeModJar("valkyrien-skies-1.0.jar", { id: "valkyrien_skies", name: "Valkyrien Skies", depends: { minecraft: "26.3" } });
+	const vsAddon = makeModJar("vs-addon-1.0.jar", { id: "vs_addon", name: "VS Addon", depends: { minecraft: "26.3", valkyrien_skies: "*" } });
 	const oldLib = makeModJar("old-lib-1.16.jar", { id: "old_lib", name: "Old Lib", depends: { minecraft: "1.16.5" } });
 	const oldLibUser = makeModJar("old-user-1.0.jar", { id: "old_user", name: "Old User", depends: { minecraft: "26.3", old_lib: "*" } });
 
 	const plan = T.planEngineMods(
-		[oldForge, paperPlugin, badForgeToml, resourcePack, essentialWrapper, sableJar, offroadJar, oldLib, oldLibUser],
+		[oldForge, paperPlugin, badForgeToml, resourcePack, essentialWrapper, sableJar, offroadJar, vsJar, vsAddon, oldLib, oldLibUser],
 		{ side: "client" },
 	);
 	assert.equal(plan[0].status, "error");
@@ -323,11 +324,20 @@ test("non-mod archives, wrong Minecraft versions, and cascading dependencies rep
 	assert.equal(plan[4].impossible, true);
 	assert.match(plan[4].reason, /Essential/i);
 
-	// Cascading impossible dependency carries the root cause of Sable.
+	// Sable and its addons are allowed now that the browser port uses Sable's non-native pipeline.
+	const sableRec = plan.find((p) => p.id === "sable");
 	const offroadRec = plan.find((p) => p.id === "offroad");
-	assert.equal(offroadRec.status, "error");
-	assert.equal(offroadRec.impossible, true);
-	assert.match(offroadRec.reason, /Requires Sable.*cannot run in a browser.*Rust/i);
+	assert.equal(sableRec.status, "active");
+	assert.equal(offroadRec.status, "active");
+
+	// Cascading impossible dependency carries the root cause of Valkyrien Skies.
+	const vsRec = plan.find((p) => p.id === "valkyrien_skies");
+	assert.equal(vsRec.status, "error");
+	assert.equal(vsRec.impossible, true);
+	const vsAddonRec = plan.find((p) => p.id === "vs_addon");
+	assert.equal(vsAddonRec.status, "error");
+	assert.equal(vsAddonRec.impossible, true);
+	assert.match(vsAddonRec.reason, /Requires Valkyrien Skies.*cannot run in a browser/i);
 
 	// Cascading wrong-version dependency carries the root cause of Old Lib.
 	const oldLibRec = plan.find((p) => p.id === "old_lib");
@@ -346,7 +356,7 @@ test("non-mod archives, wrong Minecraft versions, and cascading dependencies rep
 	loaded.load();
 	reported.length = 0;
 
-	const dropped = T.loadJarBatch([oldLib, sableJar]);
+	const dropped = T.loadJarBatch([oldLib, vsJar]);
 	assert.equal(dropped[0].needsRestart, false, "wrong-MC-version drop must not ask for reload");
 	assert.equal(dropped[0].runtimeStatus, "inactive");
 	assert.match(dropped[0].runtimeReason, /1\.16\.5/);
