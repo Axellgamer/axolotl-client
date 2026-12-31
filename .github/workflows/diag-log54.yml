@@ -1,0 +1,33 @@
+name: Diag build-54 log
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/diag-log54.yml
+permissions:
+  contents: write
+  actions: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fetch failed build log and push excerpt to a branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sSL -w '%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" -o /tmp/job.log https://api.github.com/repos/Axellgamer/axolotl-client/actions/jobs/164068966108/logs || true)
+          echo "http=$code"
+          ls -l /tmp/job.log || true
+          { grep -n -i -E "error:|FAILED|What went wrong|\.java:[0-9]+|Execution failed|Exception" /tmp/job.log || true; } | tail -100 > diag-log.txt
+          wc -l diag-log.txt
+          git config user.name diag
+          git config user.email diag@users.noreply.github.com
+          git checkout -b diag/log54
+          git add diag-log.txt
+          git commit -m "diag log"
+          git push --force origin diag/log54
