@@ -477,7 +477,9 @@ def main():
         if (BRAND / extra).is_file():
             shutil.copyfile(BRAND / extra, site / extra)
     for extra_dir in ("menu", "profile"):
-        src_dir = BRAND / extra_dir
+        src_dir = REPO / "branding" / extra_dir
+        if not src_dir.is_dir():
+            src_dir = BRAND / extra_dir
         if src_dir.is_dir():
             shutil.copytree(src_dir, site / extra_dir, dirs_exist_ok=True)
 
