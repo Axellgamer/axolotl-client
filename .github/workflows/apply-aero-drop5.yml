@@ -1,0 +1,26 @@
+name: Apply aeronautics drop 5
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/aeronautics-drop-5
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Apply patch
+        run: |
+          set -euo pipefail
+          curl -fsSL https://envs.sh/C2Qy1QuX.gz -o /tmp/drop5.patch.gz
+          gzip -dc /tmp/drop5.patch.gz > /tmp/drop5.patch
+          git apply --whitespace=nowarn /tmp/drop5.patch
+          git config user.name "Axellgamer"
+          git config user.email "axellhuitron82@gmail.com"
+          git add scripts target_teavm_263 webcraft-version.json
+          git commit -m "feat: let assembled contraptions move with gravity in the browser"
+          git rm -q .github/workflows/apply-aero-drop5.yml
+          git commit -m "ci: remove temporary aeronautics drop 5 workflow"
+          git push origin HEAD:feat/aeronautics-drop-5
