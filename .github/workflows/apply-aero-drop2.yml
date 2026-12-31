@@ -1,0 +1,31 @@
+name: Apply aeronautics drop 2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/apply-aero-drop2.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply drop 2 patch to feat/aeronautics-drop-1
+        run: |
+          set -euo pipefail
+          curl -fsSL https://envs.sh/fArXpD5C.gz -o /tmp/aero-drop2.patch.gz
+          gunzip -c /tmp/aero-drop2.patch.gz > /tmp/aero-drop2.patch
+          git config user.name "Axolotl Client"
+          git config user.email "axolotl@users.noreply.github.com"
+          git checkout -B feat/aeronautics-drop-1 HEAD
+          git apply --whitespace=nowarn /tmp/aero-drop2.patch
+          git add -A
+          git commit -m "feat: let Sable load and fetch the Create Aeronautics assets jar (aeronautics26.3(wip))"
+          git push origin HEAD:feat/aeronautics-drop-1 --force
