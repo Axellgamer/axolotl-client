@@ -2,11 +2,11 @@ package net.minecraft.client.web;
 
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.screens.OptionsScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.web.mods.ModsScreen;
 import net.minecraft.client.web.mods.PerformanceMenuScreen;
 import net.minecraft.client.web.shaderpack.ShaderPackScreen;
@@ -37,9 +37,9 @@ public final class AxolotlMenu {
 		}
 		String a = action == null ? "" : action.trim().toLowerCase(Locale.ROOT);
 		if ("singleplayer".equals(a)) {
-			pressButton(parent, "Singleplayer");
+			mc.gui.setScreen(new SelectWorldScreen(parent));
 		} else if ("multiplayer".equals(a)) {
-			pressButton(parent, "Multiplayer");
+			mc.gui.setScreen(new JoinMultiplayerScreen(parent));
 		} else if ("mods".equals(a)) {
 			mc.gui.setScreen(ModsScreen.create(parent));
 		} else if ("shaders".equals(a)) {
@@ -55,21 +55,6 @@ public final class AxolotlMenu {
 		} else if ("quit".equals(a)) {
 			mc.stop();
 		}
-	}
-
-	private static boolean pressButton(final Screen screen, final String label) {
-		for (GuiEventListener child : screen.children()) {
-			if (!(child instanceof Button button)) {
-				continue;
-			}
-			Component message = button.getMessage();
-			String text = message == null ? "" : message.getString();
-			if (text.equalsIgnoreCase(label) || text.toLowerCase(Locale.ROOT).startsWith(label.toLowerCase(Locale.ROOT))) {
-				button.onPress();
-				return true;
-			}
-		}
-		return false;
 	}
 
 	/* ---------- profile / account ---------- */
