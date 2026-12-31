@@ -113,3 +113,23 @@ test("a wrong or failed download is refused and leaves no file", async () => {
 	assert.equal(await T.ensureAeronauticsOfficialAssets({ url: "https://example.test/a.jar", path: file, dir, sha512: sha512Hex(payload) }), false);
 	assert.equal(B.fs.exists(file), false);
 });
+
+test("Sable's physics pipeline factory returns the pure-Java static pipeline", () => {
+	const ctx = loadEngine();
+	const T = ctx.EaglerJvmTranslator;
+	const rt = T.createRuntime({});
+	const staticName = "dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline";
+	rt.registerNativeClass(staticName, { methods: { "<init>()V"() {} } });
+	const desc = "(Lnet/minecraft/server/level/ServerLevel;)Ldev/ryanhcode/sable/api/physics/PhysicsPipeline;";
+	rt.defineClass({
+		name: "dev/ryanhcode/sable/Sable",
+		superName: "java/lang/Object",
+		interfaces: [],
+		accessFlags: 1,
+		fields: [],
+		methods: [{ name: "createPhysicsPipeline", descriptor: desc, accessFlags: 0x9 }],
+		cp: [],
+	}, true);
+	const pipeline = rt.invokeStatic("dev/ryanhcode/sable/Sable", "createPhysicsPipeline", desc, [null]);
+	assert.equal(pipeline.__cls, staticName);
+});
