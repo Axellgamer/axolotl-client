@@ -1,0 +1,16 @@
+1406:2026-12-31T15:29:02.4752043Z /home/runner/work/axolotl-client/axolotl-client/target_teavm_263/src/main/java/net/minecraft/client/web/AxolotlMenu.java:7: error: cannot find symbol
+1413:2026-12-31T15:29:02.7766215Z /home/runner/work/axolotl-client/axolotl-client/target_teavm_263/vendor/guava/com/google/common/util/concurrent/AbstractFutureState.java:43: warning: Unsafe is internal proprietary API and may be removed in a future release
+1416:2026-12-31T15:29:05.0752312Z /home/runner/work/axolotl-client/axolotl-client/target_teavm_263/src/main/java/net/minecraft/server/packs/FilePackResources.java:252: warning: [removal] finalize() in Object has been deprecated and marked for removal
+1419:2026-12-31T15:29:05.0761276Z /home/runner/work/axolotl-client/axolotl-client/target_teavm_263/src/main/java/net/minecraft/server/packs/FilePackResources.java:254: warning: [removal] finalize() in Object has been deprecated and marked for removal
+1422:2026-12-31T15:29:07.0751565Z /home/runner/work/axolotl-client/axolotl-client/target_teavm_263/src/main/java/net/minecraft/client/web/AxolotlMenu.java:48: error: cannot find symbol
+1427:2026-12-31T15:29:07.0782641Z /home/runner/work/axolotl-client/axolotl-client/target_teavm_263/src/main/java/net/minecraft/client/web/AxolotlMenu.java:68: error: method onPress in class Button cannot be applied to given types;
+1433:2026-12-31T15:29:07.8756607Z /home/runner/work/axolotl-client/axolotl-client/target_teavm_263/src/main/java/org/teavm/classlib/java/util/zip/TZipFile.java:66: warning: [removal] finalize() in Object has been deprecated and marked for removal
+1434:2026-12-31T15:29:07.8784961Z     protected void finalize() throws IOException {
+1436:2026-12-31T15:29:07.8787856Z /home/runner/work/axolotl-client/axolotl-client/target_teavm_263/src/main/java/org/teavm/classlib/java/util/zip/TDeflater.java:182: warning: [removal] finalize() in Object has been deprecated and marked for removal
+1447:2026-12-31T15:29:08.8785502Z FAILURE: Build failed with an exception.
+1448:2026-12-31T15:29:08.8786295Z > Task :target_teavm_263:compileJava FAILED
+1451:2026-12-31T15:29:08.8788998Z * What went wrong:
+1453:2026-12-31T15:29:08.8789443Z Execution failed for task ':target_teavm_263:compileJava'.
+1454:2026-12-31T15:29:08.8810983Z > Compilation failed; see the compiler output below.
+1455:2026-12-31T15:29:08.8811807Z   /home/runner/work/axolotl-client/axolotl-client/target_teavm_263/src/main/java/net/minecraft/client/web/AxolotlMenu.java:7: error: cannot find symbol
+1467:2026-12-31T15:29:08.8815873Z BUILD FAILED in 1m 1s
