@@ -124,6 +124,11 @@ jobs:
       - name: Apply the launcher design and page branding
         run: python scripts/apply_stage_brand.py --web site
 
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
       - name: Pack the single-file download
         run: python scripts/make_offline.py --web site --minecraft-dir "$MC_DIR" --formats html --variants sound --profile fast --out dist/axolotl-client.html
 
