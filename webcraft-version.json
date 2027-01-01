@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "version": "26.3.3-beta.104",
+  "minecraftVersion": "26.3",
+  "releaseDate": "2027-01-01",
+  "feedUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/webcraft-version.json",
+  "downloadUrl": "https://axellgamer.github.io/axolotl-client/",
+  "offlineHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
+  "offlineSilentHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
+  "githubUrl": "https://github.com/Axellgamer/axolotl-client",
+  "releases": [
+    {
+      "version": "26.3.3-beta.104",
+      "date": "2027-01-01",
+      "changes": [
+        "Fixed aeronautics26.3(wip): activating an assembled contraption crashed to a black screen. Static pipeline methods now catch errors and gravity motion is guarded."
+      ]
+    }
+  ]
+}
