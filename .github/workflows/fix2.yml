@@ -10,32 +10,34 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -e
           python3 - <<'PYEOF'
-          import base64, json, urllib.request, os, traceback
-          try:
-            path = '.github/workflows/pages.yml'
-            url = 'https://api.github.com/repos/Axellgamer/axolotl-client/contents/' + path
-            req = urllib.request.Request(url)
-            req.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
-            with urllib.request.urlopen(req) as r:
-                meta = json.load(r)
-                sha = meta['sha']
-                content = base64.b64decode(meta['content']).decode('utf-8')
-            old = 'python build.py sources --fast --source-workers 4'
-            new = 'python build.py sources --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 4'
-            if old in content:
-                content = content.replace(old, new, 1)
-                print('patched sources')
-            else:
-                print('sources NOT found')
-            b64 = base64.b64encode(content.encode()).decode()
-            body = json.dumps({'message': 'fix build args v2', 'content': b64, 'sha': sha})
-            req2 = urllib.request.Request(url, data=body.encode(), method='PUT')
-            req2.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
-            req2.add_header('Content-Type', 'application/json')
-            with urllib.request.urlopen(req2) as r:
-                print('pushed', json.load(r)['commit']['sha'])
-          except Exception as e:
-            traceback.print_exc()
-            raise
+          import json, base64, urllib.request, os
+          # Just verify token exists
+          print('TOKEN_LEN', len(os.environ.get('GITHUB_TOKEN','')))
           PYEOF
+          curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" \
+            "https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml" \
+            -o /tmp/meta.json
+          python3 - <<'PYEOF'
+          import json, base64
+          m = json.load(open('/tmp/meta.json'))
+          sha = m['sha']
+          content = base64.b64decode(m['content']).decode('utf-8')
+          old = 'python build.py sources --fast --source-workers 4'
+          new = 'python build.py sources --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 4'
+          assert old in content, 'sources not found'
+          content = content.replace(old, new, 1)
+          open('/tmp/pages_fixed.txt','w').write(content)
+          open('/tmp/sha.txt','w').write(sha)
+          print('ok')
+          PYEOF
+          SHA=$(cat /tmp/sha.txt)
+          B64=$(base64 -w0 /tmp/pages_fixed.txt)
+          printf '{"message":"fix build args v2","content":"%s","sha":"%s"}' "$B64" "$SHA" > /tmp/body.json
+          curl -fsSL -X PUT \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/body.json \
+            "https://api.github.com/repos/Axellgamer/axolotl-client/contents/.github/workflows/pages.yml"
+          echo
