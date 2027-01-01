@@ -1,0 +1,107 @@
+diff --git a/target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js b/target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js
+index 019842b..7819501 100644
+--- a/target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js
++++ b/target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js
+@@ -54094,55 +54094,79 @@ methods[_pipeK]=function(){return _aeroRt.newInstance("dev/ryanhcode/sable/physi
+ if(name==="dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline"){
+ const _aeroRt2=this;
+ const _cfgK="updateConfigFrom(Ldev/ryanhcode/sable/physics/config/PhysicsConfigData;)V";
+-if(true||_HOP.call(methodDefs,_cfgK)){delete methodDefs[_cfgK];methods[_cfgK]=function(){}};
++if(true||_HOP.call(methodDefs,_cfgK)){delete methodDefs[_cfgK];methods[_cfgK]=function(){try{}catch(_e){}};};
+ // Store assembled sublevels and give them simple gravity motion.
+ const _addK="add(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Ldev/ryanhcode/sable/companion/math/Pose3dc;)V";
+ if(true||_HOP.call(methodDefs,_addK)){delete methodDefs[_addK];methods[_addK]=function(sublevel,pose){
++try{
+ if(!this._aeroSubs)this._aeroSubs=[];
+-this._aeroSubs=this._aeroSubs.filter(function(e){return e.sublevel!==sublevel;});
+-let stored=null;
+-try{stored=_aeroRt2.newInstance("dev/ryanhcode/sable/companion/math/Pose3d","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)V",[pose]);}catch(_e){stored=null;}
+-this._aeroSubs.push({sublevel:sublevel,pose:stored,velY:0});};}
++this._aeroSubs=this._aeroSubs.filter(function(e){return e&&e.sublevel!==sublevel;});
++let stored=pose;
++try{const c=_aeroRt2.newInstance("dev/ryanhcode/sable/companion/math/Pose3d","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)V",[pose]);
++if(c){_aeroRt2.invokeVirtual(c,"set","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)Ldev/ryanhcode/sable/companion/math/Pose3d;",[pose]);stored=c;}}catch(_e){}
++this._aeroSubs.push({sublevel:sublevel,pose:stored,velY:0});
++}catch(_e){}};};
+ const _remK="remove(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;)V";
+ if(true||_HOP.call(methodDefs,_remK)){delete methodDefs[_remK];methods[_remK]=function(sublevel){
+-if(this._aeroSubs)this._aeroSubs=this._aeroSubs.filter(function(e){return e.sublevel!==sublevel;});};}
++try{if(this._aeroSubs)this._aeroSubs=this._aeroSubs.filter(function(e){return e&&e.sublevel!==sublevel;});}catch(_e){}};};
+ const _readK="readPose(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Ldev/ryanhcode/sable/companion/math/Pose3d;)Ldev/ryanhcode/sable/companion/math/Pose3d;";
+ if(true||_HOP.call(methodDefs,_readK)){delete methodDefs[_readK];methods[_readK]=function(sublevel,outPose){
+-const entry=this._aeroSubs&&this._aeroSubs.find(function(e){return e.sublevel===sublevel;});
+-if(entry&&entry.pose){try{_aeroRt2.invokeVirtual(outPose,"set","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)Ldev/ryanhcode/sable/companion/math/Pose3d;",[entry.pose]);}catch(_e){}}
+-return outPose;};}
++try{
++const entry=this._aeroSubs&&this._aeroSubs.find(function(e){return e&&e.sublevel===sublevel;});
++if(entry&&entry.pose&&outPose){try{_aeroRt2.invokeVirtual(outPose,"set","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)Ldev/ryanhcode/sable/companion/math/Pose3d;",[entry.pose]);}catch(_e){}}
++}catch(_e){}
++return outPose;};};
+ const _tickK="physicsTick(D)V";
+ if(true||_HOP.call(methodDefs,_tickK)){delete methodDefs[_tickK];methods[_tickK]=function(dt){
++try{
+ if(!this._aeroSubs)return;
++if(typeof dt!=="number"||!isFinite(dt))dt=0.05;
+ const g=9.8;
+ for(let i=0;i<this._aeroSubs.length;i++){
++try{
+ const e=this._aeroSubs[i];
+-e.velY=(e.velY||0)-g*dt;
+-try{const pos=_aeroRt2.invokeVirtual(e.pose,"position","()Lorg/joml/Vector3d;",[]);
+-_aeroRt2.invokeVirtual(pos,"add","(DDD)Lorg/joml/Vector3d;",[0,e.velY*dt,0]);}catch(_e){}}};}
++if(!e)continue;
++e.velY=(typeof e.velY==="number"?e.velY:0)-g*dt;
++if(e.pose){
++const pos=_aeroRt2.invokeVirtual(e.pose,"position","()Lorg/joml/Vector3d;",[]);
++if(pos){_aeroRt2.invokeVirtual(pos,"add","(DDD)Lorg/joml/Vector3d;",[0,e.velY*dt,0]);}}
++}catch(_e){}
++}
++}catch(_e){}};};
+ // Safe velocity and impulse methods.
+ const _vel1="addLinearAndAngularVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)V";
+-if(true||_HOP.call(methodDefs,_vel1)){delete methodDefs[_vel1];methods[_vel1]=function(){}};
++if(true||_HOP.call(methodDefs,_vel1)){delete methodDefs[_vel1];methods[_vel1]=function(){try{}catch(_e){}};};
+ const _vel2="addLinearAndAngularVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Z)V";
+-if(true||_HOP.call(methodDefs,_vel2)){delete methodDefs[_vel2];methods[_vel2]=function(){}};
++if(true||_HOP.call(methodDefs,_vel2)){delete methodDefs[_vel2];methods[_vel2]=function(){try{}catch(_e){}};};
+ const _ri="resetVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;)V";
+-if(true||_HOP.call(methodDefs,_ri)){delete methodDefs[_ri];methods[_ri]=function(){}};
++if(true||_HOP.call(methodDefs,_ri)){delete methodDefs[_ri];methods[_ri]=function(){try{}catch(_e){}};};
+ const _gv="getLinearVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;";
+-if(true||_HOP.call(methodDefs,_gv)){delete methodDefs[_gv];methods[_gv]=function(b,v){return v;};}
++if(true||_HOP.call(methodDefs,_gv)){delete methodDefs[_gv];methods[_gv]=function(b,v){try{return v;}catch(_e){return v;}};};
+ const _ga="getAngularVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;";
+-if(true||_HOP.call(methodDefs,_ga)){delete methodDefs[_ga];methods[_ga]=function(b,v){return v;};}
++if(true||_HOP.call(methodDefs,_ga)){delete methodDefs[_ga];methods[_ga]=function(b,v){try{return v;}catch(_e){return v;}};};
++// Make more interface methods safe no-ops.
++const _tp="teleport(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3dc;Lorg/joml/Quaterniondc;)V";
++if(true||_HOP.call(methodDefs,_tp)){delete methodDefs[_tp];methods[_tp]=function(){try{}catch(_e){}};};
++const _ai="applyImpulse(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)V";
++if(true||_HOP.call(methodDefs,_ai)){delete methodDefs[_ai];methods[_ai]=function(){try{}catch(_e){}};};
++const _alai="applyLinearAndAngularImpulse(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Z)V";
++if(true||_HOP.call(methodDefs,_alai)){delete methodDefs[_alai];methods[_alai]=function(){try{}catch(_e){}};};
++const _wu="wakeUp(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;)V";
++if(true||_HOP.call(methodDefs,_wu)){delete methodDefs[_wu];methods[_wu]=function(){try{}catch(_e){}};};
+ // Return a dummy constraint handle instead of null so disassembly does not crash immediately.
+ const _ac="addConstraint(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Ldev/ryanhcode/sable/api/physics/constraint/PhysicsConstraintConfiguration;)Ldev/ryanhcode/sable/api/physics/constraint/PhysicsConstraintHandle;";
+ if(true||_HOP.call(methodDefs,_ac)){delete methodDefs[_ac];methods[_ac]=function(a,b,cfg){
+-try{return _aeroRt2.newInstance("dev/ryanhcode/sable/physics/impl/rapier/constraint/free/RapierFreeConstraintHandle","(JJ)V",[0n,0n]);}catch(_e){return null;}};}}
++try{return _aeroRt2.newInstance("dev/ryanhcode/sable/physics/impl/rapier/constraint/free/RapierFreeConstraintHandle","(JJ)V",[0n,0n]);}catch(_e){return null;}};}
++}
+ // Make the dummy Rapier handle safe to use.
+ if(name==="dev/ryanhcode/sable/physics/impl/rapier/constraint/free/RapierFreeConstraintHandle"){
+ const _setMotor="setMotor(Ldev/ryanhcode/sable/api/physics/constraint/ConstraintJointAxis;DDDZD)V";
+-if(true||_HOP.call(methodDefs,_setMotor)){delete methodDefs[_setMotor];methods[_setMotor]=function(){}};
+-const _remove="remove()V";if(true||_HOP.call(methodDefs,_remove)){delete methodDefs[_remove];methods[_remove]=function(){}};
+-const _valid="isValid()Z";if(true||_HOP.call(methodDefs,_valid)){delete methodDefs[_valid];methods[_valid]=function(){return true;};}
+-const _contacts="setContactsEnabled(Z)V";if(true||_HOP.call(methodDefs,_contacts)){delete methodDefs[_contacts];methods[_contacts]=function(){}};
+-const _impulses="getJointImpulses(Lorg/joml/Vector3d;Lorg/joml/Vector3d;)V";if(true||_HOP.call(methodDefs,_impulses)){delete methodDefs[_impulses];methods[_impulses]=function(){}};}
++if(true||_HOP.call(methodDefs,_setMotor)){delete methodDefs[_setMotor];methods[_setMotor]=function(){try{}catch(_e){}};};
++const _remove="remove()V";if(true||_HOP.call(methodDefs,_remove)){delete methodDefs[_remove];methods[_remove]=function(){try{}catch(_e){}};};
++const _valid="isValid()Z";if(true||_HOP.call(methodDefs,_valid)){delete methodDefs[_valid];methods[_valid]=function(){try{return true;}catch(_e){return true;}};};
++const _contacts="setContactsEnabled(Z)V";if(true||_HOP.call(methodDefs,_contacts)){delete methodDefs[_contacts];methods[_contacts]=function(){try{}catch(_e){}};};
++const _impulses="getJointImpulses(Lorg/joml/Vector3d;Lorg/joml/Vector3d;)V";if(true||_HOP.call(methodDefs,_impulses)){delete methodDefs[_impulses];methods[_impulses]=function(){try{}catch(_e){}};}}
++
+ const clsObj={
+ name,
+ superName:parsedClass.superName,
