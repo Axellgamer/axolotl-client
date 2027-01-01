@@ -1,0 +1,59 @@
+name: Apply aero drop5 crash fix patch
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - patches/aero-drop5-crash.patch
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Apply patch
+        run: |
+          set -euo pipefail
+          git apply patches/aero-drop5-crash.patch
+          node --check target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js
+
+      - name: Bump version and build
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          p='webcraft-version.json'
+          d=json.load(open(p))
+          d['version']='26.3.3-beta.104'
+          d['releaseDate']='2027-01-01'
+          if not any(r.get('version')=='26.3.3-beta.104' for r in d['releases']):
+              d['releases'].insert(0,{'version':'26.3.3-beta.104','date':'2027-01-01','changes':['Fixed aeronautics26.3(wip): activating an assembled contraption crashed to a black screen. Static pipeline methods now catch errors and gravity motion is guarded.']})
+          json.dump(d,open(p,'w'),indent=2)
+          open(p,'a').write('\n')
+          f='.github/workflows/pages.yml'
+          s=open(f).read()
+          s=s.replace('build-59','build-60')
+          s=s.replace('26.3.3-beta.103','26.3.3-beta.104')
+          open(f,'w').write(s)
+          PY
+
+      - name: Commit changes
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js webcraft-version.json .github/workflows/pages.yml
+          git rm -f patches/aero-drop5-crash.patch
+          git commit -m "fix: guard Sable static physics pipeline against crash on activation" || echo "nothing to commit"
+          git push origin main
