@@ -54094,32 +54094,56 @@ methods[_pipeK]=function(){return _aeroRt.newInstance("dev/ryanhcode/sable/physi
 if(name==="dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline"){
 const _aeroRt2=this;
 const _cfgK="updateConfigFrom(Ldev/ryanhcode/sable/physics/config/PhysicsConfigData;)V";
-if(true||_HOP.call(methodDefs,_cfgK)){delete methodDefs[_cfgK];methods[_cfgK]=function(){}};
+if(true||_HOP.call(methodDefs,_cfgK)){delete methodDefs[_cfgK];methods[_cfgK]=function(){try{}catch(_e){}};};
 // Store assembled sublevels and give them simple gravity motion.
 const _addK="add(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Ldev/ryanhcode/sable/companion/math/Pose3dc;)V";
 if(true||_HOP.call(methodDefs,_addK)){delete methodDefs[_addK];methods[_addK]=function(sublevel,pose){
+if(this._aeroInCall)return;
+try{this._aeroInCall=true;
 if(!this._aeroSubs)this._aeroSubs=[];
-this._aeroSubs=this._aeroSubs.filter(function(e){return e.sublevel!==sublevel;});
-let stored=null;
-try{stored=_aeroRt2.newInstance("dev/ryanhcode/sable/companion/math/Pose3d","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)V",[pose]);}catch(_e){stored=null;}
-this._aeroSubs.push({sublevel:sublevel,pose:stored,velY:0});};}
+this._aeroSubs=this._aeroSubs.filter(function(e){return e&&e.sublevel!==sublevel;});
+let stored=pose;
+try{const c=_aeroRt2.newInstance("dev/ryanhcode/sable/companion/math/Pose3d","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)V",[pose]);
+if(c){_aeroRt2.invokeVirtual(c,"set","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)Ldev/ryanhcode/sable/companion/math/Pose3d;",[pose]);stored=c;}}catch(_e){}
+this._aeroSubs.push({sublevel:sublevel,pose:stored,velY:0});
+}catch(_e){}
+finally{this._aeroInCall=false;}};}
 const _remK="remove(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;)V";
 if(true||_HOP.call(methodDefs,_remK)){delete methodDefs[_remK];methods[_remK]=function(sublevel){
-if(this._aeroSubs)this._aeroSubs=this._aeroSubs.filter(function(e){return e.sublevel!==sublevel;});};}
+if(this._aeroInCall)return;
+try{this._aeroInCall=true;
+if(this._aeroSubs)this._aeroSubs=this._aeroSubs.filter(function(e){return e&&e.sublevel!==sublevel;});
+}catch(_e){}
+finally{this._aeroInCall=false;}};}
 const _readK="readPose(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Ldev/ryanhcode/sable/companion/math/Pose3d;)Ldev/ryanhcode/sable/companion/math/Pose3d;";
 if(true||_HOP.call(methodDefs,_readK)){delete methodDefs[_readK];methods[_readK]=function(sublevel,outPose){
-const entry=this._aeroSubs&&this._aeroSubs.find(function(e){return e.sublevel===sublevel;});
-if(entry&&entry.pose){try{_aeroRt2.invokeVirtual(outPose,"set","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)Ldev/ryanhcode/sable/companion/math/Pose3d;",[entry.pose]);}catch(_e){}}
+if(this._aeroInCall)return outPose;
+try{this._aeroInCall=true;
+const entry=this._aeroSubs&&this._aeroSubs.find(function(e){return e&&e.sublevel===sublevel;});
+if(entry&&entry.pose&&outPose){try{_aeroRt2.invokeVirtual(outPose,"set","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)Ldev/ryanhcode/sable/companion/math/Pose3d;",[entry.pose]);}catch(_e){}}
+}catch(_e){}
+finally{this._aeroInCall=false;}
 return outPose;};}
 const _tickK="physicsTick(D)V";
 if(true||_HOP.call(methodDefs,_tickK)){delete methodDefs[_tickK];methods[_tickK]=function(dt){
+if(this._aeroInCall)return;
+try{this._aeroInCall=true;
 if(!this._aeroSubs)return;
+if(typeof dt!=="number"||!isFinite(dt))dt=0.05;
 const g=9.8;
 for(let i=0;i<this._aeroSubs.length;i++){
+try{
 const e=this._aeroSubs[i];
-e.velY=(e.velY||0)-g*dt;
-try{const pos=_aeroRt2.invokeVirtual(e.pose,"position","()Lorg/joml/Vector3d;",[]);
-_aeroRt2.invokeVirtual(pos,"add","(DDD)Lorg/joml/Vector3d;",[0,e.velY*dt,0]);}catch(_e){}}};}
+if(!e)continue;
+e.velY=(typeof e.velY==="number"?e.velY:0)-g*dt;
+if(e.pose){
+const pos=_aeroRt2.invokeVirtual(e.pose,"position","()Lorg/joml/Vector3d;",[]);
+if(pos){_aeroRt2.invokeVirtual(pos,"add","(DDD)Lorg/joml/Vector3d;",[0,e.velY*dt,0]);}
+}
+}catch(_e){}
+}
+}catch(_e){}
+finally{this._aeroInCall=false;}};}
 // Safe velocity and impulse methods.
 const _vel1="addLinearAndAngularVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)V";
 if(true||_HOP.call(methodDefs,_vel1)){delete methodDefs[_vel1];methods[_vel1]=function(){}};
