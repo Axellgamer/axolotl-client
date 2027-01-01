@@ -88,7 +88,7 @@ jobs:
           rc=$?
           if [ $rc -ne 0 ]; then
             echo "::error::LINK FAILED rc=$rc"
-            tail -n 40 /tmp/link.log | sed 's/^/::error:: /'
+            tail -n 200 /tmp/link.log | sed 's/^/::error:: /'
           fi
           exit $rc
 
@@ -111,7 +111,7 @@ jobs:
         run: python scripts/apply_launcher_styles.py
 
       - name: Pack the single-file download
-        run: python scripts/make_offline.py --web site --formats html --variants sound --profile fast --out build/axolotl-client.html
+        run: python scripts/make_offline.py --web site --variants sound --profile fast --out build/axolotl-client.html
 
       - name: Publish the single-file download
         if: github.ref == 'refs/heads/main'
