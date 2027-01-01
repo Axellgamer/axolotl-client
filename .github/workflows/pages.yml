@@ -121,14 +121,8 @@ jobs:
       - name: Stage the playable site with the mod engine
         run: python build.py site --mod-engine build/mod-engine --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
-      - name: Apply the launcher design and pack manager
-        run: python scripts/apply_launcher.py
-
-      - name: Apply the page branding
-        run: python scripts/apply_branding.py
-
-      - name: Add the launcher art styles
-        run: python scripts/apply_launcher_styles.py
+      - name: Apply the launcher design and page branding
+        run: python scripts/apply_stage_brand.py --web site
 
       - name: Pack the single-file download
         run: python scripts/make_offline.py --web site --minecraft-dir "$MC_DIR" --formats html --variants sound --profile fast --out build/axolotl-client.html
