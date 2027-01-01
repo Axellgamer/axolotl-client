@@ -107,8 +107,16 @@ jobs:
             -Pweb263.modEngine \
             :target_teavm_263:buildWasmGC
 
+      - name: Flatten game libraries for mod engine
+        run: |
+          set -euo pipefail
+          rm -rf build/gamelibs
+          mkdir -p build/gamelibs
+          find "$MC_DIR/libraries" -name '*.jar' -exec cp -n {} build/gamelibs/ \;
+          echo "flattened $(ls build/gamelibs | wc -l) jars"
+
       - name: Prepare ModEngine
-        run: python scripts/mod_engine/prepare.py --jdk "$JDK25_HOME" --jar "$MC_DIR/versions/26.3/26.3.jar" --libraries "$MC_DIR/libraries" --mixin-libs .mixin-libs --fabric-api build/fabric-api.jar --out build/mod-engine
+        run: python scripts/mod_engine/prepare.py --jdk "$JDK25_HOME" --jar "$MC_DIR/versions/26.3/26.3.jar" --libraries build/gamelibs --mixin-libs .mixin-libs --fabric-api build/fabric-api.jar --out build/mod-engine
 
       - name: Stage the playable site with the mod engine
         run: python build.py site --mod-engine build/mod-engine
@@ -123,7 +131,7 @@ jobs:
         run: python scripts/apply_launcher_styles.py
 
       - name: Pack the single-file download
-        run: python scripts/make_offline.py --web site --variants sound --profile fast --out build/axolotl-client.html
+        run: python scripts/make_offline.py --web site --minecraft-dir "$MC_DIR" --formats html --variants sound --profile fast --out build/axolotl-client.html
 
       - name: Publish the single-file download
         if: github.ref == 'refs/heads/main'
