@@ -125,7 +125,7 @@ jobs:
         run: python scripts/apply_stage_brand.py --web site
 
       - name: Pack the single-file download
-        run: python scripts/make_offline.py --web site --minecraft-dir "$MC_DIR" --formats html --variants sound --profile fast --out build/axolotl-client.html
+        run: python scripts/make_offline.py --web site --minecraft-dir "$MC_DIR" --formats html --variants sound --profile fast --out dist/axolotl-client.html
 
       - name: Publish the single-file download
         if: github.ref == 'refs/heads/main'
