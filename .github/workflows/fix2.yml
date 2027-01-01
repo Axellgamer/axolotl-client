@@ -19,23 +19,19 @@ jobs:
           with urllib.request.urlopen(req) as r:
               meta = json.load(r)
               sha = meta['sha']
-              import base64 as b64mod
-              content = b64mod.b64decode(meta['content']).decode('utf-8')
+              content = base64.b64decode(meta['content']).decode('utf-8')
           old = 'python build.py sources --fast --source-workers 4'
           new = 'python build.py sources --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 4'
           if old in content:
               content = content.replace(old, new, 1)
               print('patched sources')
-          else:
-              print('sources line not found')
-          # Also fix Build jar, compiler if needed
-          old2 = 'python build.py jar --fast'
-          new2 = 'python build.py jar --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"'
+          old2 = 'python build.py jar --fast\n'
+          new2 = 'python build.py jar --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"\n'
           if old2 in content:
               content = content.replace(old2, new2, 1)
               print('patched jar')
-          old3 = 'python build.py compiler --fast'
-          new3 = 'python build.py compiler --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"'
+          old3 = 'python build.py compiler --fast\n'
+          new3 = 'python build.py compiler --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"\n'
           if old3 in content:
               content = content.replace(old3, new3, 1)
               print('patched compiler')
