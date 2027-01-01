@@ -67,7 +67,7 @@ jobs:
             --mixin-libs .mixin-libs --fabric-api build/fabric-api.jar
 
       - name: Build sources
-        run: python build.py sources --fast --source-workers 4
+        run: python build.py sources --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 4
 
       - name: Add the in-game Performance button
         run: python scripts/add_performance_button.py
@@ -76,10 +76,10 @@ jobs:
         run: python scripts/add_features_button.py
 
       - name: Build jar
-        run: python build.py jar --fast
+        run: python build.py jar --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
       - name: Build compiler
-        run: python build.py compiler --fast
+        run: python build.py compiler --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
       - name: Link wasm
         run: python build.py link --fast --source-workers 4
