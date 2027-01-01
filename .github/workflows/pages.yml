@@ -76,7 +76,15 @@ jobs:
         run: python build.py compiler --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME"
 
       - name: Link wasm
-        run: python build.py link --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 4
+        run: |
+          set +e
+          python build.py link --fast --minecraft-dir "$MC_DIR" --jdk17 "$JDK17_HOME" --jdk25 "$JDK25_HOME" --source-workers 4 > /tmp/link.log 2>&1
+          rc=$?
+          if [ $rc -ne 0 ]; then
+            echo "::error::LINK FAILED rc=$rc"
+            tail -n 60 /tmp/link.log | sed 's/^/::error:: /'
+          fi
+          exit $rc
 
       - name: Link the Java mod engine
         run: python build.py mod-engine --fast
