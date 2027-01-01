@@ -15982,10 +15982,6 @@ function getServiceProviderNames(loaderObj){
 const internal=loaderObj._serviceInternal||"";
 const dot=internal.replace(/\//g,".");
 const list=rt._services.get(dot)||rt._services.get(internal)||[];
-// Browser port: a provider that needs a native desktop library is left out, so the mod's own
-// pure-Java fallback provider is picked. Sable ships Rapier (native) and Static (keeps ships still).
-if(internal==="dev/ryanhcode/sable/api/physics/PhysicsPipelineProvider"){
-return list.filter(function(n){return String(n).replace(/\//g,".")!=="dev.ryanhcode.sable.physics.impl.rapier.RapierPhysicsPipelineProvider";});}
 return list;}
 // Service discovery must not construct an unused provider. Iterators share the
 // loader's successful instances and discover further providers one at a time.
@@ -54080,93 +54076,7 @@ methodDefs[key]=m;}
 // the standard GuiRenderer path instead of disappearing after 2 frames.
 if(name==="org/polyfrost/compose/minecraft/render/blaze/KeptMeshes"){
 const _capK="capture(Lorg/polyfrost/compose/minecraft/render/blaze/BlazeRenderer$Mesh;JI)V";
-if(true||_HOP.call(methodDefs,_capK)){delete methodDefs[_capK];methods[_capK]=function(){};}}
-// Sable's Sable.createPhysicsPipeline hard-codes the Rapier pipeline, whose native library cannot load
-// in the browser. Return Sable's own pure-Java StaticPhysicsPipeline instead, so structures and the mod load.
-if(name==="dev/ryanhcode/sable/Sable"){
-const _pipeK="createPhysicsPipeline(Lnet/minecraft/server/level/ServerLevel;)Ldev/ryanhcode/sable/api/physics/PhysicsPipeline;";
-if(true||_HOP.call(methodDefs,_pipeK)){
-delete methodDefs[_pipeK];
-const _aeroRt=this;
-methods[_pipeK]=function(){return _aeroRt.newInstance("dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline",_EA);};}}
-// StaticPhysicsPipeline does not override several PhysicsPipeline methods, and their interface defaults throw
-// UnsupportedOperationException("Not implemented"). Make them safe so Sable/Simulated blocks can assemble and move.
-if(name==="dev/ryanhcode/sable/physics/impl/none/StaticPhysicsPipeline"){
-const _aeroRt2=this;
-const _cfgK="updateConfigFrom(Ldev/ryanhcode/sable/physics/config/PhysicsConfigData;)V";
-if(true||_HOP.call(methodDefs,_cfgK)){delete methodDefs[_cfgK];methods[_cfgK]=function(){try{}catch(_e){}};};
-// Store assembled sublevels and give them simple gravity motion.
-const _addK="add(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Ldev/ryanhcode/sable/companion/math/Pose3dc;)V";
-if(true||_HOP.call(methodDefs,_addK)){delete methodDefs[_addK];methods[_addK]=function(sublevel,pose){
-if(this._aeroInCall)return;
-try{this._aeroInCall=true;
-if(!this._aeroSubs)this._aeroSubs=[];
-this._aeroSubs=this._aeroSubs.filter(function(e){return e&&e.sublevel!==sublevel;});
-let stored=pose;
-try{const c=_aeroRt2.newInstance("dev/ryanhcode/sable/companion/math/Pose3d","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)V",[pose]);
-if(c){_aeroRt2.invokeVirtual(c,"set","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)Ldev/ryanhcode/sable/companion/math/Pose3d;",[pose]);stored=c;}}catch(_e){}
-this._aeroSubs.push({sublevel:sublevel,pose:stored,velY:0});
-}catch(_e){}
-finally{this._aeroInCall=false;}};}
-const _remK="remove(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;)V";
-if(true||_HOP.call(methodDefs,_remK)){delete methodDefs[_remK];methods[_remK]=function(sublevel){
-if(this._aeroInCall)return;
-try{this._aeroInCall=true;
-if(this._aeroSubs)this._aeroSubs=this._aeroSubs.filter(function(e){return e&&e.sublevel!==sublevel;});
-}catch(_e){}
-finally{this._aeroInCall=false;}};}
-const _readK="readPose(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Ldev/ryanhcode/sable/companion/math/Pose3d;)Ldev/ryanhcode/sable/companion/math/Pose3d;";
-if(true||_HOP.call(methodDefs,_readK)){delete methodDefs[_readK];methods[_readK]=function(sublevel,outPose){
-if(this._aeroInCall)return outPose;
-try{this._aeroInCall=true;
-const entry=this._aeroSubs&&this._aeroSubs.find(function(e){return e&&e.sublevel===sublevel;});
-if(entry&&entry.pose&&outPose){try{_aeroRt2.invokeVirtual(outPose,"set","(Ldev/ryanhcode/sable/companion/math/Pose3dc;)Ldev/ryanhcode/sable/companion/math/Pose3d;",[entry.pose]);}catch(_e){}}
-}catch(_e){}
-finally{this._aeroInCall=false;}
-return outPose;};}
-const _tickK="physicsTick(D)V";
-if(true||_HOP.call(methodDefs,_tickK)){delete methodDefs[_tickK];methods[_tickK]=function(dt){
-if(this._aeroInCall)return;
-try{this._aeroInCall=true;
-if(!this._aeroSubs)return;
-if(typeof dt!=="number"||!isFinite(dt))dt=0.05;
-const g=9.8;
-for(let i=0;i<this._aeroSubs.length;i++){
-try{
-const e=this._aeroSubs[i];
-if(!e)continue;
-e.velY=(typeof e.velY==="number"?e.velY:0)-g*dt;
-if(e.pose){
-const pos=_aeroRt2.invokeVirtual(e.pose,"position","()Lorg/joml/Vector3d;",[]);
-if(pos){_aeroRt2.invokeVirtual(pos,"add","(DDD)Lorg/joml/Vector3d;",[0,e.velY*dt,0]);}
-}
-}catch(_e){}
-}
-}catch(_e){}
-finally{this._aeroInCall=false;}};}
-// Safe velocity and impulse methods.
-const _vel1="addLinearAndAngularVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;)V";
-if(true||_HOP.call(methodDefs,_vel1)){delete methodDefs[_vel1];methods[_vel1]=function(){}};
-const _vel2="addLinearAndAngularVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3dc;Lorg/joml/Vector3dc;Z)V";
-if(true||_HOP.call(methodDefs,_vel2)){delete methodDefs[_vel2];methods[_vel2]=function(){}};
-const _ri="resetVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;)V";
-if(true||_HOP.call(methodDefs,_ri)){delete methodDefs[_ri];methods[_ri]=function(){}};
-const _gv="getLinearVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;";
-if(true||_HOP.call(methodDefs,_gv)){delete methodDefs[_gv];methods[_gv]=function(b,v){return v;};}
-const _ga="getAngularVelocity(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Lorg/joml/Vector3d;)Lorg/joml/Vector3d;";
-if(true||_HOP.call(methodDefs,_ga)){delete methodDefs[_ga];methods[_ga]=function(b,v){return v;};}
-// Return a dummy constraint handle instead of null so disassembly does not crash immediately.
-const _ac="addConstraint(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Ldev/ryanhcode/sable/api/physics/constraint/PhysicsConstraintConfiguration;)Ldev/ryanhcode/sable/api/physics/constraint/PhysicsConstraintHandle;";
-if(true||_HOP.call(methodDefs,_ac)){delete methodDefs[_ac];methods[_ac]=function(a,b,cfg){
-try{return _aeroRt2.newInstance("dev/ryanhcode/sable/physics/impl/rapier/constraint/free/RapierFreeConstraintHandle","(JJ)V",[0n,0n]);}catch(_e){return null;}};}}
-// Make the dummy Rapier handle safe to use.
-if(name==="dev/ryanhcode/sable/physics/impl/rapier/constraint/free/RapierFreeConstraintHandle"){
-const _setMotor="setMotor(Ldev/ryanhcode/sable/api/physics/constraint/ConstraintJointAxis;DDDZD)V";
-if(true||_HOP.call(methodDefs,_setMotor)){delete methodDefs[_setMotor];methods[_setMotor]=function(){}};
-const _remove="remove()V";if(true||_HOP.call(methodDefs,_remove)){delete methodDefs[_remove];methods[_remove]=function(){}};
-const _valid="isValid()Z";if(true||_HOP.call(methodDefs,_valid)){delete methodDefs[_valid];methods[_valid]=function(){return true;};}
-const _contacts="setContactsEnabled(Z)V";if(true||_HOP.call(methodDefs,_contacts)){delete methodDefs[_contacts];methods[_contacts]=function(){}};
-const _impulses="getJointImpulses(Lorg/joml/Vector3d;Lorg/joml/Vector3d;)V";if(true||_HOP.call(methodDefs,_impulses)){delete methodDefs[_impulses];methods[_impulses]=function(){}};}
+if(_HOP.call(methodDefs,_capK)){delete methodDefs[_capK];methods[_capK]=function(){};}}
 const clsObj={
 name,
 superName:parsedClass.superName,
@@ -84613,7 +84523,10 @@ const ENGINE_IMPOSSIBLE_MODS=new Map([
 ["essential-mod","Essential downloads a PC-only app inside Minecraft and needs direct P2P networking that browsers block"],
 ["essential-container","Essential downloads a PC-only app inside Minecraft and needs direct P2P networking that browsers block"],
 ["essential-loader","Essential downloads a PC-only app inside Minecraft and needs direct P2P networking that browsers block"],
+["sable","Sable runs its physics engine in native desktop Rust binaries (sable_rapier) that browsers block"],
+["sable-rapier","Sable runs its physics engine in native desktop Rust binaries (sable_rapier) that browsers block"],
 ["auto-sable-physics","Auto Sable Physics requires Sable's native desktop Rust physics binaries that browsers block"],
+["create-aeronautics","Create Aeronautics requires native desktop physics binaries (Sable) that browsers block"],
 ["valkyrien-skies","Valkyrien Skies runs physics in native desktop binaries (Krunch) that browsers cannot load"],
 ["valkyrienskies","Valkyrien Skies runs physics in native desktop binaries (Krunch) that browsers cannot load"],
 ["e4mc","e4mc needs desktop QUIC/UDP networking that browsers block; use Webcraft's built-in multiplayer hosting instead"],
@@ -84647,7 +84560,6 @@ const ENGINE_NATIVE_SAFE_MODS=new Set([
 "distanthorizons","distant-horizons","bobby","vivecraft",
 "sound-physics-remastered","sound_physics_remastered","replaymod","flashback",
 "create-fly","create","flywheel","lithium","ferritecore","c2me",
-"sable","simulated","offroad","aeronautics","create-aeronautics",
 "entityculling","immediatelyfast","scalablelux","noisium",
 "fabric-api","fabric","cloth-config","cloth-config2","architectury",
 "yet-another-config-lib-v3","yacl","malilib"]);
@@ -84655,6 +84567,7 @@ const ENGINE_NATIVE_BINARY_RE=/\.(?:dll|so|dylib|jnilib|exe)(?:\.\d+)*$/;
 const ENGINE_NATIVE_OPTIONAL_PATH_RE=/(?:^|\/)(?:org\/sqlite\/native\/|com\/sun\/jna\/|org\/fusesource\/jansi\/|org\/lwjgl\/|io\/netty\/|meta-inf\/native\/libnetty_(?!quiche)|win32-x86|linux-x86|darwin\/libjnidispatch)/;
 const ENGINE_NATIVE_OPTIONAL_BASE_RE=/^(?:lib)?(?:jnidispatch|sqlitejdbc|jansi|jcocoa|zstd-jni|libzstd|lz4-java|snappyjava|brotli|openal|soft_oal|openvr_api|lwjgl|asyncprofiler)/;
 const ENGINE_NATIVE_NAMED_RULES=[
+[/(?:^|\/)(?:natives\/)?(?:lib)?sable[_-]?rapier(?:\.|\/|$)|(?:^|\/)natives\/sable(?:\/|$)/,"Bundles native desktop Rust physics binaries (sable_rapier) that browsers block"],
 [/(?:^|\/)(?:essential-container|gg\/essential\/loader\/stage\d|essential[_-]loader[^/]*\.jar)/,"Downloads the PC-only Essential desktop app, which cannot run in a browser"],
 [/(?:^|\/)(?:libcef|jcef|chrome_elf)\.(?:dll|so|dylib|jnilib)(?:\.\d+)*$/,"Bundles a native desktop Chromium browser engine (CEF) that cannot run in a browser"],
 [/(?:^|\/)(?:lib)?vlc(?:core)?\.(?:dll|so|dylib|jnilib)(?:\.\d+)*$/,"Bundles native desktop VLC media binaries that cannot run in a browser"],
@@ -84676,7 +84589,7 @@ for(const rawName of entryNames||[]){
 if(!rawName)continue;
 const norm=String(rawName).replace(/\\/g,"/").replace(/^\/+/,"");
 const low=norm.toLowerCase();
-const mayBeNamed=low.indexOf("essential")>=0;
+const mayBeNamed=low.indexOf("sable")>=0||low.indexOf("essential")>=0;
 if(low.endsWith(".class")){
 if(!mayBeNamed)continue;
 if(ENGINE_NATIVE_NAMED_RULES[0][0].test(low))return ENGINE_NATIVE_NAMED_RULES[0][1];
@@ -84686,7 +84599,7 @@ if(mayBeNamed){
 if(ENGINE_NATIVE_NAMED_RULES[0][0].test(low))return ENGINE_NATIVE_NAMED_RULES[0][1];
 if(ENGINE_NATIVE_NAMED_RULES[1][0].test(low))return ENGINE_NATIVE_NAMED_RULES[1][1];}
 if(!ENGINE_NATIVE_BINARY_RE.test(low))continue;
-for(let i=1;i<ENGINE_NATIVE_NAMED_RULES.length;i++){
+for(let i=2;i<ENGINE_NATIVE_NAMED_RULES.length;i++){
 if(ENGINE_NATIVE_NAMED_RULES[i][0].test(low))return ENGINE_NATIVE_NAMED_RULES[i][1];}
 if(!firstGeneric){
 if(ENGINE_NATIVE_OPTIONAL_PATH_RE.test(low))continue;
@@ -84705,6 +84618,7 @@ if(direct)return direct;}
 const exact=getEngineImpossibleModReason(base);
 if(exact)return exact;
 if(/(?:^|[-_])essential[-_]?(?:container|loader)(?:[-_]|$)/.test(base))return getEngineImpossibleModReason("essential");
+if(/(?:^|[-_])sable[-_]?rapier(?:[-_]|$)/.test(base))return getEngineImpossibleModReason("sable");
 return"";}
 function classifyNonModZip(dir,file){
 if(dir&&dir.entries){
@@ -88758,64 +88672,6 @@ async function enginePartBytes(url,size){
 const r=await fetch(url);
 if(!r.ok)throw new Error(String(url).slice(0,120)+": HTTP "+r.status);
 return engineBytes(r,size);}
-// The Sable stack (Sable, Simulated, Aeronautics) reads its art, sounds and text from the official
-// Create Aeronautics release jar in <game dir>/aeronautics-assets/, and stops at start when it is
-// missing if it cannot download it itself. The browser has no such download path (HttpClient is
-// offline), so the engine puts the same jar into the virtual game dir once, verified by SHA-512.
-const AERO_ASSETS_URL="https://cdn.modrinth.com/data/oWaK0Q19/versions/w7zlLnea/create-aeronautics-bundled-1.21.1-1.3.0.jar";
-const AERO_ASSETS_DIR="/aeronautics-assets";
-const AERO_ASSETS_FILE="create-aeronautics-bundled-1.21.1-1.3.0.jar";
-const AERO_ASSETS_PATH=AERO_ASSETS_DIR+"/"+AERO_ASSETS_FILE;
-const AERO_ASSETS_SHA512="2abba2e166a0ec8d42ab06108b63070d61f985420ecca8739c5b2300561b31486b69b3ad13310b0c459edb9edebeffb55a4cdf4ce493805833d32f5bde9ce778";
-function needsAeronauticsOfficialAssets(plan){
-return (plan||[]).some(function(r){return r&&r.status==="active"&&(r.id==="sable"||r.id==="simulated"||r.id==="aeronautics");});}
-// The bytes wait here between the download (before the engine starts) and the copy into the game's own
-// file system (right after the engine mounts it, before any mod runs). The page store is only a cache:
-// the game's file system starts empty on every start, so the jar must be copied there too.
-let aeroAssetsReady=null;
-function flushAeronauticsOfficialAssets(){
-const r=aeroAssetsReady;
-if(!r)return false;
-const b=getBridge(),fs=b&&b.fs;
-if(!fs||typeof fs.hasEngine!=="function"||!fs.hasEngine())return false;
-try{
-if(fs.exists(r.path))return true;
-if(typeof fs.mkdirs==="function")fs.mkdirs(r.dir);
-if(typeof fs.writeBytes!=="function"||!fs.writeBytes(r.path,r.bytes,false)){
-if(typeof console!=="undefined"&&console.warn)console.warn("[Aeronautics] official asset jar not written into the game file system");
-return false;}
-if(typeof console!=="undefined"&&console.log)console.log("[mods] Create Aeronautics official assets in game file system ("+r.bytes.length+" bytes)");
-return true;
-}catch(e){
-if(typeof console!=="undefined"&&console.warn)console.warn("[Aeronautics] official asset jar not written into the game file system: "+formatErrorShort(e));
-return false;}}
-async function ensureAeronauticsOfficialAssets(opts){
-const o=opts||{};
-const b=getBridge();
-const fs=b&&b.fs;
-if(!fs||typeof fs.exists!=="function"||typeof fs.writeBytes!=="function")return false;
-const url=o.url||AERO_ASSETS_URL,path=o.path||AERO_ASSETS_PATH,dir=o.dir||AERO_ASSETS_DIR,sha=String(o.sha512||AERO_ASSETS_SHA512).toLowerCase();
-if(fs.exists(path)){
-const have=typeof fs.readBytes==="function"?fs.readBytes(path):null;
-if(have&&have.length)aeroAssetsReady={path:path,dir:dir,bytes:have};
-return true;}
-const f=typeof fetch==="function"?fetch:(globalScope&&globalScope.fetch);
-const hash=b.hash||(globalScope&&globalScope.JDigest)||null;
-if(typeof f!=="function"||!hash)return false;
-try{
-const r=await f(url,{mode:"cors",credentials:"omit"});
-if(!r||!r.ok)throw new Error("HTTP "+(r?r.status:"?"));
-const buf=new Uint8Array(await r.arrayBuffer());
-const got=String(hash.hex(hash.digest("SHA-512",buf))).toLowerCase();
-if(got!==sha)throw new Error("SHA-512 "+got+" does not match the official file");
-fs.mkdirs(dir);
-fs.writeBytes(path,buf,false);
-aeroAssetsReady={path:path,dir:dir,bytes:buf};
-if(typeof console!=="undefined"&&console.log)console.log("[mods] Create Aeronautics official assets stored ("+buf.length+" bytes)");
-return true;
-}catch(e){
-if(typeof console!=="undefined"&&console.warn)console.warn("[Aeronautics] official asset jar not stored: "+formatErrorShort(e));
-return false;}}
 /** One of the site's files, as bytes or as the value of its JSON text. */
 async function enginePart(url,json,size){
 const u=await enginePartBytes(url,size);
@@ -89418,7 +89274,6 @@ let states=session&&session.set&&typeof session.set==="object"?session.set:null;
 const last=function(on){if(!worker)try{if(on)g.localStorage.setItem(ENGINE_LAST_KEY,"1");else g.localStorage.removeItem(ENGINE_LAST_KEY);}catch(_e){}};
 const raw=o.raw&&typeof o.raw==="object"?o.raw:null;
 // Read the JARs just once, even for a stale hold.
-let needAeroAssets=false;
 const prep=(o.off===true?Promise.resolve([]):worker&&raw&&_IA(raw.jars)?Promise.resolve(raw.jars.slice()):storedMods(recovery?null:states)).then(async function(jars){
 if(o.off===true){if(!worker)engineReloadCount(0);site.mode="off";site.detail="Started without mods, as the address asks";return null;}
 const installedNames=jars&&jars._installed instanceof Set?jars._installed:null;
@@ -89480,7 +89335,6 @@ engineTries(n+1);
 site.fabric=willAddFabric;
 if(asks!=="")say(site.fabric?"adding Fabric API: "+asks:"Fabric API is missing and this site has none to add: "+asks);
 }else site.fabric=o.fabric===true&&hasFabric;
-try{if(needsAeronauticsOfficialAssets(createEngineLoader(null).plan(jars,{side})))needAeroAssets=true;}catch(_eAeroPlan){}
 const baseJars=jars.slice();
 const forceServerMods=!worker&&/[?&]servermods=1(?:[&]|$)/.test(String(g.__minecraftQuery||(g.location&&g.location.search)||""));
 const pFabric=site.fabric?(raw&&raw.fabric?engineRawBytes(raw.fabric):enginePartBytes(parts.fabric)):Promise.resolve(null);
@@ -89517,7 +89371,6 @@ g.__minecraftWorkerEngineData={translator:raw.translator,bridge:raw.bridge,table
 }else{
 g.__minecraftWorkerEngineData={table:v[0],classes:v[1],mixins:v[2],fabric:v[4],intermediary:v[6],jars:baseJars,configs:v[3],digests:mx.digests,jarHashes:jh};}}
 else if(worker&&g.__minecraftWorkerEngineData){g.__minecraftWorkerEngineData=null;}
-if(needAeroAssets){say("checking the official Create Aeronautics asset jar");await ensureAeronauticsOfficialAssets();}
 modBootProgress(g,worker,1);
 say("parts are here, "+jars.length+" mod file(s)"+(v[4]!==null?", Fabric API added":""));
 return{table:tableObj,jars,configs:v[3],mixinCache:mx.cache,needServerMods};});});
@@ -89549,7 +89402,6 @@ site.engine=m;
 const opts=_OA({},options||{},{installImports:function(i){if(options&&options.installImports)options.installImports(i);m.imports(i);}});
 return real.call(T,src,opts).then(function(tv){
 m.attach(tv.instance.exports);
-flushAeronauticsOfficialAssets();
 if(!worker&&typeof o.onStage==="function"){try{o.onStage("Applying mixins...");}catch(_eSt){}}
 const put=m.configs(p.configs),records=m.load(),L=m.runtime._modLoader;
 for(const r of records)if(r&&!r.skippedDuplicate)reportModPlan(side,r);
@@ -89647,9 +89499,6 @@ planEngineMods,
 engineJarsNeedServer,
 /** Starts the game with the stored mods: see the head of the engine-start part. */
 engineBegin,
-needsAeronauticsOfficialAssets,
-ensureAeronauticsOfficialAssets,
-flushAeronauticsOfficialAssets,
 engineTitle,
 engineLacksFabric,
 engineRecoverFromFailure,

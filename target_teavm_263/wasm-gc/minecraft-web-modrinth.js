@@ -3561,7 +3561,10 @@
 		"essential-mod": "Essential downloads a PC-only app inside Minecraft and needs direct P2P networking that browsers block",
 		"essential-container": "Essential downloads a PC-only app inside Minecraft and needs direct P2P networking that browsers block",
 		"essential-loader": "Essential downloads a PC-only app inside Minecraft and needs direct P2P networking that browsers block",
+		"sable": "Sable runs its physics engine in native desktop Rust binaries (sable_rapier) that browsers block",
+		"sable-rapier": "Sable runs its physics engine in native desktop Rust binaries (sable_rapier) that browsers block",
 		"auto-sable-physics": "Auto Sable Physics requires Sable's native desktop Rust physics binaries that browsers block",
+		"create-aeronautics": "Create Aeronautics requires native desktop physics binaries (Sable) that browsers block",
 		"valkyrien-skies": "Valkyrien Skies runs physics in native desktop binaries (Krunch) that browsers cannot load",
 		"valkyrienskies": "Valkyrien Skies runs physics in native desktop binaries (Krunch) that browsers cannot load",
 		"e4mc": "e4mc needs desktop QUIC/UDP networking that browsers block; use Webcraft's built-in multiplayer hosting instead",
@@ -3635,7 +3638,9 @@
 		"9eGKb6K1": IMPOSSIBLE_MODS_BY_SLUG["simple-voice-chat"],
 		"1bZhdhsH": IMPOSSIBLE_MODS_BY_SLUG["plasmo-voice"],
 		"k2ZPuTBm": IMPOSSIBLE_MODS_BY_SLUG["essential"],
+		"T9PomCSv": IMPOSSIBLE_MODS_BY_SLUG["sable"],
 		"ectCH3sk": IMPOSSIBLE_MODS_BY_SLUG["auto-sable-physics"],
+		"oWaK0Q19": IMPOSSIBLE_MODS_BY_SLUG["create-aeronautics"],
 		"V5ujR2yw": IMPOSSIBLE_MODS_BY_SLUG["valkyrien-skies"],
 		"qANg5Jrr": IMPOSSIBLE_MODS_BY_SLUG["e4mc"],
 		"DFqQfIBR": IMPOSSIBLE_MODS_BY_SLUG["craftpresence"],
@@ -3656,7 +3661,6 @@
 		"distanthorizons": true, "distant-horizons": true, "bobby": true, "vivecraft": true,
 		"sound-physics-remastered": true, "replaymod": true, "flashback": true,
 		"create-fly": true, "create": true, "flywheel": true,
-		"sable": true, "simulated": true, "offroad": true, "aeronautics": true, "create-aeronautics": true,
 		"lithium": true, "ferritecore": true, "c2me": true,
 		"entityculling": true, "immediatelyfast": true, "scalablelux": true, "noisium": true,
 		"fabric-api": true, "fabric": true, "cloth-config": true, "cloth-config2": true,
@@ -3666,6 +3670,7 @@
 	var NATIVE_OPTIONAL_PATH_RE = /(?:^|\/)(?:org\/sqlite\/native\/|com\/sun\/jna\/|org\/fusesource\/jansi\/|org\/lwjgl\/|io\/netty\/|meta-inf\/native\/libnetty_(?!quiche)|win32-x86|linux-x86|darwin\/libjnidispatch)/;
 	var NATIVE_OPTIONAL_BASE_RE = /^(?:lib)?(?:jnidispatch|sqlitejdbc|jansi|jcocoa|zstd-jni|libzstd|lz4-java|snappyjava|brotli|openal|soft_oal|openvr_api|lwjgl|asyncprofiler)/;
 	var NATIVE_NAMED_RULES = [
+		[/(?:^|\/)(?:natives\/)?(?:lib)?sable[_-]?rapier(?:\.|\/|$)|(?:^|\/)natives\/sable(?:\/|$)/, "Bundles native desktop Rust physics binaries (sable_rapier) that browsers block"],
 		[/(?:^|\/)(?:essential-container|gg\/essential\/loader\/stage\d|essential[_-]loader[^/]*\.jar)/, "Downloads the PC-only Essential desktop app, which cannot run in a browser"],
 		[/(?:^|\/)(?:libcef|jcef|chrome_elf)\.(?:dll|so|dylib|jnilib)(?:\.\d+)*$/, "Bundles a native desktop Chromium browser engine (CEF) that cannot run in a browser"],
 		[/(?:^|\/)(?:lib)?vlc(?:core)?\.(?:dll|so|dylib|jnilib)(?:\.\d+)*$/, "Bundles native desktop VLC media binaries that cannot run in a browser"],
@@ -3774,6 +3779,9 @@
 		if (exact) { return exact; }
 		if (/(?:^|[-_])essential[-_]?(?:container|loader)(?:[-_]|$)/.test(base)) {
 			return getImpossibleModReason("essential", "");
+		}
+		if (/(?:^|[-_])sable[-_]?rapier(?:[-_]|$)/.test(base)) {
+			return getImpossibleModReason("sable", "");
 		}
 		return "";
 	}

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.103",
+  "version": "26.3.3-beta.98",
   "minecraftVersion": "26.3",
-  "releaseDate": "2026-12-31",
+  "releaseDate": "2026-12-29",
   "feedUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/webcraft-version.json",
   "downloadUrl": "https://axellgamer.github.io/axolotl-client/",
   "offlineHtmlUrl": "https://github.com/Axellgamer/axolotl-client/releases/latest/download/axolotl-client.html",
@@ -10,44 +10,6 @@
   "otaManifestUrl": "https://raw.githubusercontent.com/Axellgamer/axolotl-client/main/ota/manifest.json",
   "githubUrl": "https://github.com/Axellgamer/axolotl-client",
   "releases": [
-    {
-      "version": "26.3.3-beta.103",
-      "date": "2026-12-31",
-      "changes": [
-        "Fixed aeronautics26.3(wip): assembled contraptions did not move. Sable's static pipeline now stores sublevels and applies gravity each tick, and returns safe handles for constraints."
-      ]
-    },
-    {
-      "version": "26.3.3-beta.102",
-      "date": "2026-12-31",
-      "changes": [
-        "Fixed aeronautics26.3(wip): loading a world crashed with UnsupportedOperationException: Not implemented. Sable's static physics pipeline did not override updateConfigFrom, which runs when a world starts. It now accepts config updates."
-      ]
-    },
-    {
-      "version": "26.3.3-beta.101",
-      "date": "2026-12-31",
-      "changes": [
-        "Fixed aeronautics26.3(wip): creating a world crashed because Sable's Sable.createPhysicsPipeline called the native Rapier pipeline directly. It now uses Sable's built-in static pipeline, so worlds start again."
-      ]
-    },
-    {
-      "version": "26.3.3-beta.100",
-      "date": "2026-12-31",
-      "changes": [
-        "Fixed aeronautics26.3(wip): the official Create Aeronautics asset jar was stored before the game's file system was ready, so Simulated could not find its art and models. The jar is now copied into the game's own file system right after it mounts, before the mods run."
-      ]
-    },
-    {
-      "version": "26.3.3-beta.99",
-      "date": "2026-12-31",
-      "changes": [
-        "Added aeronautics26.3(wip): Sable, Simulated, Offroad and Create Aeronautics now load in the browser.",
-        "Changed Sable to use its non-native physics pipeline, so ships stay still for now.",
-        "Added a one-time download of the official Create Aeronautics asset jar into aeronautics-assets.",
-        "Real ship physics is not ready yet; aeronautics26.3(wip) still misses ropes and movement."
-      ]
-    },
     {
       "version": "26.3.3-beta.98",
       "date": "2026-12-29",

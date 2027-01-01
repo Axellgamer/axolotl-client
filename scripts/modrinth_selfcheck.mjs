@@ -399,7 +399,9 @@ try {
 		["9eGKb6K1", "simple-voice-chat", "voicechat"],
 		["1bZhdhsH", "plasmo-voice", "plasmovoice"],
 		["k2ZPuTBm", "essential", "essential-mod"],
+		["T9PomCSv", "sable", "sable-rapier"],
 		["ectCH3sk", "auto-sable-physics"],
+		["oWaK0Q19", "create-aeronautics"],
 		["V5ujR2yw", "valkyrien-skies", "valkyrienskies"],
 		["qANg5Jrr", "e4mc", "e4mc-minecraft"],
 		["DFqQfIBR", "craftpresence", "craft-presence"],
@@ -414,8 +416,7 @@ try {
 			"mock_native_" + slug, [id, slug, alias].filter(Boolean).join(" / "), true);
 	}
 	const supported = ["continuity", "particle-rain", "entity-model-features", "entity-texture-features",
-		"replaymod", "flashback", "distanthorizons", "bobby", "vivecraft", "create-fly",
-		"sable", "create-aeronautics", "simulated", "offroad", "aeronautics"];
+		"replaymod", "flashback", "distanthorizons", "bobby", "vivecraft", "create-fly"];
 	check(supported.every((slug) => !mockApi.isImpossibleMod(slug)), "mock_supported_mods", supported.join(", "), true);
 	// When an entire search page is filtered out as impossible while more hits exist, auto-advance to next page.
 	const advRes = await mockApi.search({ query: "__impossible_page0__", projectType: "mod", mcVersion: "any", sort: "downloads", offset: 0, limit: 20 });
